@@ -1,0 +1,1351 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>积分：累积与面积 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u05" data-root="../">
+
+<p class="kicker">第一阶段 · 微积分 · 第 5 单元</p>
+<h1>积分：累积与面积</h1>
+<p class="lede">速度表只告诉你「此刻多快」，从不告诉你「总共走了多远」。把无数个「速度 × 微小时间」加起来，就是积分；而微积分基本定理说，这件「加起来」的事，恰好是求导的逆运算。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">从速度表到里程表：一个必须「加起来」的问题</a></li>
+    <li><a href="#s2">黎曼和：把无穷多个小矩形加起来</a></li>
+    <li><a href="#s3">定积分与可积性：有向面积</a></li>
+    <li><a href="#s4">微积分基本定理：两千年的一次缝合</a></li>
+    <li><a href="#s5">不定积分与基本积分表</a></li>
+    <li><a href="#s6">换元法：把链式法则倒过来</a></li>
+    <li><a href="#s7">分部积分：乘积法则的另一面</a></li>
+    <li><a href="#s8">部分分式：把有理函数拆开</a></li>
+    <li><a href="#s9">定积分的应用：面积、体积、弧长、平均值</a></li>
+    <li><a href="#s10">数值积分：当原函数写不出来</a></li>
+    <li><a href="#s11">累积量的工程本质</a></li>
+    <li><a href="#s12">LAB：让误差阶数自己说话</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先做一个思想实验。你坐在副驾，面前只有速度表，没有里程表。车从静止开始加速，10 秒后速度表指到 100 km/h。现在问你：这 10 秒走了多远？</p>
+
+<p>如果加速度是恒定的，答案是一行中学公式。100 km/h 是 $27.78\ \text{m/s}$，所以 $a=2.78\ \text{m/s}^2$，距离是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">s=\frac12 a t^2=\frac12\times 2.78\times 10^2\approx 139\ \text{m}.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>但真实的车不是匀加速：起步时扭矩爬升，中段换挡，后段风阻增大；速度表每 10 ms 给你一个数，连起来是一条弯弯曲曲的线。这时 $\frac12 at^2$ 就不够用了——因为根本不存在一个固定的 $a$。</p>
+
+<p>可你仍然想知道里程。你手里唯一的东西是速度。怎么办？把 10 秒切成很多小段，每一小段里速度几乎不变，于是一小段的路程约等于 $v(t)\,\Delta t$；把所有小块加起来，就是总路程。切得越细，「几乎不变」就越成立。这个「切—乘—加—取极限」的动作，就是积分。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 里程表就是一台积分器</div>
+  <p>车上的里程表不会解微分方程，它只做一件事：每 10 ms 读一次车速，乘上 0.01 s，加到累计里程里。100 km/h 时车速是 $27.78\ \text{m/s}$，一个采样周期车走了 $0.278\ \text{m}$；一小时就是三十六万次加法。</p>
+  <p>这套做法有三个必须回答的问题：<strong>采样周期取多小才够？速度量化到 0.1 km/h 会带来多少误差？传感器有 0.1 m/s 的常值偏置，一天会漂多少公里？</strong>这三个问题的答案，分别藏在第 10 节的误差阶、第 11 节的累积量分析、以及第 4 节的「积分与微分互逆」里。</p>
+  <p>同样的问题换个名字，就出现在电池 SOC、制动能量回收、台架功、油耗累计上。<strong>它们全都是同一个数学对象：一个「速率」在时间上的累积。</strong></p>
+</div>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>核心洞见</div>
+  <p>积分把<strong>速率</strong>变成<strong>总量</strong>。定积分是这个转换的精确极限；微积分基本定理则说，这个转换恰好是求导的逆运算。</p>
+  <p>前者回答「怎么算」，后者回答「为什么可以反过来算」。整个单元就在这两句话之间展开。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>从速度表到里程表：一个必须「加起来」的问题</h2>
+
+<p>为了让算术干净，我们先借一条理想的曲线：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">v(t)=10t\quad(\text{m/s}),\qquad 0\le t\le 10\ \text{s}.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>10 秒后速度是 $100\ \text{m/s}$（也就是 360 km/h，一辆很快的车；先别管物理，只看数学）。加速度恒为 $10\ \text{m/s}^2$，所以精确距离是 $\frac12\times 10\times 10^2=500\ \text{m}$。现在假装我们<em>不知道</em>这个公式，只用采样和求和去逼近它。</p>
+
+<h3>把 10 秒切成 $n$ 段</h3>
+
+<p>取 $n=5$，每段长 $\Delta t=2\ \text{s}$，分点是 $0,2,4,6,8,10$。在每一段里，速度在变；我们干脆用<strong>左端点的速度</strong>代替整段的速度。第 $i$ 段的路程近似为 $v(t_{i-1})\Delta t$，五段加起来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S_5=0\cdot 2+20\cdot 2+40\cdot 2+60\cdot 2+80\cdot 2=400\ \text{m}.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>少算了。因为速度在增加，每一段里左端点的速度都是<strong>最小值</strong>，用它代表整段，必然低估。换成右端点，就得到 $20\cdot2+40\cdot2+60\cdot2+80\cdot2+100\cdot2=600$，又高估了。真实值被夹在 400 和 600 之间。</p>
+
+<p>取两者的平均，就是<strong>梯形和</strong>：把每一段的速度变化看成一条直线，用梯形面积代替矩形面积。对 $n=5$，梯形和是 $(400+600)/2=500$。再细一点：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num">$n$</th><th class="num">左端点和</th><th class="num">右端点和</th><th class="num">梯形和</th></tr></thead>
+  <tbody>
+    <tr><td class="num">5</td><td class="num">400</td><td class="num">600</td><td class="num">500</td></tr>
+    <tr><td class="num">10</td><td class="num">450</td><td class="num">550</td><td class="num">500</td></tr>
+    <tr><td class="num">100</td><td class="num">495</td><td class="num">505</td><td class="num">500</td></tr>
+    <tr><td class="num">$n\to\infty$</td><td class="num">500</td><td class="num">500</td><td class="num">500</td></tr>
+  </tbody>
+</table>
+
+<p>顺便看一眼两种偷懒的算法：用终点速度乘总时间，$100\times10=1000\ \text{m}$，正好是答案的两倍；用起点速度乘总时间，$0\times10=0$。两个都错得离谱，因为整段时间里速度从 0 变到 100，任何一个瞬时值都不能代表全段。<strong>积分要的是一整族瞬时值，而不是一个。</strong></p>
+
+<p>左和从下方、右和从上方逼近 500；梯形和因为 $v$ 是直线，直接命中 500。一般地，对均匀分割，左端点和 $L_n$、右端点和 $R_n$ 与梯形和 $T_n$ 满足 $T_n=(L_n+R_n)/2$。对 $v=10t$ 可以算出</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L_n=500\Big(1-\frac1n\Big),\qquad R_n=500\Big(1+\frac1n\Big),\qquad T_n=500.</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>你可以自己验证 $n=100$ 的那一行：$L_{100}=500\times0.99=495$，$R_{100}=505$。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>梯形和为什么一次就中？</div>
+  <p>因为 $v=10t$ 是<strong>直线</strong>。梯形法把每一小段的速度看成直线，而它本来就是直线，所以误差为零。这不是「梯形法特别好」，而是「问题特别简单」。</p>
+  <p>如果 $v$ 是弯的（真实的车就是），梯形和也会差一点，但差得比矩形快得多。第 10 节会把这个「快多少」精确成 $O(h^2)$：步长减半，梯形误差降到四分之一；而左右矩形只降到二分之一。今天先记住这个直觉：<strong>用直线去贴曲线，比用水平线去贴曲线更贴身。</strong></p>
+</div>
+
+<h3>单位：那个 3.6 从哪来</h3>
+
+<p>如果你坚持用「km/h 配秒」，取 $v(t)=10t\ \text{km/h}$，$t$ 从 0 到 10 s，那么 10 秒后正好是 100 km/h。这时每一小块的「速度 × 时间」单位是 $\text{km/h}\cdot\text{s}$，把 500 这个数换算成米要除以 3.6：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">500\ \text{km/h}\cdot\text{s}=\frac{500}{3.6}\ \text{m}\approx 138.9\ \text{m}.</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>这正好对应开头那段 0 到 100 km/h 的匀加速路程：前面用 $a=2.78$ 四舍五入得到 139 m，精确算就是 138.9 m。注意同一个数 500 在两套单位下对应不同的物理距离——m/s 那套是 500 m（终点 360 km/h），km/h 那套是 138.9 m（终点 100 km/h）。这不是矛盾，而是单位在起作用。<strong>做积分题时，先统一单位，再谈数值</strong>——这是工程里最常见、也最不性感的一类错误来源。</p>
+
+<h3>从「n 很大」到「mesh 趋于零」</h3>
+
+<p>上面的 $n$ 是均匀分割的段数。更一般的分割不要求等长：只要把 $[a,b]$ 切成有限段，每段长 $\Delta x_i$，在每段里任取一点 $\xi_i$，就能造出一个和</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S(P,\xi)=\sum_{i=1}^{n} f(\xi_i)\,\Delta x_i.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>我们想说：当所有 $\Delta x_i$ 都趋于 0 时，这个和趋于一个与分割、与取点都无关的数。注意这里的极限不是「$n\to\infty$」——$n$ 大不代表每段都小（你可以把一段切得很细、另一段留得很粗）。正确的控制量是<strong>最大段长</strong>（mesh）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\|P\|=\max_{1\le i\le n}\Delta x_i\;\longrightarrow\;0.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>为什么要这么小心？因为「$n\to\infty$」只保证段数多，不保证每段都短。工程上同理：采样率是 $n$，但真正决定误差的是<strong>最大采样间隔</strong>——一个丢帧的 CAN 报文能让局部间隔变成 100 ms，哪怕平均采样率还是 100 Hz。</p>
+
+<h2 id="s2"><span class="num">2</span>黎曼和：把无穷多个小矩形加起来</h2>
+
+<p>现在把上一节的直觉写成定义。这是整个单元的地基，值得逐字读。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 黎曼和与定积分 <em>RIEMANN SUM / DEFINITE INTEGRAL</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上有界。取分割 $P:\ a=x_0&lt;x_1&lt;\cdots&lt;x_n=b$，令 $\Delta x_i=x_i-x_{i-1}$，并在每个小区间 $[x_{i-1},x_i]$ 中任取一点 $\xi_i$。称</p>
+  <script type="text/x-tex" data-display="1">S(P,\xi)=\sum_{i=1}^{n} f(\xi_i)\,\Delta x_i</script>
+  <p>为 $f$ 关于 $P$ 与样本点 $\xi$ 的<strong>黎曼和</strong>（Riemann sum）。</p>
+  <p>若存在实数 $I$，使得对任意 $\varepsilon&gt;0$，都存在 $\delta&gt;0$，只要 $\|P\|&lt;\delta$，<strong>无论怎样选样本点</strong> $\xi_i$，都有 $|S(P,\xi)-I|&lt;\varepsilon$，则称 $f$ 在 $[a,b]$ 上<strong>黎曼可积</strong>，并记</p>
+  <script type="text/x-tex" data-display="1">\int_a^b f(x)\,\mathrm{d}x=I.</script>
+</div>
+
+<p>定义里有两个「任意」：<strong>任意分割</strong>、<strong>任意取点</strong>。它们合起来说：这个极限不是「某一种求和方式的极限」，而是「所有求和方式共同的极限」。这就是为什么它配得上一个独立的记号，而不是写成「$\lim \sum$」了事。</p>
+
+<p>下面的三张图是同一个函数 $v=10t$、同一种左端点取法，只是 $n$ 不同。每一根金色矩形的高度，是该段<strong>左端点</strong>的速度；矩形的宽是 $\Delta t$。把矩形面积加起来，就是左端点和。</p>
+
+<div class="cards">
+<div class="card"><div class="n">n = 4</div><script type="application/json" class="plot">
+{"x":[0,10],"y":[0,108],"w":300,"h":240,"grid":1,"xlabel":"t","ylabel":"v","legend":0,"title":"n = 4，和 = 375.0","series":[{"rect":[0.0,0,2.5,0.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[2.5,0,5.0,25.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[5.0,0,7.5,50.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[7.5,0,10.0,75.0],"color":"gold","opacity":0.26,"stroke":1},{"fn":"10x","color":"indigo","width":1.8},{"text":[9.7,99,"v = 10t"],"color":"indigo","anchor":"end","size":10.5}]}
+</script></div>
+<div class="card"><div class="n">n = 8</div><script type="application/json" class="plot">
+{"x":[0,10],"y":[0,108],"w":300,"h":240,"grid":1,"xlabel":"t","ylabel":"v","legend":0,"title":"n = 8，和 = 437.5","series":[{"rect":[0.0,0,1.25,0.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[1.25,0,2.5,12.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[2.5,0,3.75,25.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[3.75,0,5.0,37.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[5.0,0,6.25,50.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[6.25,0,7.5,62.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[7.5,0,8.75,75.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[8.75,0,10.0,87.5],"color":"gold","opacity":0.26,"stroke":1},{"fn":"10x","color":"indigo","width":1.8},{"text":[9.7,99,"v = 10t"],"color":"indigo","anchor":"end","size":10.5}]}
+</script></div>
+<div class="card"><div class="n">n = 32</div><script type="application/json" class="plot">
+{"x":[0,10],"y":[0,108],"w":300,"h":240,"grid":1,"xlabel":"t","ylabel":"v","legend":0,"title":"n = 32，和 = 484.4","series":[{"rect":[0.0,0,0.3125,0.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[0.3125,0,0.625,3.125],"color":"gold","opacity":0.26,"stroke":1},{"rect":[0.625,0,0.9375,6.25],"color":"gold","opacity":0.26,"stroke":1},{"rect":[0.9375,0,1.25,9.375],"color":"gold","opacity":0.26,"stroke":1},{"rect":[1.25,0,1.5625,12.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[1.5625,0,1.875,15.625],"color":"gold","opacity":0.26,"stroke":1},{"rect":[1.875,0,2.1875,18.75],"color":"gold","opacity":0.26,"stroke":1},{"rect":[2.1875,0,2.5,21.875],"color":"gold","opacity":0.26,"stroke":1},{"rect":[2.5,0,2.8125,25.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[2.8125,0,3.125,28.125],"color":"gold","opacity":0.26,"stroke":1},{"rect":[3.125,0,3.4375,31.25],"color":"gold","opacity":0.26,"stroke":1},{"rect":[3.4375,0,3.75,34.375],"color":"gold","opacity":0.26,"stroke":1},{"rect":[3.75,0,4.0625,37.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[4.0625,0,4.375,40.625],"color":"gold","opacity":0.26,"stroke":1},{"rect":[4.375,0,4.6875,43.75],"color":"gold","opacity":0.26,"stroke":1},{"rect":[4.6875,0,5.0,46.875],"color":"gold","opacity":0.26,"stroke":1},{"rect":[5.0,0,5.3125,50.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[5.3125,0,5.625,53.125],"color":"gold","opacity":0.26,"stroke":1},{"rect":[5.625,0,5.9375,56.25],"color":"gold","opacity":0.26,"stroke":1},{"rect":[5.9375,0,6.25,59.375],"color":"gold","opacity":0.26,"stroke":1},{"rect":[6.25,0,6.5625,62.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[6.5625,0,6.875,65.625],"color":"gold","opacity":0.26,"stroke":1},{"rect":[6.875,0,7.1875,68.75],"color":"gold","opacity":0.26,"stroke":1},{"rect":[7.1875,0,7.5,71.875],"color":"gold","opacity":0.26,"stroke":1},{"rect":[7.5,0,7.8125,75.0],"color":"gold","opacity":0.26,"stroke":1},{"rect":[7.8125,0,8.125,78.125],"color":"gold","opacity":0.26,"stroke":1},{"rect":[8.125,0,8.4375,81.25],"color":"gold","opacity":0.26,"stroke":1},{"rect":[8.4375,0,8.75,84.375],"color":"gold","opacity":0.26,"stroke":1},{"rect":[8.75,0,9.0625,87.5],"color":"gold","opacity":0.26,"stroke":1},{"rect":[9.0625,0,9.375,90.625],"color":"gold","opacity":0.26,"stroke":1},{"rect":[9.375,0,9.6875,93.75],"color":"gold","opacity":0.26,"stroke":1},{"rect":[9.6875,0,10.0,96.875],"color":"gold","opacity":0.26,"stroke":1},{"fn":"10x","color":"indigo","width":1.8},{"text":[9.7,99,"v = 10t"],"color":"indigo","anchor":"end","size":10.5}]}
+</script></div>
+</div>
+
+<p>看 n=4 那张：金色阶梯整体压在蓝色直线下方，右上角缺了一排三角形。n=8 时缺口变小，n=32 时阶梯几乎贴着直线，但每一小段仍然「左低右高」——阶梯的锯齿感正是误差的形状。这个缺口的总面积，恰好是 500 减去左端点和。</p>
+
+<h3>为什么极限存在，而且与取点无关</h3>
+
+<p>上一节我们看到左和、右和、梯形和都朝 500 挤。但对一般的 $f$，凭什么说「所有取法的和都朝同一个数挤」？这不是显然的。证明分两步：先证<strong>同一个分割上换样本点，和的变化很小</strong>；再证<strong>不同分割之间也可以靠得很近</strong>。</p>
+
+<p>关键是连续性在闭区间上的一致连续性（u03 的 Cantor 定理）：<strong>对任意 $\varepsilon&gt;0$，存在 $\delta&gt;0$，使得只要 $|x-y|&lt;\delta$，就有 $|f(x)-f(y)|&lt;\varepsilon/(b-a)$，而且这个 $\delta$ 与 $x,y$ 的具体位置无关。</strong></p>
+
+<p>现在取一个 $\|P\|&lt;\delta$ 的分割，在同一个小区间里任取两个样本点 $\xi_i$ 与 $\eta_i$。它们相距不超过 $\Delta x_i&lt;\delta$，所以 $|f(\xi_i)-f(\eta_i)|&lt;\varepsilon/(b-a)$。两组和之差满足</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\big|S(P,\xi)-S(P,\eta)\big|
+\le\sum_{i=1}^{n}\big|f(\xi_i)-f(\eta_i)\big|\,\Delta x_i
+<\frac{\varepsilon}{b-a}\sum_{i=1}^{n}\Delta x_i=\varepsilon.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>也就是说：<strong>只要分割够细，同一分割上无论怎么取点，所有黎曼和都落在同一个宽度不超过 $\varepsilon$ 的带子里。</strong> $\varepsilon$ 是任给的，所以「取点无关」这件事被一致连续性一次性锁死了。</p>
+
+<p>至于不同分割之间，取两个分割的<strong>公共加细</strong>（把两者的分点合并）。在每一段原小区间内，把加细后的样本点都取成原来的 $\xi_i$，则加细上的和与原和完全相等。于是两个原和都可以看成同一个加细上的两个黎曼和，由上面的估计相差不超过 $\varepsilon$。$\varepsilon$ 任意小，所以不同分割的极限（如果存在）必须相同。</p>
+
+<p>剩下的是「极限存在」。这要用到达布（Darboux）的上下和。</p>
+
+<h3>上下和：从两边夹住</h3>
+
+<p>对分割 $P$，在每一段上取 $f$ 的<strong>下确界</strong> $m_i$ 与<strong>上确界</strong> $M_i$（连续时就是最小值与最大值），定义</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L(P)=\sum_{i=1}^{n}m_i\,\Delta x_i,\qquad
+U(P)=\sum_{i=1}^{n}M_i\,\Delta x_i.</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>显然，任何一组样本点都满足 $m_i\le f(\xi_i)\le M_i$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L(P)\;\le\;S(P,\xi)\;\le\;U(P).</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>把分割加细（多切几刀），下和只会变大、上和只会变小：你给下和更多「抬高的机会」，给上和更多「压低的机会」。于是所有下和有上界（被任何一个上和压住），所有上和有下界。达布准则说：</p>
+
+<div class="theorem">
+  <div class="head">定理 · 可积的充要条件 <em>DARBOUX CRITERION</em></div>
+  <p>$f$ 在 $[a,b]$ 上黎曼可积，当且仅当对任意 $\varepsilon&gt;0$，存在分割 $P$ 使</p>
+  <script type="text/x-tex" data-display="1">U(P)-L(P)&lt;\varepsilon.</script>
+  <p>此时 $\sup_P L(P)=\inf_P U(P)=\int_a^b f$。</p>
+</div>
+
+<p>这个准则的直觉很朴素：上和从上面盖住真实面积，下和从下面托住真实面积；可积的意思是「盖的和托的能贴到一起」。连续函数之所以可积，就是因为我们能用一致连续性把每一段的「上减下」压到任意小，而所有段加起来仍然任意小。</p>
+
+<p>拿 $f(x)=x^2$、$[0,1]$、$n=4$ 试一下：$L=7/32$，$U=15/32$，上下和相差 $1/4$；$n=8$ 时相差 $1/8$。差距按 $1/n$ 缩小，所以只要 $n$ 够大，上下和就能贴到任意近。对一般单调函数，这个差距正是 $(b-a)(f(b)-f(a))/n$——第 3 节的望远镜证明会再见到它。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 连续 ⇒ 可积 <em>CONTINUOUS IMPLIES INTEGRABLE</em></div>
+  <p>若 $f$ 在闭区间 $[a,b]$ 上连续，则 $f$ 在 $[a,b]$ 上黎曼可积。</p>
+  <div class="proof">
+    <p>给定 $\varepsilon&gt;0$。由一致连续性，存在 $\delta&gt;0$，使 $|x-y|&lt;\delta$ 时 $|f(x)-f(y)|&lt;\varepsilon/(b-a)$。取任一分割 $P$ 使 $\|P\|&lt;\delta$。在每一段上，$M_i-m_i\le\varepsilon/(b-a)$（上确界与下确界可以由段内两点逼近）。于是</p>
+    <script type="text/x-tex" data-display="1">U(P)-L(P)=\sum_{i=1}^{n}(M_i-m_i)\Delta x_i
+    \le\frac{\varepsilon}{b-a}\sum_{i=1}^{n}\Delta x_i=\varepsilon.</script>
+    <p>由达布准则，$f$ 可积。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>请注意这个证明的结构：<strong>把「整体可积」化成了「每一小段的振幅」之和，再用一致连续性让每一段的振幅统一变小。</strong>这和 u03 里用 $\varepsilon$-$N$ 证明数列收敛是同一个套路——先找到一个可以统一控制的小量，再让它乘上总长度。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>连续是充分条件，不是必要条件</div>
+  <p>有有限个跳跃间断点的函数（比如方波、阶跃、PWM 信号）仍然可积：跳跃点不占长度，把它们单独切出来，总长度可以任意小。单调有界函数也可积（第 3 节给证明）。</p>
+  <p>但「有界」还不够。狄利克雷函数（有理数取 1、无理数取 0）在 $[0,1]$ 上有界，却不可积：任何分割的 $U=1$、$L=0$，上下和永远差 1，极限不存在。<strong>可积性是一个关于「不连续点有多少」的问题，不是关于「函数值有多大」的问题。</strong></p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>定积分与可积性：有向面积</h2>
+
+<p>把黎曼和里的 $f(\xi_i)\Delta x_i$ 看成一个小矩形的<strong>有向面积</strong>：$f$ 在轴上方面积为正，在轴下方面积为负。加起来再取极限，就得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_a^b f(x)\,\mathrm{d}x
+=\text{轴上方面积}-\text{轴下方面积}.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>把积分想成「带符号的求和」，比想成「面积」更不容易出错：面积是几何直觉，符号是物理约定。</p>
+
+<p>这个「有向」不是数学家的怪癖，而是工程里的必需。电流有正负（充电/放电），功率有正负（驱动/回收），速度有正负（前进/倒车）。如果积分只取绝对值，SOC 就永远只增不减，能量回收就变成了「额外耗电」。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{"x":[0,6.6],"y":[-1.35,1.35],"w":560,"h":260,"grid":1,"xlabel":"x","ylabel":"y","legend":0,"title":"有向面积：x 轴上方记正，下方记负","series":[{"fn":"max(sin(x),0)","fill":1,"color":"teal","opacity":0.35},{"fn":"min(sin(x),0)","fill":1,"color":"crimson","opacity":0.35},{"fn":"sin(x)","color":"indigo","width":2},{"text":[1.57,0.55,"正面积 2"],"color":"teal"},{"text":[4.71,-0.55,"负面积 −2"],"color":"crimson"},{"text":[5.0,1.08,"两块相加 = 0"],"color":"ink","anchor":"middle"}]}
+</script></div>
+
+<p>图中 $f(x)=\sin x$ 在 $[0,2\pi]$ 上：前半段的正面积是 2，后半段的负面积是 $-2$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^{2\pi}\sin x\,\mathrm{d}x=2+(-2)=0.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>如果你问「曲线与 $x$ 轴围成的面积」，答案是 4，不是 0。那个面积是 $\int_0^{2\pi}|\sin x|\,\mathrm{d}x$。<strong>「积分」与「面积」在函数变号时不是一回事</strong>——这是本单元第一个必须钉死的区别。</p>
+
+<h3>五条基本性质</h3>
+
+<table>
+  <thead><tr><th style="width:30%">性质</th><th>式子</th><th>一句话</th></tr></thead>
+  <tbody>
+    <tr><td>线性</td><td>$\int_a^b(\alpha f+\beta g)=\alpha\int_a^b f+\beta\int_a^b g$</td><td>积分是「求和」的极限，求和是线性的</td></tr>
+    <tr><td>区间可加</td><td>$\int_a^b f=\int_a^c f+\int_c^b f$</td><td>把一段拆成两段，面积相加</td></tr>
+    <tr><td>定向</td><td>$\int_a^b f=-\int_b^a f$，$\int_a^a f=0$</td><td>反过来走，有向面积变号</td></tr>
+    <tr><td>保序</td><td>$f\le g\Rightarrow\int_a^b f\le\int_a^b g$</td><td>逐点更大，累积也更大</td></tr>
+    <tr><td>三角不等式</td><td>$\big|\int_a^b f\big|\le\int_a^b|f|$</td><td>「总和的绝对值」不超过「绝对值的总和」</td></tr>
+  </tbody>
+</table>
+
+<p>前三条直接来自黎曼和：常数可以从求和号里提出来；把分割在 $c$ 处切开，两段的和相加就是整段；把 $a,b$ 交换，每个 $\Delta x_i$ 变号。第四条是因为每个 $f(\xi_i)\Delta x_i\le g(\xi_i)\Delta x_i$，取极限保序。第五条是第四条的应用：$-|f|\le f\le|f|$，积分后夹挤。</p>
+
+<p>还有一个看起来微不足道、实际很值钱的约定：<strong>积分变量是哑变量（dummy variable）</strong>。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_a^b f(x)\,\mathrm{d}x=\int_a^b f(t)\,\mathrm{d}t=\int_a^b f(u)\,\mathrm{d}u.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>字母叫什么无所谓，它只是在积分号内部「跑一遍」的临时名字。这在换元法里会救你一命：换元之后，原来的 $x$ 必须彻底消失，不能一半 $x$ 一半 $u$。</p>
+
+<h3>单调有界也可积</h3>
+
+<p>连续不是可积的唯一门票。工程里大量信号是单调的（温度爬升、SOC 下降），它们即使有跳变也可积。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 单调有界 ⇒ 可积 <em>MONOTONE IMPLIES INTEGRABLE</em></div>
+  <p>若 $f$ 在 $[a,b]$ 上单调且有界，则 $f$ 在 $[a,b]$ 上黎曼可积。</p>
+  <div class="proof">
+    <p>不妨设 $f$ 单调不减。取 $n$ 等分，$\Delta x=(b-a)/n$。在第 $i$ 段上，最小值在左端点、最大值在右端点，所以 $M_i-m_i=f(x_i)-f(x_{i-1})$。于是</p>
+    <script type="text/x-tex" data-display="1">U(P)-L(P)=\sum_{i=1}^{n}\big(f(x_i)-f(x_{i-1})\big)\Delta x
+    =\Delta x\,\big(f(b)-f(a)\big)=\frac{(b-a)\big(f(b)-f(a)\big)}{n}.</script>
+    <p>中间的和是<strong>望远镜求和</strong>，只剩首尾。给定 $\varepsilon&gt;0$，取 $n&gt;(b-a)(f(b)-f(a))/\varepsilon$，就有 $U-L&lt;\varepsilon$。由达布准则，$f$ 可积。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明漂亮在：<strong>它没有用一致连续性，也没有用任何 $\delta$，只用「单调」把每一段的振幅变成相邻两个函数值之差，然后一列望远镜把中间项全部消掉。</strong>这是分析里最常见的两种力量——「局部控制」与「望远镜求和」——的又一次合作。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>可积性到底在说什么</div>
+  <p>把「可积」想成「这块面积可以被有限个矩形以任意精度逼近」。连续函数可以，因为它在小段上振幅一致地小；单调函数可以，因为它的振幅虽然不一定一致地小，但所有振幅加起来不超过总落差 $f(b)-f(a)$。</p>
+  <p>不可积的函数（比如狄利克雷函数）则是另一种极端：它在任何小段上都在 0 和 1 之间跳，振幅永远压不下去。<strong>可积性不是「函数好不好看」，而是「振荡能不能被控制」。</strong></p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>微积分基本定理：两千年的一次缝合</h2>
+
+<p>现在到了本单元的心脏。前面两节我们一直在做一件很笨的事：切、乘、加、取极限。这一节要证明一个定理，它让你<strong>再也不用做这件事</strong>——至少在做计算的时候。</p>
+
+<p>先看一个我们已经会算的例子。取 $f(t)=t$，$a=0$，定义</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(x)=\int_0^x t\,\mathrm{d}t.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>这个积分不用任何新工具就能算：它是底为 $x$、高为 $x$ 的三角形面积，所以 $F(x)=\frac12 x^2$。现在对 $F$ 求导：$F'(x)=x$，正好回到被积函数 $f(x)=x$。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{"x":[0,3],"y":[0,3.4],"w":560,"h":230,"grid":1,"xlabel":"t","ylabel":"f","legend":0,"title":"上图：f(t)=t，阴影面积 = F(x)","series":[{"fn":"x*(x>=0)*(x<=2)","fill":1,"color":"gold","opacity":0.28},{"fn":"x","color":"indigo","width":2},{"rect":[2,0,2.16,2.0],"color":"crimson","opacity":0.4},{"seg":[[2,0],[2,2]],"color":"crimson","dash":1,"width":1.2},{"text":[2,2.15,"(x, f(x))"],"color":"crimson","size":10.5},{"text":[1.0,1.35,"面积 = F(x)"],"color":"gold","size":11},{"text":[2.35,0.9,"f(x)h"],"color":"crimson","size":10.5,"anchor":"start"}]}
+</script></div>
+
+<div class="canvas"><script type="application/json" class="plot">
+{"x":[0,3],"y":[0,4.6],"w":560,"h":240,"grid":1,"xlabel":"x","ylabel":"F","legend":0,"title":"下图：F(x)=x²/2，切线斜率 = f(x)","series":[{"fn":"x^2/2","color":"teal","width":2},{"fn":"2x-2","color":"crimson","dash":1,"width":1.8},{"points":[[2,2]],"mark":"dot","color":"crimson","size":5},{"seg":[[2,0],[2,2]],"color":"muted","dash":1,"width":1.2},{"text":[2.08,0.35,"同一个 x"],"color":"muted","size":10.5,"anchor":"start"},{"text":[0.55,3.6,"切线斜率 = 2 = f(2)"],"color":"crimson","size":10.5}]}
+</script></div>
+
+<p>两张图的横轴完全对齐。上图里，$F(x)$ 是从 $0$ 到 $x$ 的阴影面积；下图里，$F$ 作为 $x$ 的函数被画成曲线，而它在同一点 $x$ 的切线斜率，正好等于上图那条曲线在该点的高度。面积函数增长得有多快，等于被积函数此刻有多高。<strong>这就是微积分基本定理的几何内容。</strong></p>
+
+<h3>先证明一个「面积版」的中值定理</h3>
+
+<p>要把上面的观察变成证明，需要一个引理。它说：连续函数在一段上的平均值，一定能被函数在某一点取到。</p>
+
+<div class="theorem">
+  <div class="head">引理 · 积分中值定理 <em>MEAN VALUE THEOREM FOR INTEGRALS</em></div>
+  <p>设 $f$ 在闭区间 $[\alpha,\beta]$ 上连续，且 $\beta&gt;\alpha$。则存在 $\xi\in[\alpha,\beta]$，使</p>
+  <script type="text/x-tex" data-display="1">\int_\alpha^\beta f(t)\,\mathrm{d}t=f(\xi)\,(\beta-\alpha).</script>
+  <div class="proof">
+    <p>由 u03 的最值定理，$f$ 在 $[\alpha,\beta]$ 上取到最小值 $m$ 与最大值 $M$。对 $[\alpha,\beta]$ 的任意分割，每一段上都有 $m\le f\le M$，乘以 $\Delta t_i$ 再求和得</p>
+    <script type="text/x-tex" data-display="1">m(\beta-\alpha)\le\int_\alpha^\beta f(t)\,\mathrm{d}t\le M(\beta-\alpha).</script>
+    <p>除以正的 $\beta-\alpha$，平均值 $\mu=\frac{1}{\beta-\alpha}\int_\alpha^\beta f$ 落在 $[m,M]$ 内。由 u03 的介值定理，存在 $\xi\in[\alpha,\beta]$ 使 $f(\xi)=\mu$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个引理长得像 u04 的 Lagrange 中值定理 $f(b)-f(a)=f'(\xi)(b-a)$，但两者证明的东西不同：Lagrange 说的是<strong>导数</strong>在某点取到平均变化率，积分中值说的是<strong>函数值</strong>在某点取到平均值。它们长得像，是因为它们都在说「整体平均必被局部取到」。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么不能直接对 $F$ 用 u04 的中值定理？</div>
+  <p>你可能会想：对 $F(x)=\int_a^x f$ 在 $[x,x+h]$ 上用 Lagrange 中值定理，不就直接得到 $F(x+h)-F(x)=F'(\xi)h$ 了吗？</p>
+  <p>问题在于：<strong>这一步用了 $F'$ 存在，而 $F'$ 存在正是我们要证的东西。</strong>这是典型的循环论证。所以我们改用积分中值定理：它只依赖 u03 的最值定理与介值定理，不假设原函数存在。</p>
+  <p>u04 的中值定理并没有被丢掉——它在第二部分的「导数为零 ⇒ 常数」里正式出场。两个定理各司其职，这才是完整的证明。</p>
+</div>
+
+<h3>第一部分：变上限积分的导数是 $f$</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 微积分基本定理（第一部分）<em>FTC, PART I</em></div>
+  <p>设 $f$ 在区间 $I$ 上连续，$a\in I$。定义</p>
+  <script type="text/x-tex" data-display="1">F(x)=\int_a^x f(t)\,\mathrm{d}t,\qquad x\in I.</script>
+  <p>则 $F$ 在 $I$ 上可导，且</p>
+  <script type="text/x-tex" data-display="1">F'(x)=f(x)\qquad(x\in I).</script>
+  <p>（在端点处理解为单侧导数。）</p>
+  <div class="proof">
+    <p>取 $x\in I$ 与足够小的 $h\ne0$，使 $x+h\in I$。由积分的区间可加性，</p>
+    <script type="text/x-tex" data-display="1">F(x+h)-F(x)=\int_a^{x+h}f(t)\,\mathrm{d}t-\int_a^x f(t)\,\mathrm{d}t=\int_x^{x+h}f(t)\,\mathrm{d}t.</script>
+    <p>于是差商为</p>
+    <script type="text/x-tex" data-display="1">\frac{F(x+h)-F(x)}{h}=\frac{1}{h}\int_x^{x+h}f(t)\,\mathrm{d}t.</script>
+    <p>对 $h&gt;0$ 用引理于区间 $[x,x+h]$；对 $h&lt;0$ 用引理于 $[x+h,x]$。两种情形下都存在 $\xi_h$ 介于 $x$ 与 $x+h$ 之间，使得</p>
+    <script type="text/x-tex" data-display="1">\int_x^{x+h}f(t)\,\mathrm{d}t=f(\xi_h)\,h.</script>
+    <p>因此差商恰好等于 $f(\xi_h)$：</p>
+    <script type="text/x-tex" data-display="1">\frac{F(x+h)-F(x)}{h}=f(\xi_h).</script>
+    <p>现在让 $h\to0$。因为 $\xi_h$ 介于 $x$ 与 $x+h$ 之间，所以 $|\xi_h-x|\le|h|\to0$，即 $\xi_h\to x$。又 $f$ 在 $x$ 连续，故</p>
+    <script type="text/x-tex" data-display="1">\lim_{h\to0}\frac{F(x+h)-F(x)}{h}=\lim_{h\to0}f(\xi_h)=f(x).</script>
+    <p>按导数的定义，$F'(x)=f(x)$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>请把这段证明读三遍，因为它把本单元最重要的三个东西串在了一起：<strong>积分中值定理</strong>（把积分换成函数值乘长度）、<strong>导数定义</strong>（差商的极限）、<strong>连续性</strong>（把 $\xi_h$ 的极限传过去）。</p>
+
+<p>这个定理有一个非常好用的推论：变上限积分可以复合。设 $G(x)=\int_a^{g(x)}f(t)\,\mathrm{d}t$，其中 $g$ 可导。令 $F(u)=\int_a^u f$，则 $G=F\circ g$，由链式法则（u04）</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G'(x)=F'(g(x))\,g'(x)=f(g(x))\,g'(x).</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>例如</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}x}\int_1^{x^2}e^{-t^2}\,\mathrm{d}t
+=e^{-x^4}\cdot 2x=2x\,e^{-x^4}.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>注意这里<strong>没有</strong>把积分算出来——$e^{-t^2}$ 的原函数根本写不成初等函数。基本定理的威力正在于此：它不要求你会算积分，就能对积分求导。</p>
+
+<h3>第二部分：Newton–Leibniz 公式</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 微积分基本定理（第二部分）<em>FTC, PART II / NEWTON–LEIBNIZ</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上连续，$F$ 是 $f$ 的任意一个原函数（即 $F'=f$）。则</p>
+  <script type="text/x-tex" data-display="1">\int_a^b f(x)\,\mathrm{d}x=F(b)-F(a).</script>
+  <div class="proof">
+    <p>令 $G(x)=\int_a^x f(t)\,\mathrm{d}t$。由第一部分，$G'=f$ 在 $[a,b]$ 上成立。又 $F'=f$，所以</p>
+    <script type="text/x-tex" data-display="1">\big(G-F\big)'(x)=0\qquad(a&lt;x&lt;b).</script>
+    <p>由 u04 的推论（导数恒为零 ⇒ 函数为常数；$G$ 与 $F$ 在 $[a,b]$ 上连续），存在常数 $C$ 使 $G(x)-F(x)=C$ 在 $[a,b]$ 上成立。</p>
+    <p>取 $x=a$：$G(a)=\int_a^a f=0$，故 $C=-F(a)$。再取 $x=b$：</p>
+    <script type="text/x-tex" data-display="1">\int_a^b f(t)\,\mathrm{d}t-F(b)=G(b)-F(b)=C=-F(a),</script>
+    <p>移项即得 $\int_a^b f=F(b)-F(a)$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明只有三行，但它做了一件了不起的事：<strong>把一个涉及无穷多点的极限，转化成了两个端点处的函数值之差。</strong>你不再需要切分、取样、求和；你只需要找到一个原函数，代两个数，相减。</p>
+
+<p>注意 $F$ 可以差一个常数：$F(x)+C$ 也是原函数，但 $(F(b)+C)-(F(a)+C)=F(b)-F(a)$，常数自动抵消。所以公式里的 $F$ 是「任意一个」原函数，不需要挑。这也是为什么不定积分要写 $+C$，而定积分不用管 $C$。</p>
+
+<h3>先用它算几个</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^1 x^2\,\mathrm{d}x=\Big[\frac{x^3}{3}\Big]_0^1=\frac13-0=\frac13,</script>
+<span class="tag">(17)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_1^2\frac{\mathrm{d}x}{x}=\Big[\ln x\Big]_1^2=\ln 2-\ln 1=\ln 2\approx0.693,</script>
+<span class="tag">(18)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^\pi\sin x\,\mathrm{d}x=\Big[-\cos x\Big]_0^\pi=(-\cos\pi)-(-\cos0)=1+1=2.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>第一个结果 $1/3$ 我们后面还会回来：它既可以用基本定理算，也可以用三块全等的四棱锥拼一个正方体看出来。两条完全不同的路通向同一个答案——这是本单元第二个美感时刻。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>基本定理不是无条件可用的</div>
+  <p>FTC 的第二部分要求 $f$ 在 $[a,b]$ 上连续、$F$ 在整个 $[a,b]$ 上是 $f$ 的原函数。两个条件缺一不可。最著名的反例是</p>
+  <script type="text/x-tex" data-display="1">\int_{-1}^{1}\frac{\mathrm{d}x}{x^2}.</script>
+  <p>如果你硬套公式，会得到 $\big[-1/x\big]_{-1}^{1}=-1-1=-2$。但被积函数 $1/x^2&gt;0$，一个正函数的积分不可能是负数——显然哪里错了。错在 $1/x^2$ 在 $x=0$ 处无定义，$-1/x$ 不是它在整个 $[-1,1]$ 上的原函数（在 0 处断了）。这个积分实际上是发散的：$\int_0^1 x^{-2}\mathrm{d}x=+\infty$。u06 会用「反常积分」正式处理这类情形。</p>
+  <p>另一个常见错误是上下限都含 $x$ 时只对上限求导。一般公式是</p>
+  <script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}x}\int_{a(x)}^{b(x)}f(t)\,\mathrm{d}t
+  =f(b(x))\,b'(x)-f(a(x))\,a'(x).</script>
+  <p>推导只需把积分拆成 $\int_{a(x)}^c+\int_c^{b(x)}$，再对两段分别用链式法则。下限是常数时 $a'=0$，就退化成第一部分。</p>
+</div>
+
+<h3>「互逆」到底是什么意思</h3>
+
+<p>把两个部分并排写：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}x}\int_a^x f(t)\,\mathrm{d}t=f(x),
+\qquad
+\int_a^b F'(x)\,\mathrm{d}x=F(b)-F(a).</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>左边说：<strong>先积分，再求导，回到原来的函数。</strong>右边说：<strong>先求导，再积分，回到原来函数在两个端点上的差。</strong>一个是精确恒等，一个只差一个常数。这不是两个孤立的公式，而是同一件事的两种读法。</p>
+
+<p>严格地说，微分不是单射：常数的导数是零，所以无穷多个函数有同一个导数。积分只能把这族函数恢复成「相差一个常数」的样子。这不是积分的缺陷，而是微分的<strong>核</strong>（kernel）造成的必然结果。等你学到线性代数（u07），会看到「商掉一个一维子空间」这个说法——这里就是它最朴素的例子。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美感时刻 · 两千年的一次缝合</div>
+  <p>在牛顿与莱布尼茨之前，求面积和求切线是两套完全独立的技术。阿基米德用穷竭法算抛物线弓形，刘徽用割圆术逼近圆面积；另一边，费马、笛卡尔们在研究曲线的切线。两千年里，没有人认为这两件事有本质关系——一个在问「整体累积多少」，一个在问「局部变化多快」，看起来南辕北辙。</p>
+  <p>然后，17 世纪下半叶，牛顿与莱布尼茨各自独立地发现：只要找到 $F$ 使 $F'=f$，面积就是 $F(b)-F(a)$。这个发现把「无穷多个无限小相加」这个人类无法完成的操作，变成了「求一个原函数，代两个端点」这个有限的操作。而且它对<strong>每一个连续函数</strong>都成立，不是某个特殊函数的巧合。</p>
+  <p><strong>美在哪？</strong>美在它不是技巧，是结构：微分与积分是同一枚硬币的两面。一个把函数拆成局部的变化率，一个把变化率重新拼回整体的量；它们是彼此的逆运算（差一个常数）。你不需要记住一千个面积公式，只需要记住这一条缝——<strong>整个工程数学，从微分方程到傅里叶变换到拉普拉斯变换，都从这条缝开始。</strong></p>
+</div>
+
+<p>这也是为什么我们把微分（u04）放在积分（u05）之前：如果没有中值定理和「导数为零 ⇒ 常数」，第二部分的证明就缺一块基石。下一单元（u06）会把这条缝再拆开看一次，并且用它来定义 $\ln x$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ln x=\int_1^x\frac{\mathrm{d}t}{t}.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>到那时你会发现，对数函数不需要用 $e$ 来定义；它本身就是一段面积。<strong>基本定理不是一座桥，它是一张可以把函数与面积互相翻译的字典。</strong></p>
+
+<h2 id="s5"><span class="num">5</span>不定积分与基本积分表</h2>
+
+<p>基本定理把「算定积分」化成了「找原函数」。所以接下来最要紧的事，是建立一张原函数的表，以及几个把陌生积分变成表里条目的方法。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 不定积分 <em>INDEFINITE INTEGRAL</em></div>
+  <p>若 $F'(x)=f(x)$ 在区间 $I$ 上成立，则称 $F$ 是 $f$ 的一个<strong>原函数</strong>。$f$ 的全体原函数记作</p>
+  <script type="text/x-tex" data-display="1">\int f(x)\,\mathrm{d}x=F(x)+C,</script>
+  <p>其中 $C$ 是任意常数，称为<strong>积分常数</strong>。</p>
+</div>
+
+<p>为什么可以写一个 $C$ 就代表「全体」？因为由 u04 的推论，同一区间上的任意两个原函数相差一个常数：若 $F'=G'=f$，则 $(F-G)'=0$，所以 $F-G$ 恒为常数。于是所有原函数正好是 $F(x)+C$ 这一族，一个不多，一个不少。</p>
+
+<p>「全体」两个字是关键。$\int x\,\mathrm{d}x=\frac12x^2+C$ 不是「一个函数」，而是一整族函数：$\frac12x^2$、$\frac12x^2+1$、$\frac12x^2-7$……它们的图像是同一根抛物线沿 $y$ 轴平移。它们在每一点的<strong>斜率</strong>都一样，所以都是 $x$ 的原函数。</p>
+
+<h3>基本积分表</h3>
+
+<table>
+  <thead><tr><th style="width:36%">不定积分</th><th>结果</th><th style="width:26%">成立范围</th></tr></thead>
+  <tbody>
+    <tr><td>$\int x^n\,\mathrm{d}x$</td><td>$\dfrac{x^{n+1}}{n+1}+C$</td><td>$n\ne-1$</td></tr>
+    <tr><td>$\int \dfrac{\mathrm{d}x}{x}$</td><td>$\ln|x|+C$</td><td>$x\ne0$（区间不含 0）</td></tr>
+    <tr><td>$\int e^x\,\mathrm{d}x$</td><td>$e^x+C$</td><td>全体实数</td></tr>
+    <tr><td>$\int a^x\,\mathrm{d}x$</td><td>$\dfrac{a^x}{\ln a}+C$</td><td>$a&gt;0,\ a\ne1$</td></tr>
+    <tr><td>$\int\sin x\,\mathrm{d}x$</td><td>$-\cos x+C$</td><td>全体实数</td></tr>
+    <tr><td>$\int\cos x\,\mathrm{d}x$</td><td>$\sin x+C$</td><td>全体实数</td></tr>
+    <tr><td>$\int\sec^2 x\,\mathrm{d}x$</td><td>$\tan x+C$</td><td>$\cos x\ne0$</td></tr>
+    <tr><td>$\int\dfrac{\mathrm{d}x}{1+x^2}$</td><td>$\arctan x+C$</td><td>全体实数</td></tr>
+    <tr><td>$\int\dfrac{\mathrm{d}x}{\sqrt{1-x^2}}$</td><td>$\arcsin x+C$</td><td>$|x|&lt;1$</td></tr>
+  </tbody>
+</table>
+
+<p>这张表不需要背，需要<strong>会用求导验证</strong>。比如你怀疑 $\int\ln x\,\mathrm{d}x$ 是不是 $x\ln x-x+C$，就把右边求导：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(x\ln x-x)'=1\cdot\ln x+x\cdot\frac1x-1=\ln x.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>导回去等于被积函数，就对了。<strong>积分是少数可以「自己给自己判卷」的运算</strong>：答案对不对，求一次导就知道。这在工程里非常实用——你写了一段积分代码，拿不准符号，就数值求导验证一下。</p>
+
+<p>积分还满足线性性质，和求导一样：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\big(\alpha f(x)+\beta g(x)\big)\mathrm{d}x
+=\alpha\int f(x)\,\mathrm{d}x+\beta\int g(x)\,\mathrm{d}x.</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>所以多项式可以逐项积：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int(3x^2-2x+1)\,\mathrm{d}x=x^3-x^2+x+C.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>把表反过来用：$\int(2x+\frac3x)\mathrm{d}x=x^2+3\ln|x|+C$。每一项单独查表，系数原样保留——这就是线性性质的全部内容。</p>
+
+<p>积分表只提供砖块；换元、分部、部分分式是三种把陌生积分化成砖块的手艺。接下来的三节就是这三门手艺。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个必须改掉的习惯</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>忘记 $+C$。</strong>不定积分是一个函数族，不是单个函数。定积分不需要 $C$，因为它会被端点的差消掉——但不定积分丢 $C$，等于丢掉了「所有平移」这一整族信息。</li>
+    <li><strong>把积分当乘法分配。</strong>$\int f g$ <em>不等于</em> $\int f\cdot\int g$。积分对加减是线性的，对乘法没有任何简单法则；乘积的处理要用分部积分（第 7 节）。</li>
+    <li><strong>写 $\int\frac{\mathrm{d}x}{x}=\ln x+C$。</strong>当 $x&lt;0$ 时 $\ln x$ 没有定义。正确写法是 $\ln|x|+C$，并且在「不跨过 0 的区间」上使用。$\frac1x$ 在 $x=0$ 两侧各自有一个原函数族，不能用一个 $C$ 串起来。</li>
+  </ol>
+</div>
+
+<h2 id="s6"><span class="num">6</span>换元法：把链式法则倒过来</h2>
+
+<p>求导有链式法则：$(F(g(x)))'=F'(g(x))g'(x)$。把两边积分，就得到换元法。它不是新技巧，只是链式法则的另一种读法。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 换元积分法 <em>SUBSTITUTION</em></div>
+  <p>设 $g$ 在区间上可导，$f$ 在 $g$ 的值域上连续。则</p>
+  <script type="text/x-tex" data-display="1">\int f(g(x))\,g'(x)\,\mathrm{d}x=\int f(u)\,\mathrm{d}u,\qquad u=g(x).</script>
+  <p>定积分版本：</p>
+  <script type="text/x-tex" data-display="1">\int_a^b f(g(x))\,g'(x)\,\mathrm{d}x=\int_{g(a)}^{g(b)}f(u)\,\mathrm{d}u.</script>
+  <div class="proof">
+    <p>设 $F$ 是 $f$ 的原函数，$F'=f$。由链式法则，</p>
+    <script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}x}F(g(x))=F'(g(x))\,g'(x)=f(g(x))\,g'(x).</script>
+    <p>所以 $F(g(x))$ 是左端被积函数的原函数。对右端，$F(u)$ 是 $f(u)$ 的原函数。两边都等于 $F(g(x))+C$（定积分版本则由 FTC 第二部分，两边都等于 $F(g(b))-F(g(a))$）。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>换元有两个方向，工程里都常用。</p>
+
+<h3>方向一：凑微分（$u=g(x)$）</h3>
+
+<p>看到被积函数里有一坨 $g(x)$，旁边又恰好躺着它的导数 $g'(x)$，就把 $g(x)$ 整体换成 $u$。例：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int 2x\cos(x^2)\,\mathrm{d}x
+=\int\cos u\,\mathrm{d}u=\sin u+C=\sin(x^2)+C.</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>这里 $u=x^2$，$\mathrm{d}u=2x\,\mathrm{d}x$。再看一个稍微隐蔽的：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int x e^{x^2}\,\mathrm{d}x
+=\frac12\int e^{u}\,\mathrm{d}u=\frac12 e^{x^2}+C.</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>多出来的 $\frac12$ 是因为 $\mathrm{d}u=2x\,\mathrm{d}x$，而分子只有 $x\,\mathrm{d}x$。换元法里最常见的错误就是<strong>系数漏掉</strong>：写完 $u$ 一定要把 $\mathrm{d}u$ 完整写出来，不要心算。</p>
+
+<h3>方向二：代换（$x=\varphi(t)$）</h3>
+
+<p>有时候反过来：把 $x$ 换成一个关于 $t$ 的函数，让根号或平方消失。例：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\sqrt{1-x^2}\,\mathrm{d}x,\qquad x=\sin t,\quad
+\mathrm{d}x=\cos t\,\mathrm{d}t.</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>取 $t\in[-\frac\pi2,\frac\pi2]$，此时 $\cos t\ge0$，所以 $\sqrt{1-\sin^2t}=\sqrt{\cos^2t}=\cos t$（<strong>不是 $|\cos t|$ 的随意省略，而是这个区间保证了 $\cos t\ge0$</strong>）。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\sqrt{1-x^2}\,\mathrm{d}x
+=\int\cos^2t\,\mathrm{d}t
+=\frac12\Big(t+\sin t\cos t\Big)+C.</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>最后回代：$t=\arcsin x$，$\sin t=x$，$\cos t=\sqrt{1-x^2}$，得</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\sqrt{1-x^2}\,\mathrm{d}x
+=\frac12\Big(\arcsin x+x\sqrt{1-x^2}\Big)+C.</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>这个结果值得从几何上看一眼：$\sqrt{1-x^2}$ 是单位圆的上半支，积分是圆弧下的面积；$\arcsin x$ 是扇形的角度，$x\sqrt{1-x^2}$ 是三角形面积的两倍。三角代换之所以有效，是因为它把「圆」拉直成了「角」。</p>
+
+<h3>定积分换元：记得换限</h3>
+
+<p>定积分换元时，<strong>积分限必须跟着换</strong>，而且换完之后<strong>不需要回代</strong>。这是最省事、也最容易忘的一步。例：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^1 x^2(1+x^3)^5\,\mathrm{d}x
+=\frac13\int_1^2 u^5\,\mathrm{d}u
+=\frac13\cdot\frac{2^6-1}{6}=\frac{63}{18}=\frac72.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>这里 $u=1+x^3$，$\mathrm{d}u=3x^2\,\mathrm{d}x$；$x=0$ 对应 $u=1$，$x=1$ 对应 $u=2$。如果你忘了换限，就会写成 $\int_0^1 u^5\cdots$，答案差得离谱。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>换元法的两个陷阱</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>换元必须是一一映射（至少分段单调）。</strong>写 $x=\varphi(t)$ 时，$\varphi$ 要在 $t$ 区间上单调，才能把 $x$ 区间一一覆盖。反例：算 $\int_{-1}^{1}x^2\,\mathrm{d}x$ 时令 $u=x^2$，则 $\mathrm{d}u=2x\,\mathrm{d}x$，而 $x$ 在 $[-1,1]$ 上变号，$x=\pm\sqrt u$ 有两个分支，$\mathrm{d}x=\mathrm{d}u/(2x)$ 在 $x=0$ 处爆炸。正确做法是拆成 $[-1,0]$ 与 $[0,1]$ 两段，或者用 $x=\sqrt u$ 只覆盖非负那一半。</li>
+    <li><strong>定积分换限后不要回代。</strong>换限已经把答案写成了新变量的端点差；再回代成 $x$ 再代 $a,b$，十有八九会代错。反过来，不定积分<em>必须</em>回代，因为答案要写成 $x$ 的函数。</li>
+  </ol>
+</div>
+
+<h2 id="s7"><span class="num">7</span>分部积分：乘积法则的另一面</h2>
+
+<p>换元法处理「复合」，分部积分处理「乘积」。它同样不是新公式，而是乘积法则的移项。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 分部积分 <em>INTEGRATION BY PARTS</em></div>
+  <p>设 $u,v$ 可导。则</p>
+  <script type="text/x-tex" data-display="1">\int u\,\mathrm{d}v=uv-\int v\,\mathrm{d}u.</script>
+  <p>定积分版本：</p>
+  <script type="text/x-tex" data-display="1">\int_a^b u\,\mathrm{d}v=\Big[uv\Big]_a^b-\int_a^b v\,\mathrm{d}u.</script>
+  <div class="proof">
+    <p>乘积法则：$(uv)'=u'v+uv'$。两边积分：</p>
+    <script type="text/x-tex" data-display="1">uv=\int u'v\,\mathrm{d}x+\int uv'\,\mathrm{d}x.</script>
+    <p>移项并把 $uv'\,\mathrm{d}x$ 写成 $u\,\mathrm{d}v$、$u'v\,\mathrm{d}x$ 写成 $v\,\mathrm{d}u$，即得。严格说右边差一个常数，它会被积分常数吸收。定积分版本对 $(uv)'$ 用 FTC 第二部分。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个公式的用法是：<strong>把一个不好积的 $\int u\,\mathrm{d}v$，换成一个希望更好积的 $\int v\,\mathrm{d}u$。</strong>所以选 $u$ 的原则是「求导后变简单」，选 $\mathrm{d}v$ 的原则是「容易积」。工程里常用的口诀是 LIATE：对数（Log）、反三角（Inverse trig）、代数（Algebraic）、三角（Trig）、指数（Exp），排在前面的优先当 $u$。</p>
+
+<h3>例一：$\int\ln x\,\mathrm{d}x$</h3>
+
+<p>$\ln x$ 没有现成的原函数，但它求导会变成 $1/x$，简单得多。取 $u=\ln x$，$\mathrm{d}v=\mathrm{d}x$，则 $\mathrm{d}u=\frac{\mathrm{d}x}{x}$，$v=x$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\ln x\,\mathrm{d}x
+=x\ln x-\int x\cdot\frac{\mathrm{d}x}{x}
+=x\ln x-x+C.</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>这个结果在工程里出现得比想象中多：信息熵、对数似然的积分、某些可靠性模型，都会掉出 $x\ln x-x$。它的形状也值得记住：$\ln x$ 在 $x&lt;1$ 时为负，但 $x\ln x\to0$（$x\to0^+$），所以面积是有限的。</p>
+
+<h3>例二：$\int x e^x\,\mathrm{d}x$</h3>
+
+<p>取 $u=x$（求导变 1），$\mathrm{d}v=e^x\,\mathrm{d}x$（好积）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int x e^x\,\mathrm{d}x
+=x e^x-\int e^x\,\mathrm{d}x
+=(x-1)e^x+C.</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>验证：$((x-1)e^x)'=e^x+(x-1)e^x=xe^x$。对。定积分版本：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^1 x e^x\,\mathrm{d}x
+=\Big[(x-1)e^x\Big]_0^1=0-(-1)=1.</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>如果被积函数是 $x^2e^x$，就做两次分部：第一次把 $x^2$ 降到 $x$，第二次把 $x$ 降到常数。每做一次，多项式的次数降一，这就是「用分部积分消灭多项式」的标准套路。</p>
+
+<h3>例三：$\int e^x\sin x\,\mathrm{d}x$（循环）</h3>
+
+<p>这个积分做两次分部后会<strong>回到自己</strong>，于是可以解方程。取 $u=\sin x$，$\mathrm{d}v=e^x\,\mathrm{d}x$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">I=\int e^x\sin x\,\mathrm{d}x
+=e^x\sin x-\int e^x\cos x\,\mathrm{d}x.</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>对右边的 $J=\int e^x\cos x\,\mathrm{d}x$ 再做一次分部（$u=\cos x$，$\mathrm{d}v=e^x\mathrm{d}x$）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">J=e^x\cos x+\int e^x\sin x\,\mathrm{d}x=e^x\cos x+I.</script>
+<span class="tag">(35)</span>
+</div>
+
+<p>代回：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">I=e^x\sin x-\big(e^x\cos x+I\big)
+\;\Rightarrow\;2I=e^x(\sin x-\cos x).</script>
+<span class="tag">(36)</span>
+</div>
+
+<p>所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int e^x\sin x\,\mathrm{d}x
+=\frac{e^x}{2}\big(\sin x-\cos x\big)+C.</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>验证：求导得 $\frac{e^x}{2}(\sin x-\cos x)+\frac{e^x}{2}(\cos x+\sin x)=e^x\sin x$。对。</p>
+
+<p>这个「循环」技巧值得单独记：当分部两次后出现原积分时，把它当成未知数解方程，而不是继续分部。<strong>这不是投机，而是利用「积分是线性的」这一结构。</strong>以后在 u13（拉普拉斯变换）里，$\int e^{-st}\sin\omega t\,\mathrm{d}t$ 会用一模一样的套路。</p>
+
+<h2 id="s8"><span class="num">8</span>部分分式：把有理函数拆开</h2>
+
+<p>有理函数是「多项式除以多项式」。它的积分有一个系统的方法：先拆成几个最简单的一次分式，再逐项积。拆的过程叫<strong>部分分式分解</strong>（partial fractions）。</p>
+
+<p>只考虑分母能分解成互不相同的一次因式的情形。设</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{P(x)}{(x-a)(x-b)}=\frac{A}{x-a}+\frac{B}{x-b}.</script>
+<span class="tag">(38)</span>
+</div>
+
+<p>两边乘 $(x-a)(x-b)$，得 $P(x)=A(x-b)+B(x-a)$。令 $x=a$ 得 $A=P(a)/(a-b)$；令 $x=b$ 得 $B=P(b)/(b-a)$。这个「代入根」的办法叫<strong>遮盖法</strong>（cover-up），比解方程组快。</p>
+
+<h3>例一：$\int\frac{\mathrm{d}x}{x^2-1}$</h3>
+
+<p>分母是 $(x-1)(x+1)$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{1}{x^2-1}=\frac{1}{(x-1)(x+1)}
+=\frac{1/2}{x-1}-\frac{1/2}{x+1}.</script>
+<span class="tag">(39)</span>
+</div>
+
+<p>逐项积分：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\frac{\mathrm{d}x}{x^2-1}
+=\frac12\ln|x-1|-\frac12\ln|x+1|+C
+=\frac12\ln\Big|\frac{x-1}{x+1}\Big|+C.</script>
+<span class="tag">(40)</span>
+</div>
+
+<p>这个结果在控制里很常见：它是某个一阶系统传递函数的部分分式展开，也是 $\operatorname{artanh}$ 的另一种写法。</p>
+
+<h3>例二：$\int\frac{x+5}{(x-1)(x+3)}\,\mathrm{d}x$</h3>
+
+<p>设</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{x+5}{(x-1)(x+3)}=\frac{A}{x-1}+\frac{B}{x+3}.</script>
+<span class="tag">(41)</span>
+</div>
+
+<p>遮盖法：$A$ 是「遮住 $x-1$ 后令 $x=1$」的值，</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\frac{1+5}{1+3}=\frac64=\frac32,
+\qquad
+B=\frac{-3+5}{-3-1}=\frac{2}{-4}=-\frac12.</script>
+<span class="tag">(42)</span>
+</div>
+
+<p>所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\frac{x+5}{(x-1)(x+3)}\,\mathrm{d}x
+=\frac32\ln|x-1|-\frac12\ln|x+3|+C.</script>
+<span class="tag">(43)</span>
+</div>
+
+<p>如果是重根，比如 $\frac{1}{x(x+1)^2}$，就要多设一项：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{1}{x(x+1)^2}=\frac{A}{x}+\frac{B}{x+1}+\frac{C}{(x+1)^2}.</script>
+<span class="tag">(44)</span>
+</div>
+
+<p>解得 $A=1$、$B=-1$、$C=-1$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int\frac{\mathrm{d}x}{x(x+1)^2}
+=\ln|x|-\ln|x+1|+\frac{1}{x+1}+C.</script>
+<span class="tag">(45)</span>
+</div>
+
+<p>注意最后一项来自 $\int (x+1)^{-2}\mathrm{d}x=-(x+1)^{-1}$，负号已经吸收进系数里。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>部分分式的边界</div>
+  <p>这一节只处理「分母能分解成实的一次因式」的情形。如果分母是 $x^2+1$ 这种没有实根的二次式，部分分式会留下 $\frac{px+q}{x^2+1}$，配方后得到 $\arctan$ 与 $\ln$ 的组合；如果分子次数不低于分母，要先做多项式除法。这些都不难，但属于「算法」而不是「洞察」，这里点到为止。</p>
+  <p>真正要记住的是：<strong>有理函数的积分总能算出来</strong>（结果由有理函数、对数、反正切组成）。这是 19 世纪代数留给我们的一份保险单——它不保证快，但保证存在。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>定积分的应用：面积、体积、弧长、平均值</h2>
+
+<p>公式本身不是目的。这一节把积分放回几何与物理里，看它怎样把「无限多个小东西」变成四个最常用的量。</p>
+
+<h3>面积：上减下</h3>
+
+<p>若在 $[a,b]$ 上 $f(x)\ge g(x)$，则两条曲线之间的面积是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\int_a^b\big(f(x)-g(x)\big)\mathrm{d}x.</script>
+<span class="tag">(46)</span>
+</div>
+
+<p>例：$y=x$ 与 $y=x^2$ 在 $[0,1]$ 之间。交点满足 $x=x^2$，即 $x=0,1$；在区间内 $x\ge x^2$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\int_0^1(x-x^2)\,\mathrm{d}x
+=\Big[\frac{x^2}{2}-\frac{x^3}{3}\Big]_0^1
+=\frac12-\frac13=\frac16.</script>
+<span class="tag">(47)</span>
+</div>
+
+<p>$\frac16\approx0.1667$，比「半个正方形」小得多——看图就知道，两条曲线在 $[0,1]$ 上贴得很近。</p>
+
+<h3>旋转体体积：圆盘叠起来</h3>
+
+<p>把 $y=f(x)$ 在 $[a,b]$ 上绕 $x$ 轴转一圈。在位置 $x$ 处切一片厚度 $\mathrm{d}x$ 的薄片，它近似是一个半径为 $f(x)$ 的圆盘，体积 $\pi f(x)^2\,\mathrm{d}x$。加起来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">V=\pi\int_a^b\big(f(x)\big)^2\,\mathrm{d}x.</script>
+<span class="tag">(48)</span>
+</div>
+
+<p>例：$y=x$ 在 $[0,2]$ 上绕 $x$ 轴，得到一个底面半径 2、高 2 的圆锥：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">V=\pi\int_0^2 x^2\,\mathrm{d}x=\pi\cdot\frac83=\frac{8\pi}{3}\approx8.378.</script>
+<span class="tag">(49)</span>
+</div>
+
+<p>而同样底、同样高的圆柱体积是 $\pi\cdot2^2\cdot2=8\pi$。所以圆锥是圆柱的 $\frac13$——这个 $\frac13$ 和第 4 节那个 $\int_0^1x^2\,\mathrm{d}x=\frac13$ 是同一个数。本节末尾我们会把这条线索拉直。</p>
+
+<h3>弧长：把折线拉直到极限</h3>
+
+<p>一小段曲线，横向走 $\Delta x$，纵向走 $\Delta y$，它的长度近似是 $\sqrt{(\Delta x)^2+(\Delta y)^2}=\sqrt{1+(\Delta y/\Delta x)^2}\,\Delta x$。让 $\Delta x\to0$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L=\int_a^b\sqrt{1+\big(f'(x)\big)^2}\,\mathrm{d}x.</script>
+<span class="tag">(50)</span>
+</div>
+
+<p>例：$y=\frac23x^{3/2}$，$x\in[0,3]$。则 $y'=x^{1/2}$，</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L=\int_0^3\sqrt{1+x}\,\mathrm{d}x
+=\Big[\frac23(1+x)^{3/2}\Big]_0^3
+=\frac23(8-1)=\frac{14}{3}\approx4.667.</script>
+<span class="tag">(51)</span>
+</div>
+
+<p>这个例子选得好，是因为根号里的 $1+x$ 刚好能积。换一条曲线（比如 $y=x^2$），$\sqrt{1+4x^2}$ 就会把你带到 $\ln$ 和 $\sqrt{}$ 的组合里——弧长公式几乎总是好写不好算，这也是数值积分（下一节）在工程里真正的用武之地。</p>
+
+<h3>平均值：把面积摊平</h3>
+
+<p>有限个数的平均是「加起来除以个数」。连续函数有不可数多个值，但我们可以用同样的思想：把曲线下的面积，摊平成一个同底矩形的面积，矩形的高就是平均值。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\bar f=\frac{1}{b-a}\int_a^b f(x)\,\mathrm{d}x.</script>
+<span class="tag">(52)</span>
+</div>
+
+<p>例：$\sin x$ 在 $[0,\pi]$ 上的平均值是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\bar f=\frac{1}{\pi}\int_0^\pi\sin x\,\mathrm{d}x=\frac{2}{\pi}\approx0.637.</script>
+<span class="tag">(53)</span>
+</div>
+
+<p>正弦的平均值不是 0，也不是 1，而是 $2/\pi$——比 $\frac12$ 大一点，因为 $\sin x$ 在中间鼓得高。这个数在电力电子里天天出现：<strong>正弦半波整流后的平均值是 $2/\pi$ 倍的峰值</strong>；完整正弦的有效值（RMS）是 $1/\sqrt2$ 倍峰值，半波整流的有效值则是 $1/2$ 倍峰值。平均、平方平均、半波平均是三个不同的数。</p>
+
+<p>再回到里程：$v(t)=10t$ 在 $[0,10]$ 上的平均值是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\bar v=\frac{1}{10}\int_0^{10}10t\,\mathrm{d}t=\frac{500}{10}=50\ \text{m/s}.</script>
+<span class="tag">(54)</span>
+</div>
+
+<p>这正好是「总路程除以总时间」：$500\ \text{m}/10\ \text{s}=50\ \text{m/s}$。平均速度不是速度的平均（那是 $(0+100)/2=50$，这里碰巧一样，因为 $v$ 是线性的），而是<strong>积分的平均</strong>。对非线性速度，这两个数会不同——这是一个常见的工程误算。</p>
+
+<p>功也是一个积分，只是变量不一定是时间。恒力 $F$ 沿直线走 $s$，功是 $F\cdot s$；力随位置变，就写成 $W=\int_a^bF(x)\,\mathrm{d}x$。转动情形同理：$W=\int_{\theta_1}^{\theta_2}T(\theta)\,\mathrm{d}\theta$。一台发动机在 200 N·m 的恒定扭矩下转过 10 圈，做功 $200\times10\times2\pi\approx12.57\ \text{kJ}$——这个数只和扭矩、圈数有关，和转速无关。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美感时刻 · 两条路，同一个 $1/3$</div>
+  <p>先看二维的暖身。单位正方形 $[0,1]^2$ 被对角线 $y=x$ 分成两个全等的三角形。下面那个三角形是 $\{(x,y):0\le y\le x\}$，它的面积既可以由「正方形的一半」得到 $\frac12$，也可以写成 $\int_0^1 x\,\mathrm{d}x=\frac12$。</p>
+  <p>现在升一维。把单位正方体 $[0,1]^3$ 的顶点 $(0,0,0)$ 与三个不包含它的面分别连起来，得到<strong>三个全等的四棱锥</strong>。每个的底面是单位正方形、高是 1，三个拼满整个正方体，所以每个体积是 $\frac13$。取底面为 $x=1$ 的那个：由卡瓦列里原理，体积等于截面面积沿高度的积分；在高度 $x=t$ 处，截面是边长为 $t$ 的正方形，面积 $t^2$。于是它的体积又是</p>
+  <script type="text/x-tex" data-display="1">\int_0^1 t^2\,\mathrm{d}t=\frac13.</script>
+  <p>另一边，基本定理给出</p>
+  <script type="text/x-tex" data-display="1">\int_0^1 x^2\,\mathrm{d}x=\Big[\frac{x^3}{3}\Big]_0^1=\frac13.</script>
+  <p><strong>一条路用对称性：三个全等的立体拼满正方体；另一条路用基本定理：找一个原函数，代两个端点。</strong>两条完全不同的路，同一个答案。而且这不是孤例：$n$ 维单位立方体可以分成 $n$ 个全等的「锥」，每个体积 $\frac1n$，对应 $\int_0^1x^{n-1}\mathrm{d}x=\frac1n$。</p>
+  <p><strong>美在哪？</strong>美在「殊途同归」是数学最可靠的美的信号。如果两条独立构造的路在同一个数上相遇，那多半不是你凑巧，而是你摸到了结构。几何告诉你「为什么是三分之一」，基本定理告诉你「怎么算任何幂次」；前者给理解，后者给效率。两者都对，而且互相校验。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>数值积分：当原函数写不出来</h2>
+
+<p>基本定理很好，但它有个前提：你得找到原函数。工程里大多数函数没有初等原函数——$e^{-x^2}$、$\frac{\sin x}{x}$、$\sqrt{1+x^3}$，都是「积不出来」的。这时候我们回到定义：用有限个矩形或梯形去逼近。</p>
+
+<h3>梯形法</h3>
+
+<p>把 $[a,b]$ 等分成 $n$ 段，$h=(b-a)/n$，$x_i=a+ih$。梯形法用梯形面积代替每一段的积分：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">T_n=\frac{h}{2}\Big[f(x_0)+2f(x_1)+\cdots+2f(x_{n-1})+f(x_n)\Big].</script>
+<span class="tag">(55)</span>
+</div>
+
+<p>它的误差有精确的表达式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E_T=-\frac{(b-a)}{12}h^2 f''(\xi),\qquad \xi\in(a,b).</script>
+<span class="tag">(56)</span>
+</div>
+
+<p>所以 $|E_T|\le\frac{(b-a)h^2}{12}\max|f''|$，是 $O(h^2)$。<strong>步长减半，误差降到四分之一。</strong>几何上，梯形法用直线连接相邻采样点；如果函数在这段上是直线（$f''=0$），误差为零——这解释了第 1 节里 $v=10t$ 的梯形和为什么一次就中。</p>
+
+<h3>中点法：被低估的二哥</h3>
+
+<p>在每段的中点取高，得到中点法：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">M_n=h\sum_{i=1}^{n}f\Big(x_{i-1}+\frac h2\Big).</script>
+<span class="tag">(57)</span>
+</div>
+
+<p>它的误差是 $E_M=+\frac{(b-a)}{24}h^2f''(\xi)$，也是 $O(h^2)$，但系数只有梯形的一半，符号相反。更妙的是，把中点和梯形按 $2:1$ 加权，正好得到 Simpson：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S_{2n}=\frac{2M_n+T_n}{3}.</script>
+<span class="tag">(58)</span>
+</div>
+
+<p>代入各自的误差展开，$h^2$ 项刚好抵消，剩下的第一项是 $h^4$。这就是 Simpson 四阶的来源——<strong>它不是凭空多出来的，而是两个二阶公式的误差互相抵消。</strong></p>
+
+<h3>Simpson 法</h3>
+
+<p>如果每两个小区间用一条抛物线去贴，就得到 Simpson 法。取 $n$ 为偶数：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S_n=\frac{h}{3}\Big[f(x_0)+4f(x_1)+2f(x_2)+4f(x_3)+\cdots+4f(x_{n-1})+f(x_n)\Big].</script>
+<span class="tag">(59)</span>
+</div>
+
+<p>系数是 $1,4,2,4,2,\dots,4,1$，每三个点一组。它的误差是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E_S=-\frac{(b-a)}{180}h^4 f^{(4)}(\xi),\qquad \xi\in(a,b).</script>
+<span class="tag">(60)</span>
+</div>
+
+<p>所以是 $O(h^4)$：<strong>步长减半，误差降到十六分之一。</strong>为什么这么好？Simpson 用二次插值，本来只该精确到二次；但节点是对称的，三次项的误差在每一对小区间上刚好抵消，所以它连三次多项式也精确，误差要到四阶导数才出现。梯形只精确到一次，误差从二阶导数就出现；多出来的两个阶，就是「对称 + 曲线」的回报。</p>
+
+<h3>用 $e^{-x^2}$ 验一遍</h3>
+
+<p>取 $f(x)=e^{-x^2}$，$[0,1]$。这个积分的精确值是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^1 e^{-x^2}\,\mathrm{d}x
+=\frac{\sqrt\pi}{2}\operatorname{erf}(1)\approx0.746824132812.</script>
+<span class="tag">(61)</span>
+</div>
+
+<p>下表是四种方法的绝对误差（$n$ 是分段数）：</p>
+
+<table>
+  <thead><tr><th class="num">$n$</th><th class="num">左矩形</th><th class="num">右矩形</th><th class="num">梯形</th><th class="num">Simpson</th></tr></thead>
+  <tbody>
+    <tr><td class="num">4</td><td class="num">$7.52\times10^{-2}$</td><td class="num">$8.29\times10^{-2}$</td><td class="num">$3.84\times10^{-3}$</td><td class="num">$3.12\times10^{-5}$</td></tr>
+    <tr><td class="num">8</td><td class="num">$3.85\times10^{-2}$</td><td class="num">$4.05\times10^{-2}$</td><td class="num">$9.59\times10^{-4}$</td><td class="num">$1.99\times10^{-6}$</td></tr>
+    <tr><td class="num">16</td><td class="num">$1.95\times10^{-2}$</td><td class="num">$2.00\times10^{-2}$</td><td class="num">$2.40\times10^{-4}$</td><td class="num">$1.25\times10^{-7}$</td></tr>
+    <tr><td class="num">32</td><td class="num">$9.82\times10^{-3}$</td><td class="num">$9.94\times10^{-3}$</td><td class="num">$5.99\times10^{-5}$</td><td class="num">$7.79\times10^{-9}$</td></tr>
+    <tr><td class="num">64</td><td class="num">$4.92\times10^{-3}$</td><td class="num">$4.95\times10^{-3}$</td><td class="num">$1.50\times10^{-5}$</td><td class="num">$4.87\times10^{-10}$</td></tr>
+    <tr><td class="num">128</td><td class="num">$2.47\times10^{-3}$</td><td class="num">$2.47\times10^{-3}$</td><td class="num">$3.74\times10^{-6}$</td><td class="num">$3.05\times10^{-11}$</td></tr>
+  </tbody>
+</table>
+
+<p>看两列的比例：$n$ 每翻一倍，左、右矩形的误差大约<strong>除以 2</strong>（一阶），梯形<strong>除以 4</strong>（二阶），Simpson<strong>除以 16</strong>（四阶）。$n=128$ 时，Simpson 的误差已经到 $10^{-11}$，而梯形还在 $10^{-6}$——<strong>差五个数量级</strong>。这不是「Simpson 更高级」，而是「它用对了形状」。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>高阶不等于永远更好</div>
+  <p>误差阶是<strong>渐近</strong>结论：它假设 $f$ 足够光滑、且 $h$ 足够小。如果被积函数有噪声（比如台架采到的扭矩毛刺），高阶方法会把噪声也当成曲率去拟合，反而可能比梯形差。工程上的经验是：<strong>数据干净、函数光滑，用 Simpson；数据有噪声、只要求稳健，用梯形或滑动平均后再积分。</strong></p>
+  <p>另外，Simpson 要求 $n$ 为偶数，而且它的误差公式里是 $f^{(4)}$——如果四阶导数很大（比如陡峭的阶跃附近），高阶的优势会暂时消失。误差阶告诉你「趋势」，不告诉你「这一刻」。</p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>累积量的工程本质</h2>
+
+<p>把前面所有东西收成一句话：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>积分 = 速率 × 时间的累积</div>
+  <p>只要一个量是某个「速率」在时间上的累积，它就是积分：里程是速度的积分，电荷是电流的积分，能量是功率的积分，功是扭矩对角度的积分。反过来，如果你知道总量，想求速率，就求导。</p>
+  <p>电荷、能量、质量都是<strong>守恒量</strong>；积分就是它们的账本——进来的减去出去的，剩下的就是累积。所以「积分 = 守恒量的累积」不是比喻，而是这张表里每一行的共同结构。</p>
+  <p>这就是为什么「积分」在工程里无处不在：<strong>传感器几乎总是测速率，而人关心的是总量。</strong></p>
+</div>
+
+<table>
+  <thead><tr><th style="width:24%">总量</th><th style="width:30%">积分表达式</th><th>速率（传感器测的）</th></tr></thead>
+  <tbody>
+    <tr><td>里程 $s$</td><td>$s=\int v(t)\,\mathrm{d}t$</td><td>轮速 / 车速</td></tr>
+    <tr><td>电荷 $Q$</td><td>$Q=\int i(t)\,\mathrm{d}t$</td><td>电流（分流器 / 霍尔）</td></tr>
+    <tr><td>SOC</td><td>$\mathrm{SOC}(t)=\mathrm{SOC}_0-\frac{1}{Q_{\text{nom}}}\int i\,\mathrm{d}t$</td><td>电流</td></tr>
+    <tr><td>能量 $E$</td><td>$E=\int P(t)\,\mathrm{d}t=\int T\omega\,\mathrm{d}t$</td><td>功率 / 扭矩 × 转速</td></tr>
+    <tr><td>功 $W$</td><td>$W=\int T(\theta)\,\mathrm{d}\theta$</td><td>扭矩、转角</td></tr>
+    <tr><td>油耗（质量）</td><td>$m_f=\int\dot m_f(t)\,\mathrm{d}t$</td><td>喷油率</td></tr>
+  </tbody>
+</table>
+
+<p>这张表还可以反过来读：如果你能测到总量（比如用 GPS 得到里程），求导就得到速率（车速）；如果你只能测速率，积分才给你总量。工程上两种路线都有，选择取决于哪个传感器更可靠。</p>
+
+<p>表里的 SOC 公式约定<strong>放电电流为正</strong>，所以充电时积分项会变号；如果你的 BMS 采用相反约定，整条式子的符号要一起翻。</p>
+
+<h3>为什么积分会漂移</h3>
+
+<p>积分看起来只是个加法，但它有一个工程上非常危险的脾气：<strong>常值误差会被忠实地累加成线性漂移。</strong></p>
+
+<p>设真实速率是 $r(t)$，传感器读数是 $r(t)+b$，其中 $b$ 是一个不随时间变化的偏置。积分得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^{\tau}\big(r(t)+b\big)\mathrm{d}t
+=\int_0^{\tau} r(t)\,\mathrm{d}t+b\tau.</script>
+<span class="tag">(62)</span>
+</div>
+
+<p>误差是 $b\tau$，<strong>随时间线性增长</strong>。$b$ 再小，只要 $\tau$ 够长，它就会变得不可忽略。这和随机噪声不同：如果噪声是零均值的，积分的标准差大约按 $\sqrt{\tau}$ 增长（随机游走），而常值偏置按 $\tau$ 增长——<strong>时间是偏置的放大器</strong>。举个具体的数：0.1 m/s 的车速偏置，一天 86400 s 就是 8.64 km。</p>
+
+<p>能耗积分也是同一件事。一辆车的 12 V 辅助负载持续 15 A，停放了 2 h，消耗的电量是 $15\times2=30\ \text{Ah}$；如果电池是 100 Ah，就是 30% 的 SOC。换成空调 3 kW 运行 30 min，能量是 $3\times0.5=1.5\ \text{kWh}$；对 75 kWh 的包就是 2% 的 SOC。这些乘法之所以成立，是因为功率/电流在时间段内近似恒定；一旦它们随时间变化，乘法就必须升级成积分。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 三个真实的积分器</div>
+  <p><strong>① 里程：10 ms 采样，0.5 m/s² 加速。</strong>用左矩形，单步误差是 $\frac12 aT^2=\frac12\times0.5\times(0.01)^2=2.5\times10^{-5}\ \text{m}$，即 25 微米；看起来微不足道，但一小时三十六万步累起来是</p>
+  <script type="text/x-tex" data-display="1">\frac12 aT\cdot t_{\text{end}}=0.5\times0.5\times0.01\times3600=9\ \text{m}.</script>
+  <p>换成梯形，单步误差降到 $\frac{1}{12}jT^3$（$j$ 是加加速度）。取 $j=1\ \text{m/s}^3$，单步约 $8.3\times10^{-8}\ \text{m}$，一小时约 0.03 m。<strong>采样周期减半，单步误差降到四分之一，总误差减半</strong>——这就是 $O(h^2)$ 在工程里的样子。</p>
+  <p>速度量化到 0.1 km/h（约 0.0278 m/s）时，一个码对应 0.0278 m/s。若是四舍五入，量化误差近似零均值，一小时累积的标准差不到 10 厘米；若是<strong>截断</strong>，就会带半个码的固定偏置，一小时能漂 50 m。<strong>随机误差和偏置必须分开算</strong>——这是所有积分器调试的第一课。</p>
+  <p><strong>② 电池 SOC：100 Ah，10 mA 偏置。</strong>一天累积的虚假电荷是 $0.01\ \text{A}\times24\ \text{h}=0.24\ \text{Ah}$，占 100 Ah 的 $0.24\%$。也就是说，SOC 每天漂 $0.24\%$，约 4.2 天漂 $1\%$，一年多就能漂掉一整块电池。而 10 mA 只是 100 A 额定电流的万分之一。<strong>这就是为什么 BMS 必须定期满充校准</strong>：满充把 SOC 拉回 100% 这个绝对参考点，把库仑积分的累积误差清零；同时静置后的开路电压（OCV）也能在中间点做一次校正。</p>
+  <p><strong>③ 台架扭矩曲线：用梯形法算功。</strong>某 2.0 L 发动机从 1000 到 6000 rpm 扫了 5 s，每 1000 rpm 采一个点：</p>
+  <table style="margin:.6rem 0">
+    <thead><tr><th class="num">转速 rpm</th><th class="num">1000</th><th class="num">2000</th><th class="num">3000</th><th class="num">4000</th><th class="num">5000</th><th class="num">6000</th></tr></thead>
+    <tbody>
+      <tr><td>扭矩 N·m</td><td class="num">120</td><td class="num">180</td><td class="num">210</td><td class="num">220</td><td class="num">200</td><td class="num">160</td></tr>
+      <tr><td>功率 kW</td><td class="num">12.6</td><td class="num">37.7</td><td class="num">66.0</td><td class="num">92.2</td><td class="num">104.7</td><td class="num">100.5</td></tr>
+    </tbody>
+  </table>
+  <p>功率 $P=T\omega=T\cdot2\pi n/60$。按 1 s 一个点的梯形法积分，扫程做功</p>
+  <script type="text/x-tex" data-display="1">W\approx\frac{1}{2}\Big[12.6+2(37.7+66.0+92.2+104.7)+100.5\Big]\ \text{kW}\cdot\text{s}
+  \approx357\ \text{kJ}.</script>
+  <p>平均功率 $357/5\approx71.4\ \text{kW}$。如果扭矩曲线有毛刺，先把毛刺滤掉再积分；如果扫点加密到 250 rpm，梯形误差按 $h^2$ 下降，而 Simpson 会更快——但前提是曲线足够光滑。</p>
+</div>
+
+<h3>积分器与微分器的性格</h3>
+
+<p>把这一节和 u04 的数值微分放在一起看，会发现一对漂亮的对称：</p>
+
+<ul>
+  <li><strong>微分是高通放大器。</strong>它会放大高频噪声；采样周期越小，噪声被放大得越厉害（u04 的 $\epsilon/h$）。</li>
+  <li><strong>积分是低通平滑器，但会累积偏置。</strong>它把高频抖动平均掉，却把常值误差一字不漏地加进去，变成漂移。</li>
+</ul>
+
+<p>所以工程上的组合通常是：<strong>先滤波，再积分；定期用绝对参考（满充、GPS、静止零点）校准。</strong>这不是数学的妥协，而是数学告诉你的必然：积分没有「忘记」的能力，它会把每一个错误都记住。</p>
+
+<h2 id="s12"><span class="num">12</span>LAB：让误差阶数自己说话</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▤</span>LAB · 四种积分法与误差阶</div>
+  <p>下面这段代码只依赖 numpy 和 Python 标准库的 <code>math.erf</code>。它做两件事：① 对 $\int_0^1e^{-x^2}\mathrm{d}x$ 比较左矩形、右矩形、梯形、Simpson 的误差，并打印 $e(n)/e(2n)$ 的比值；② 对 $v(t)=10t+3\sin t$ 做一次里程积分，比较矩形与梯形。</p>
+  <pre><code>import numpy as np
+from math import erf, sqrt, pi
+
+f = lambda x: np.exp(-x * x)
+exact = 0.5 * sqrt(pi) * erf(1.0)          # 精确值，约 0.746824132812
+print("exact = %.12f" % exact)
+
+def left(a, b, n):
+    x = np.linspace(a, b, n + 1); h = (b - a) / n
+    return h * f(x[:-1]).sum()
+
+def right(a, b, n):
+    x = np.linspace(a, b, n + 1); h = (b - a) / n
+    return h * f(x[1:]).sum()
+
+def trap(a, b, n):
+    x = np.linspace(a, b, n + 1); h = (b - a) / n
+    return h * (0.5 * f(x[0]) + f(x[1:-1]).sum() + 0.5 * f(x[-1]))
+
+def simpson(a, b, n):
+    assert n % 2 == 0
+    x = np.linspace(a, b, n + 1); h = (b - a) / n
+    return h / 3 * (f(x[0]) + 4 * f(x[1:-1:2]).sum()
+                    + 2 * f(x[2:-1:2]).sum() + f(x[-1]))
+
+print("  n      left       right        trap     simpson")
+for n in [4, 8, 16, 32, 64, 128, 256, 512]:
+    eL = abs(left(0, 1, n) - exact)
+    eR = abs(right(0, 1, n) - exact)
+    eT = abs(trap(0, 1, n) - exact)
+    eS = abs(simpson(0, 1, n) - exact)
+    print("%4d  %.3e  %.3e  %.3e  %.3e" % (n, eL, eR, eT, eS))
+
+print("\n误差比 e(n)/e(2n)")
+for n in [8, 16, 32, 64, 128, 256]:
+    rT = abs(trap(0, 1, n) - exact) / abs(trap(0, 1, 2 * n) - exact)
+    rS = abs(simpson(0, 1, n) - exact) / abs(simpson(0, 1, 2 * n) - exact)
+    print("n=%4d  trap %5.2f   simpson %5.2f" % (n, rT, rS))
+
+# 里程：v(t)=10t+3sin(t)，真实距离 = 500 + 3(1-cos10)
+exact_m = 500 + 3 * (1 - np.cos(10))
+print("\nexact mileage = %.6f m" % exact_m)
+for n in [100, 1000]:
+    ts = np.linspace(0, 10, n + 1)
+    vs = 10 * ts + 3 * np.sin(ts)
+    h = 10 / n
+    L = h * vs[:-1].sum()
+    T = h * (0.5 * vs[0] + vs[1:-1].sum() + 0.5 * vs[-1])
+    print("n=%4d  left=%.6f (err %+.3e)  trap=%.6f (err %+.3e)"
+          % (n, L, L - exact_m, T, T - exact_m))</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+  <pre><code>exact = 0.746824132812
+  n      left       right        trap     simpson
+   4  7.518e-02  8.286e-02  3.840e-03  3.125e-05
+   8  3.855e-02  4.047e-02  9.585e-04  1.988e-06
+  16  1.951e-02  1.999e-02  2.395e-04  1.246e-07
+  32  9.817e-03  9.937e-03  5.988e-05  7.795e-09
+  64  4.923e-03  4.953e-03  1.497e-05  4.872e-10
+ 128  2.465e-03  2.473e-03  3.742e-06  3.045e-11
+ 256  1.234e-03  1.236e-03  9.356e-07  1.903e-12
+ 512  6.171e-04  6.175e-04  2.339e-07  1.190e-13
+
+误差比 e(n)/e(2n)
+n=   8  trap  4.00   simpson 15.95
+n=  16  trap  4.00   simpson 15.99
+n=  32  trap  4.00   simpson 16.00
+n=  64  trap  4.00   simpson 16.00
+n= 128  trap  4.00   simpson 16.00
+n= 256  trap  4.00   simpson 15.99
+
+exact mileage = 505.517215 m
+n= 100  left=500.594219 (err -4.923e+00)  trap=505.512616 (err -4.598e-03)
+n=1000  left=505.025329 (err -4.919e-01)  trap=505.517169 (err -4.598e-05)</code></pre>
+
+  <p><strong>怎么读：</strong>梯形那一列的比值稳定在 4.00，Simpson 稳定在 16.00——这就是 $O(h^2)$ 与 $O(h^4)$ 的直接证据。$n=512$ 时 Simpson 的误差已到 $1.19\times10^{-13}$，再加密就会被双精度浮点的舍入误差（约 $10^{-16}$ 量级）挡住，比值开始乱跳。<strong>误差阶是理论，浮点地板是现实；工程上要同时知道两者。</strong></p>
+  <p>里程部分：$n=100$（0.1 s 采样）时，左矩形少了 4.92 m，梯形只差 4.6 mm；$n=1000$（10 ms）时，左矩形仍差 0.49 m，梯形只差 46 微米。<strong>同样多的采样点，梯形把误差压掉了三个数量级。</strong>这不是因为梯形「更复杂」，而是因为它用了每一段两端的<em>两个</em>速度值，而不是一个。</p>
+  <p>把 <code>f</code> 换成别的函数（比如 $1/(1+x)$、$\sqrt x$），你会在光滑函数上看到同样的比值；换成有跳变的函数，比值会退化——那时误差阶的假设已经失效。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 对 $f(x)=x^2$ 在 $[0,1]$ 上取 $n=4$ 的均匀分割，分别计算左端点和、右端点和与梯形和，并与精确值 $1/3$ 比较。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>分点是 $0,\frac14,\frac12,\frac34,1$，$h=\frac14$。函数值依次为 $0,\frac1{16},\frac14,\frac9{16},1$。</p>
+      <p>左端点和：$\frac14(0+\frac1{16}+\frac14+\frac9{16})=\frac14\cdot\frac{14}{16}=\frac7{32}\approx0.21875$。</p>
+      <p>右端点和：$\frac14(\frac1{16}+\frac14+\frac9{16}+1)=\frac14\cdot\frac{30}{16}=\frac{15}{32}\approx0.46875$。</p>
+      <p>梯形和：$\frac12(\frac7{32}+\frac{15}{32})=\frac{11}{32}\approx0.34375$。</p>
+      <p>精确值 $\frac13\approx0.33333$。三者都落在 $\frac13$ 附近，梯形和只差 $\frac{11}{32}-\frac13=\frac{1}{96}\approx0.0104$。注意左和偏低、右和偏高，因为 $x^2$ 在 $[0,1]$ 上递增。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 用基本定理计算：
+    <br>（1）$\int_1^3(2x+1)\,\mathrm{d}x$；
+    <br>（2）$\int_0^{\pi/2}\cos x\,\mathrm{d}x$；
+    <br>（3）$\int_1^e\frac{\mathrm{d}x}{x}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）原函数 $x^2+x$，所以 $\big[x^2+x\big]_1^3=(9+3)-(1+1)=10$。</p>
+      <p>（2）原函数 $\sin x$，所以 $\sin\frac\pi2-\sin0=1$。</p>
+      <p>（3）原函数 $\ln x$，所以 $\ln e-\ln1=1$。</p>
+      <p>三题都在检验同一件事：先找原函数，再代两个端点相减。第（3）题顺便说明 $\ln e=1$ 不是定义，而是 $\ln$ 与 $e$ 互为反函数的结论。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 计算：
+    <br>（1）$\int x\sqrt{x^2+1}\,\mathrm{d}x$；
+    <br>（2）$\int_0^1 x e^{-x^2}\,\mathrm{d}x$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）令 $u=x^2+1$，$\mathrm{d}u=2x\,\mathrm{d}x$，则</p>
+      <script type="text/x-tex" data-display="1">\int x\sqrt{x^2+1}\,\mathrm{d}x=\frac12\int u^{1/2}\,\mathrm{d}u=\frac12\cdot\frac23u^{3/2}+C=\frac13(x^2+1)^{3/2}+C.</script>
+      <p>（2）同样令 $u=x^2$，$\mathrm{d}u=2x\,\mathrm{d}x$。当 $x=0$ 时 $u=0$，$x=1$ 时 $u=1$：</p>
+      <script type="text/x-tex" data-display="1">\int_0^1 x e^{-x^2}\,\mathrm{d}x=\frac12\int_0^1 e^{-u}\,\mathrm{d}u=\frac12(1-e^{-1})\approx0.3161.</script>
+      <p>注意定积分换元后直接换限，不需要回代成 $x$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用分部积分计算：
+    <br>（1）$\int x\cos x\,\mathrm{d}x$；
+    <br>（2）$\int x^2\ln x\,\mathrm{d}x$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）取 $u=x$，$\mathrm{d}v=\cos x\,\mathrm{d}x$，则 $\mathrm{d}u=\mathrm{d}x$，$v=\sin x$：</p>
+      <script type="text/x-tex" data-display="1">\int x\cos x\,\mathrm{d}x=x\sin x-\int\sin x\,\mathrm{d}x=x\sin x+\cos x+C.</script>
+      <p>验证：求导得 $\sin x+x\cos x-\sin x=x\cos x$。</p>
+      <p>（2）取 $u=\ln x$，$\mathrm{d}v=x^2\,\mathrm{d}x$，则 $\mathrm{d}u=\mathrm{d}x/x$，$v=x^3/3$：</p>
+      <script type="text/x-tex" data-display="1">\int x^2\ln x\,\mathrm{d}x=\frac{x^3}{3}\ln x-\frac13\int x^2\,\mathrm{d}x
+      =\frac{x^3}{3}\ln x-\frac{x^3}{9}+C.</script>
+      <p>如果反过来取 $u=x^2$、$\mathrm{d}v=\ln x\,\mathrm{d}x$，你会把问题变得更难——因为 $\ln x$ 的积分本身就要用分部。选 $u$ 的方向决定了这一步是「降复杂度」还是「升复杂度」。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 求曲线 $y=x^2$ 与直线 $y=2-x$ 围成的面积；再求 $f(x)=x^2$ 在 $[0,1]$ 上的平均值。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>先求交点：$x^2=2-x\Rightarrow x^2+x-2=0\Rightarrow(x+2)(x-1)=0$，所以 $x=-2,1$。在 $[-2,1]$ 上直线在上方（代 $x=0$：直线 $2$，曲线 $0$），所以</p>
+      <script type="text/x-tex" data-display="1">A=\int_{-2}^1\big((2-x)-x^2\big)\mathrm{d}x
+      =\Big[2x-\frac{x^2}{2}-\frac{x^3}{3}\Big]_{-2}^1.</script>
+      <p>代入：上限 $2-\frac12-\frac13=\frac76$；下限 $-4-2+\frac83=-\frac{10}{3}$。相减得 $\frac76+\frac{10}{3}=\frac76+\frac{20}{6}=\frac{27}{6}=\frac92$。</p>
+      <p>平均值：$\frac{1}{1-0}\int_0^1x^2\,\mathrm{d}x=\frac13$。注意这个「平均值」和「面积的数值」碰巧相同（因为区间长度是 1），但概念不同：一个是面积，一个是把面积摊平后的高度。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 计算 $\displaystyle\int_0^1 x^3 e^{-x^2}\,\mathrm{d}x$。要求先用换元，再用分部积分，并说明每一步为什么合法。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>换元。</strong>令 $u=x^2$，则 $\mathrm{d}u=2x\,\mathrm{d}x$，且 $x^3\,\mathrm{d}x=x^2\cdot x\,\mathrm{d}x=u\cdot\frac{\mathrm{d}u}{2}$。当 $x=0$ 时 $u=0$，$x=1$ 时 $u=1$。于是</p>
+      <script type="text/x-tex" data-display="1">\int_0^1x^3e^{-x^2}\,\mathrm{d}x=\frac12\int_0^1u e^{-u}\,\mathrm{d}u.</script>
+      <p>这一步合法的原因：$u=x^2$ 在 $[0,1]$ 上严格单调（导数 $2x\ge0$，只在端点为零），把 $[0,1]$ 一一映到 $[0,1]$，所以换元公式适用。</p>
+      <p><strong>分部。</strong>对 $\int u e^{-u}\,\mathrm{d}u$ 用分部：取 $U=u$（多项式）、$\mathrm{d}V=e^{-u}\mathrm{d}u$，则 $V=-e^{-u}$：</p>
+      <script type="text/x-tex" data-display="1">\int u e^{-u}\,\mathrm{d}u=-u e^{-u}+\int e^{-u}\,\mathrm{d}u=-(u+1)e^{-u}+C.</script>
+      <p>所以</p>
+      <script type="text/x-tex" data-display="1">\frac12\Big[-(u+1)e^{-u}\Big]_0^1
+      =\frac12\Big(-2e^{-1}+1\Big)=\frac12-\frac1e=\frac{e-2}{2e}\approx0.1321.</script>
+      <p>检查符号：在 $[0,1]$ 上被积函数 $x^3e^{-x^2}\ge0$，答案为正，合理。数量级也对：$x^3$ 在 $[0,1]$ 上平均约 $1/4$，$e^{-x^2}$ 约 $0.7$，乘积约 $0.18$，与 $0.132$ 同量级。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 一辆 2000 kg 的电动车以 100 km/h 行驶，以 $3\ \text{m/s}^2$ 的恒定减速度制动。
+    <br>（1）制动过程中耗散的总动能是多少？
+    <br>（2）制动距离是多少？用「力 × 距离」再算一遍，验证与（1）一致。
+    <br>（3）若 65% 的动能被回收进 75 kWh 的电池，SOC 上升多少个百分点？
+    <br>（4）若初速度提高到 120 km/h，耗散能量变为原来的几倍？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$100\ \text{km/h}=27.78\ \text{m/s}$，</p>
+      <script type="text/x-tex" data-display="1">E=\frac12mv^2=\frac12\times2000\times27.78^2\approx7.716\times10^5\ \text{J}=771.6\ \text{kJ}.</script>
+      <p>（2）恒定减速度下 $v^2=v_0^2-2as$，停下时 $s=v_0^2/(2a)=27.78^2/6\approx128.6\ \text{m}$。</p>
+      <p>用「力 × 距离」验证：制动力 $F=ma=2000\times3=6000\ \text{N}$，$W=Fs=6000\times128.6\approx7.716\times10^5\ \text{J}$，一致。这其实是同一件事的两种写法：$E=\int F\,\mathrm{d}x$，在恒力下就是 $F\cdot s$。</p>
+      <p>（3）回收能量 $0.65\times771.6\approx501.5\ \text{kJ}$。电池容量 $75\ \text{kWh}=75\times3600=270000\ \text{kJ}$，所以</p>
+      <script type="text/x-tex" data-display="1">\Delta\mathrm{SOC}=\frac{501.5}{270000}\approx0.00186=0.186\%.</script>
+      <p>不到 0.2 个百分点。这也是为什么单次回收对 SOC 的贡献很小，但一天几百次制动累起来就可观了——又一次「积分是累积」。</p>
+      <p>（4）动能与 $v^2$ 成正比，所以 $(120/100)^2=1.44$ 倍：$771.6\times1.44\approx1111\ \text{kJ}$。速度只增加 20%，能量增加 44%——这是「为什么超速危险」的数学版本，也是制动系统热负荷设计的核心数字。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">设 $F(x)=\displaystyle\int_1^{x^2}e^{-t^2}\,\mathrm{d}t$，则 $F'(x)$ 等于？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$e^{-x^4}$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$2x\,e^{-x^4}$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$e^{-x^2}$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$2x\,e^{-x^2}$</button>
+  <div class="fb">这是「变上限 + 链式」。令 $G(u)=\int_1^u e^{-t^2}\mathrm{d}t$，则 $G'(u)=e^{-u^2}$；$F(x)=G(x^2)$，所以 $F'(x)=G'(x^2)\cdot2x=e^{-x^4}\cdot2x$。B 对。A 漏了链式因子 $2x$；C 是「上限为 $x$」时的答案；D 乘了链式因子，却没有把指数里的 $t^2$ 换成 $x^4$。</div>
+</div>
+
+<div class="quiz" data-answer="A">
+  <div class="q">$\displaystyle\int_0^{2\pi}\sin x\,\mathrm{d}x$ 等于？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$0$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$2$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$4$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$-2$</button>
+  <div class="fb">前半段正面积 2，后半段负面积 $-2$，有向面积相加为 0，A 对。如果你算成 4，那是把「曲线与 $x$ 轴围成的几何面积」$\int|\sin x|\mathrm{d}x$ 和「有向面积的积分」混为一谈了。这是本单元最容易犯的概念错误。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">把步长 $h$ 减半，梯形法与 Simpson 法的误差分别大约变为原来的？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>梯形 $1/2$，Simpson $1/4$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>梯形 $1/4$，Simpson $1/16$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>梯形 $1/16$，Simpson $1/4$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>两者都 $1/2$</button>
+  <div class="fb">梯形误差是 $O(h^2)$，$h\to h/2$ 时误差乘 $(1/2)^2=1/4$；Simpson 是 $O(h^4)$，乘 $(1/2)^4=1/16$。B 对。注意这是渐近阶数，前提是函数足够光滑；有噪声时高阶方法可能反而更差。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:28%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>定积分定义</td><td>$\int_a^b f=\lim_{\|P\|\to0}\sum f(\xi_i)\Delta x_i$，与分割、取点无关</td></tr>
+    <tr><td>有向面积</td><td>轴上为正、轴下为负；几何面积是 $\int|f|$</td></tr>
+    <tr><td>可积充分条件</td><td>连续 ⇒ 可积；单调有界 ⇒ 可积；有限个跳跃点不影响可积</td></tr>
+    <tr><td>FTC 第一部分</td><td>$\dfrac{\mathrm{d}}{\mathrm{d}x}\int_a^x f(t)\mathrm{d}t=f(x)$；复合时乘 $g'(x)$</td></tr>
+    <tr><td>FTC 第二部分</td><td>$\int_a^b f=F(b)-F(a)$，$F$ 是任意原函数</td></tr>
+    <tr><td>基本积分</td><td>$\int x^n=\frac{x^{n+1}}{n+1}+C$；$\int\frac1x=\ln|x|+C$；$\int e^x=e^x+C$；$\int\cos=\sin+C$；$\int\sin=-\cos+C$；$\int\frac{1}{1+x^2}=\arctan x+C$；$\int\frac{1}{\sqrt{1-x^2}}=\arcsin x+C$</td></tr>
+    <tr><td>换元</td><td>$\int f(g(x))g'(x)\mathrm{d}x=\int f(u)\mathrm{d}u$；定积分记得换限</td></tr>
+    <tr><td>分部</td><td>$\int u\,\mathrm{d}v=uv-\int v\,\mathrm{d}u$；LIATE 选 $u$；循环时解方程</td></tr>
+    <tr><td>部分分式</td><td>$\frac{P}{(x-a)(x-b)}=\frac{A}{x-a}+\frac{B}{x-b}$，遮盖法求系数</td></tr>
+    <tr><td>应用公式</td><td>面积 $\int(f-g)$；体积 $\pi\int f^2$；弧长 $\int\sqrt{1+(f')^2}$；平均 $\frac{1}{b-a}\int f$</td></tr>
+    <tr><td>梯形 / Simpson</td><td>$O(h^2)$ / $O(h^4)$；步长减半，误差分别除以 4 / 16</td></tr>
+    <tr><td>累积量</td><td>里程 $\int v\mathrm{d}t$；电荷 $\int i\mathrm{d}t$；SOC $=\mathrm{SOC}_0-\frac{1}{Q}\int i\mathrm{d}t$；能量 $\int P\mathrm{d}t$</td></tr>
+    <tr><td>漂移</td><td>常值偏置 $b$ 积分成 $b\tau$（线性）；零均值噪声积分按 $\sqrt{\tau}$ 增长</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>积分是速率的累积。</strong>里程、电荷、SOC、能量、功，全是同一个数学对象；定积分是这个累积的精确极限。</li>
+    <li><strong>微分与积分互逆，而且这是结构，不是技巧。</strong>FTC 把「无穷多个无限小相加」压缩成「原函数代两个端点」，整个工程数学从这里开始。</li>
+    <li><strong>积分会忠实记住每一个偏置。</strong>采样误差按阶数下降，常值偏置却按时间线性增长；所以积分器必须定期用绝对参考校准。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们会把基本定理再拆开看一次：先用 $\ln x=\int_1^x\frac{\mathrm{d}t}{t}$ 把对数定义成一段面积，然后走进<strong>级数</strong>——用无穷多项去拼出一个函数。你会看到计算机怎样只用加减乘除算出 $\sin$、$e^x$、$\sqrt{}$，也会看到 $e^{i\pi}+1=0$ 不是魔术，而是一条恒等式的特例。积分给了我们「把无限小加起来」的工具，级数则把它反过来：<strong>把一个函数拆成无限多个简单的部分。</strong></p>
+
+<p>最后提醒一句：积分是微积分里最像「工程」的部分——它的定义是一个算法，它的定理是一个加速器，它的误差是一门手艺。你可以先会用，再回头理解；但一定要知道自己在用哪一条假设。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "把定积分定义为黎曼和的极限，并说明「有向面积」的符号约定",
+  "完整证明微积分基本定理的第一部分，并说清为什么不能直接对 $F$ 用中值定理（循环）",
+  "用换元法（两种方向）与分部积分计算不定积分，注意积分限随代换改变",
+  "用梯形法与 Simpson 法做数值积分，并说出它们的误差阶数",
+  "把里程、电量、SOC 写成积分，并解释积分为什么会漂移",
+  "估计采样周期对累积误差的影响"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

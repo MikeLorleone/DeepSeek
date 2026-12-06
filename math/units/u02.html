@@ -1,0 +1,643 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>集合、映射与函数 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u02" data-root="../">
+
+<p class="kicker">第一阶段 · 地基 · 第 2 单元</p>
+<h1>集合、映射与函数</h1>
+<p class="lede">上一单元我们学会了怎么对"某个对象"说话。这一单元我们升级：怎么对<strong>一整类对象</strong>说话，以及怎么用"配对"这个动作，在两个世界之间搭一座桥。函数不是一条曲线——它是这座桥本身。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">集合：把"东西"打包</a></li>
+    <li><a href="#s2">集合运算与 De Morgan 的第二次出场</a></li>
+    <li><a href="#s3">映射：函数真正是什么</a></li>
+    <li><a href="#s4">单射、满射、双射：三种"配对质量"</a></li>
+    <li><a href="#s5">复合与逆：可逆性就是信息不丢失</a></li>
+    <li><a href="#s6">基数：不数数也能比较多少</a></li>
+    <li><a href="#s7">等价关系与商集：把连续的变成有限的</a></li>
+    <li><a href="#s8">工程现场：信号的旅程</a></li>
+    <li><a href="#s9">习题</a></li>
+    <li><a href="#s10">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先给你一个你每天都在做、但可能从没从数学角度看过的事情。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一条 CAN 信号的三次变形</div>
+  <p>发动机冷却液温度，从传感器到你的 HMI 上那个"水温"数字，经历了三次变形：</p>
+  <ol style="margin:.4rem 0">
+    <li><strong>物理量 → 电压</strong>：温度 $T$（比如 $-40$ 到 $150\ ^\circ\text{C}$）被热敏电阻变成电压 $V$（比如 $0.5$ 到 $4.5\ \text{V}$）。这是一个连续到连续的映射。</li>
+    <li><strong>电压 → 数字码</strong>：ADC 把电压量化成 12 位整数，$0$ 到 $4095$。这是连续到离散的映射，<strong>它一定不可能是单射</strong>——无穷多个电压值被压进了 4096 个格子里。</li>
+    <li><strong>数字码 → 报文</strong>：物理值按分辨率 $0.1\ ^\circ\text{C}$、偏移 $-40$ 打包进 16 位信号，$T$ 被映射成 $10T+400$。</li>
+  </ol>
+  <p>问题来了：<strong>如果第 2 步已经不是单射了，第 3 步还能不能"精确还原"温度？</strong>如果不能，我们说"丢失的信息"到底丢在哪一步、丢了什么？</p>
+  <p>这不是哲学问题。它决定了你能不能写出一行可信的代码去反解这个信号，以及当你写出 bug 时，bug 到底属于哪一类。学完这一单元，你会有一个精确的答案。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>集合：把"东西"打包</h2>
+
+<h3>一个不给定义的词</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 集合 <em>SET</em></div>
+  <p>一个<strong>集合</strong>是一些对象的总体，这些对象称为它的<strong>元素</strong>。若 $x$ 是集合 $A$ 的元素，记作 $x\in A$；否则 $x\notin A$。</p>
+  <p>描述集合的两种方式：<strong>列举</strong> $A=\{1,2,3\}$，或<strong>概括</strong> $A=\{x\in\mathbb{R} : x^2&lt;2\}$（读作"满足 $x^2&lt;2$ 的实数 $x$ 的全体"）。</p>
+</div>
+
+<p>集合论有个著名的特点：<strong>"集合"是数学里少数几个不被定义的概念之一</strong>。数学家把它当作原始概念，就像几何里的"点"和"线"。这不是偷懒，而是一种策略：从一个尽可能少、尽可能清晰的起点出发，其余全部由它构造出来。<em>这和你设计一个系统的核心抽象时的取舍，是同一种审美。</em></p>
+
+<h3>三条不可动摇的规则</h3>
+
+<table>
+  <thead><tr><th style="width:24%">要点</th><th>含义</th><th>为什么重要</th></tr></thead>
+  <tbody>
+    <tr><td><strong>无序</strong></td><td>$\{1,2\}=\{2,1\}$</td><td>集合不记录顺序。要顺序，用元组或序列。</td></tr>
+    <tr><td><strong>不重复</strong></td><td>$\{1,1,2\}=\{1,2\}$</td><td>集合只关心"在不在"，不关心"出现几次"。要计数，用多重集。</td></tr>
+    <tr><td><strong>由元素决定</strong></td><td>两个集合相等 $\iff$ 元素完全相同</td><td>这是证明两个集合相等的唯一方法：<em>互相包含</em>。</td></tr>
+  </tbody>
+</table>
+
+<p>第三条值得多看一眼。证明 $A=B$ 的标准套路是"双包含"：先证 $A\subseteq B$（任取 $x\in A$，证明 $x\in B$），再证 $B\subseteq A$。这看起来笨，但它把"两个整体相等"这个无法直接检查的断言，化成了两次"逐个元素"的检查——<strong>又一次，我们把关于整体的命题降维成了关于个体的命题。</strong>这正是上一单元证明技术的延续。</p>
+
+<h3>$\varnothing$ 与几个常用数集</h3>
+
+<p>空集 $\varnothing=\{\}$ 是不含任何元素的集合。它有三个让人不舒服但必须接受的性质：</p>
+
+<ul>
+  <li>$\varnothing$ 是<strong>每一个</strong>集合的子集（因为"所有元素都满足某性质"对空集是空真——没有元素可以违反）。</li>
+  <li>$\varnothing\ne\{\varnothing\}$：前者没有元素，后者有一个元素（那个元素恰好是空集）。这个区别会在第 5 节"幂集"里反复出现。</li>
+  <li>$\{x\in\mathbb{R}: x^2&lt;0\}=\varnothing$：一个看起来有定义的集合，可以是空的。工程里同理——"满足某条件的输入集合"可以是空的，而空集上的需求<strong>永远是空真</strong>的，也就永远测不出缺陷。</li>
+</ul>
+
+<p>常用数集：$\mathbb{N}$（自然数）、$\mathbb{Z}$（整数）、$\mathbb{Q}$（有理数）、$\mathbb{R}$（实数）、$\mathbb{C}$（复数）。约定 $0\in\mathbb{N}$ 还是 $1\in\mathbb{N}$ 因书而异——<strong>写论文或写代码注释时永远明确写出起点</strong>，这是"空真"问题的第一个实战。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>把集合想成"类型"</div>
+  <p>你写 <code>uint16_t x</code> 时，其实在说 $x\in\{0,1,\dots,65535\}$。你写 <code>float</code> 时，在说 $x\in$ IEEE 754 单精度数的集合（注意：它<em>不是</em> $\mathbb{R}$，只有约 $2^{32}$ 个元素，且不满足加法结合律）。<strong>类型就是集合，类型检查就是子集判定，类型转换就是映射。</strong>这一层对应关系会在本单元反复帮到你。</p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>集合运算与 De Morgan 的第二次出场</h2>
+
+<h3>四个运算，两对"对偶"</h3>
+
+<table>
+  <thead><tr><th style="width:16%">运算</th><th style="width:30%">定义</th><th>用逻辑写</th></tr></thead>
+  <tbody>
+    <tr><td>并 $A\cup B$</td><td>$x\in A$ 或 $x\in B$</td><td>$\{x: x\in A \lor x\in B\}$</td></tr>
+    <tr><td>交 $A\cap B$</td><td>$x\in A$ 且 $x\in B$</td><td>$\{x: x\in A \land x\in B\}$</td></tr>
+    <tr><td>差 $A\setminus B$</td><td>$x\in A$ 且 $x\notin B$</td><td>$\{x: x\in A \land x\notin B\}$</td></tr>
+    <tr><td>补 $A^c$</td><td>全集 $U$ 中不属于 $A$ 的</td><td>$U\setminus A$</td></tr>
+  </tbody>
+</table>
+
+<p>看第三列：<strong>集合运算不过是把逻辑联结词作用在"$x\in$"上。</strong>于是第 1 单元学过的所有等价式，都会自动翻译成集合恒等式。这不是巧合——它们本来就是同一套结构在两个领域里的化身。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\neg(p\land q)\equiv\neg p\lor\neg q \quad\Longrightarrow\quad (A\cap B)^c=A^c\cup B^c</script>
+<span class="tag">(1)</span>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>这是本单元第一次"同构"</div>
+  <p>命题逻辑里的 $\land,\lor,\neg$ 与集合论里的 $\cap,\cup,{}^c$，看起来是两个不同的世界。但把命题 $p$ 换成"$x\in A$"，两个世界的公式<strong>逐一对应，一个不多，一个不少</strong>。</p>
+  <p>数学家把这种关系叫<strong>同构</strong>（isomorphism）：两个系统结构相同，只是元素的名字不同。它不是比喻，它是可以严格定义的：存在一个双射，保持所有运算。我们这单元刚学的工具，正好用来定义它——这是一个漂亮的自我指涉。</p>
+  <p>工程里你也天天在用同构：CAN 信号的物理值区间与原始值区间，经过线性变换后是"同构"的，所以你的标定表可以任意平移缩放而不改变信息量。<strong>一旦你发现两个问题同构，你就只要解决一个。</strong></p>
+</div>
+
+<h3>两个容易搞混的运算：幂集与笛卡尔积</h3>
+
+<p><strong>幂集</strong> $\mathcal{P}(A)$ 是 $A$ 的<strong>所有子集</strong>构成的集合。若 $|A|=n$，则 $|\mathcal{P}(A)|=2^n$：每个元素都有"选/不选"两种可能，且这些选择互相独立，所以总数是 $2^n$。</p>
+
+<p>例：$A=\{1,2\}$，则</p>
+
+<script type="text/x-tex" data-display="1">\mathcal{P}(A)=\big\{\varnothing,\ \{1\},\ \{2\},\ \{1,2\}\big\}.</script>
+
+<p>注意 $\mathcal{P}(A)$ 的元素<strong>本身是集合</strong>。这个"集合套集合"的结构在工程里到处都是：一个模块的"所有可能状态组合"、一个总线的"所有可能报文集合"、一个配置文件的"所有特性开关组合"。<strong>幂集就是"所有可能的配置"的集合。</strong></p>
+
+<p><strong>笛卡尔积</strong> $A\times B$ 是<strong>有序对</strong>的全体：</p>
+
+<script type="text/x-tex" data-display="1">A\times B=\{(a,b): a\in A,\ b\in B\}.</script>
+
+<p>关键差别：幂集的元素是<strong>子集</strong>（无序），笛卡尔积的元素是<strong>有序对</strong>（有序）。$\{a,b\}=\{b,a\}$，但 $(a,b)\ne(b,a)$（除非 $a=b$）。工程含义：一个"信号组合"是无序的集合，但一个"信号与它的采样时刻的配对"是有序的——你不能把 $(t,v)$ 写成 $(v,t)$。</p>
+
+<p>更一般的，$\mathbb{R}^n=\underbrace{\mathbb{R}\times\cdots\times\mathbb{R}}_{n}$ 是 $n$ 元有序组的全体。所以当你写"状态向量 $x\in\mathbb{R}^4$"时，你其实在说"$x$ 是 4 个实数的有序组"。<strong>向量空间的一切，都建在笛卡尔积上。</strong></p>
+
+<h2 id="s3"><span class="num">3</span>映射：函数真正是什么</h2>
+
+<h3>把函数的"曲线"剥掉</h3>
+
+<p>你记忆里的函数大概长这样：$f(x)=x^2$，图像是一条抛物线。这个图像很有用，但它<strong>不是函数本身</strong>。函数本身是一个更朴素的东西：一个配对规则。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 映射 <em>MAP / FUNCTION</em></div>
+  <p>从集合 $A$ 到集合 $B$ 的一个<strong>映射</strong> $f:A\to B$，是一个规则，它对 $A$ 中的<strong>每一个</strong>元素 $x$，指定 $B$ 中<strong>恰好一个</strong>元素 $f(x)$。</p>
+  <p>其中 $A$ 称为<strong>定义域</strong>（domain），$B$ 称为<strong>陪域</strong>（codomain）。全体函数值 $\{f(x): x\in A\}$ 称为<strong>像</strong>（image），记作 $f(A)$，它是 $B$ 的子集。</p>
+</div>
+
+<p>请注意两个"恰好"：</p>
+
+<ul>
+  <li><strong>$A$ 中每个元素都要被指定</strong>——不能有"这个 $x$ 没有函数值"的情况。所以 $f(x)=1/x$ 从 $\mathbb{R}$ 到 $\mathbb{R}$ <em>不是</em>映射，因为 $x=0$ 没有值。正确的写法是把定义域改成 $\mathbb{R}\setminus\{0\}$。</li>
+  <li><strong>$B$ 中恰好一个</strong>——不能"一个 $x$ 对应两个 $y$"。所以 $x=\pm\sqrt{y}$ 不是函数（它是"多值关系"，不是映射）。</li>
+</ul>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>工程里最常见的两个映射错误</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>定义域没写全。</strong>把 $f(x)=\ln x$ 从 $\mathbb{R}$ 到 $\mathbb{R}$，然后在代码里对负数调用它，得到 <code>NaN</code>——<strong>NaN 不是数学的产物，是你越界定义域之后，浮点数的求救信号。</strong></li>
+    <li><strong>陪域当成了像。</strong>"这个函数返回 int"说的是陪域；"它实际只会返回 0 到 100"说的是像。很多接口文档把两者混着写，导致调用方做了错误的假设。</li>
+  </ol>
+</div>
+
+<p>看清了这一点，你就会发现<strong>函数其实是三个东西的组合</strong>：定义域、陪域、配对规则。写作 $f:A\to B$，三者缺一不可。丢掉了 $A$ 和 $B$，$f(x)=x^2$ 这句话是没有意义的——它从 $\mathbb{R}$ 到 $\mathbb{R}$ 是一种函数，从 $\mathbb{R}$ 到 $[0,\infty)$ 是另一种（性质完全不同，见下节）。</p>
+
+<h3>用一张图看"配对"</h3>
+
+<p>下图画了两个映射。左边的是单射，右边的不是。请盯住"箭头有没有在右边撞在一起"这件事——这是本单元余下部分的主线。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.2,7.2], "y":[-0.6,4.2], "w":620, "h":330, "grid":0, "axis":0,
+  "title":"左：每个箭头落到不同的点（单射）　右：两个箭头撞在同一个点（非单射）",
+  "series":[
+    {"seg":[[0,0.2],[0,3.4]],"color":"line","width":1},
+    {"seg":[[2,0.2],[2,3.4]],"color":"line","width":1},
+    {"arrow":[0,2.9,2,2.9],"color":"indigo","width":1.6},
+    {"arrow":[0,2.1,2,1.4],"color":"indigo","width":1.6},
+    {"arrow":[0,1.3,2,0.5],"color":"indigo","width":1.6},
+    {"points":[[0,2.9],[0,2.1],[0,1.3]],"mark":"dot","color":"ink","size":5},
+    {"points":[[2,2.9],[2,1.4],[2,0.5]],"mark":"dot","color":"teal","size":5},
+    {"text":[0,-0.15,"A"],"color":"muted","size":12},
+    {"text":[2,-0.15,"B"],"color":"muted","size":12},
+
+    {"seg":[[4.6,0.2],[4.6,3.4]],"color":"line","width":1},
+    {"seg":[[6.6,0.2],[6.6,3.4]],"color":"line","width":1},
+    {"arrow":[4.6,2.9,6.6,2.9],"color":"crimson","width":1.6},
+    {"arrow":[4.6,2.1,6.6,2.9],"color":"crimson","width":1.6},
+    {"arrow":[4.6,1.3,6.6,0.5],"color":"crimson","width":1.6},
+    {"points":[[4.6,2.9],[4.6,2.1],[4.6,1.3]],"mark":"dot","color":"ink","size":5},
+    {"points":[[6.6,2.9],[6.6,0.5]],"mark":"dot","color":"teal","size":5},
+    {"text":[4.6,-0.15,"A"],"color":"muted","size":12},
+    {"text":[6.6,-0.15,"B"],"color":"muted","size":12},
+    {"text":[7.0,3.6,"B 中有点没被指到"],"color":"muted","size":10.5,"anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">左边：三个 $A$ 的元素指向三个不同的 $B$，没有一个落空——<strong>单射且满射，是双射</strong>（这里还恰好满射）。</p>
+    <p>右边：两个元素撞到同一个点（<strong>非单射</strong>），且 $B$ 中有一个点没有被指到（<strong>非满射</strong>）。</p>
+    <p>记住这张图：<em>单射看左边（有没有两个撞一起），满射看右边（有没有漏掉）</em>。</p>
+  </div>
+</div>
+
+<h2 id="s4"><span class="num">4</span>单射、满射、双射：三种"配对质量"</h2>
+
+<div class="theorem">
+  <div class="head">定义 · 三种性质 <em>INJECTIVE / SURJECTIVE / BIJECTIVE</em></div>
+  <p>设 $f:A\to B$。</p>
+  <ul style="margin:.4rem 0">
+    <li><strong>单射</strong>（injective，一对一）：$f(x_1)=f(x_2)\Rightarrow x_1=x_2$。等价地：不同的输入给出不同的输出（不撞车）。</li>
+    <li><strong>满射</strong>（surjective，到上）：对每个 $y\in B$，存在 $x\in A$ 使 $f(x)=y$。等价地：$f(A)=B$（不落空）。</li>
+    <li><strong>双射</strong>（bijective，一一对应）：既单射又满射。</li>
+  </ul>
+</div>
+
+<h3>为什么这三件事在工程里比在数学里更值钱</h3>
+
+<table>
+  <thead><tr><th style="width:16%">性质</th><th style="width:34%">数学含义</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td>单射</td><td>输出能唯一反推输入</td><td><strong>编码是可逆的。</strong>查表、压缩、加密、标定反解，都要求单射。噪声会让它失效。</td></tr>
+    <tr><td>满射</td><td>陪域里每个值都能被取到</td><td><strong>没有无效码。</strong>如果码表有 4096 个码而只有 3000 个被用到，剩下 1096 个是"未定义行为"——你的解析代码必须处理它们。</td></tr>
+    <tr><td>双射</td><td>两个集合一一对应</td><td><strong>无损转换。</strong>序列化/反序列化、协议转换、坐标变换（旋转平移）都要求双射。</td></tr>
+  </tbody>
+</table>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一个真实的"非单射"事故</div>
+  <p>某车型的轮速信号：物理量 $v\in[0,300]\ \text{km/h}$，分辨率 $0.01\ \text{km/h}$，用 16 位无符号整数编码为 $100v$。需要 $30001$ 个码，16 位有 $65536$ 个，够用——<strong>在定义域内是单射</strong>。</p>
+  <p>但供应商的实现用了一个 15 位字段（32768 个码），并且没有做饱和处理。当 $v&gt;327.67$ 时，高位溢出，$100v$ 回绕到 0 附近。于是 HMI 在高速时偶尔显示"0 km/h"。</p>
+  <p>用这一节的语言：实现者定义了一个 $f:[0,300]\to\{0,\dots,32767\}$，这个映射<strong>不是单射</strong>（也不可能是），但他没有在需求里声明"定义域被截断"这件事。<strong>缺陷的根因不是溢出，是定义域与陪域的大小关系没有被检查。</strong>如果需求写成"$f$ 在 $[0,327.67]$ 上是单射且满射于陪域"，这类问题在评审阶段就会被抓住。</p>
+</div>
+
+<h3>判断单射的两个实用方法</h3>
+
+<p><strong>方法一：用定义硬推。</strong>设 $f(x_1)=f(x_2)$，证明 $x_1=x_2$。例：$f(x)=2x+1$，则 $2x_1+1=2x_2+1\Rightarrow x_1=x_2$，单射。</p>
+
+<p><strong>方法二：看单调性与极值（对实函数）。</strong>严格单调的函数必单射；有"峰"或"谷"的函数通常不是。$f(x)=x^2$ 在 $\mathbb{R}$ 上非单射（$f(-1)=f(1)$），但在 $[0,\infty)$ 上是单射——<strong>同一个公式，定义域不同，性质不同</strong>。这就是为什么第 3 节强调"函数是三元组"。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.8,1.8], "y":[-0.4,3.2], "w":460, "h":300, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"f(x)=x²：在 ℝ 上非单射，在 [0,∞) 上单射",
+  "series":[
+    {"fn":"x^2","color":"crimson","label":"整条抛物线：非单射"},
+    {"fn":"x^2","color":"teal","label":"右半支（x≥0）：单射"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">红色整条曲线：$f(-1)=f(1)=1$，撞车了，非单射。</p>
+    <p>青色右半支：如果把定义域限制为 $[0,\infty)$，每个 $y$ 只对应一个 $x$，变成单射。</p>
+    <p><strong>工程含义：</strong>"反解"一段非线性标定表时，你必须先确认在关心的区间内它是单调的——这正是"限制定义域"在代码里的样子。</p>
+  </div>
+</div>
+
+<h2 id="s5"><span class="num">5</span>复合与逆：可逆性就是信息不丢失</h2>
+
+<h3>复合：把映射串起来</h3>
+
+<p>若 $f:A\to B$，$g:B\to C$，则复合映射 $g\circ f:A\to C$ 定义为</p>
+
+<script type="text/x-tex" data-display="1">(g\circ f)(x)=g\big(f(x)\big).</script>
+
+<p>注意顺序：<strong>先 $f$ 后 $g$，但写成 $g\circ f$</strong>——从右往左读，和函数应用的书写顺序一致。这个"反直觉"的记号是为了让 $(g\circ f)(x)=g(f(x))$ 看起来自然。</p>
+
+<p>复合<strong>不满足交换律</strong>：$f\circ g\ne g\circ f$（通常连定义域都不匹配）。但它满足<strong>结合律</strong>：$h\circ(g\circ f)=(h\circ g)\circ f$。这条性质看似平凡，却是整个"范畴论"（把数学结构本身当作研究对象）的起点。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>复合就是"信号链"</div>
+  <p>传感器 → 滤波 → 标定 → 限幅 → 报文编码，是一条复合映射链。每一环都是 $f_i$。如果你知道整条链的每一环是否单射，就能知道<strong>整条链是否单射</strong>（提示：只要有一环非单射，整条链就非单射）。这就是为什么前面那个 12 位 ADC 一旦量化，后面无论怎么处理都救不回精度。</p>
+</div>
+
+<h3>逆映射：唯一的"撤销"</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 可逆的充要条件 <em>INVERTIBILITY</em></div>
+  <p>映射 $f:A\to B$ 存在逆映射 $f^{-1}:B\to A$（满足 $f^{-1}\circ f=\mathrm{id}_A$ 且 $f\circ f^{-1}=\mathrm{id}_B$）<strong>当且仅当</strong> $f$ 是双射。</p>
+  <div class="proof">
+    <p><strong>（$\Rightarrow$）</strong>若 $f^{-1}$ 存在，设 $f(x_1)=f(x_2)$，两边作用 $f^{-1}$ 得 $x_1=x_2$，故单射。又对任意 $y\in B$，$y=f(f^{-1}(y))$，说明 $y$ 在 $f$ 的像里，故满射。</p>
+    <p><strong>（$\Leftarrow$）</strong>若 $f$ 是双射，对每个 $y\in B$，由满射存在 $x$ 使 $f(x)=y$；由单射这个 $x$ 唯一。定义 $f^{-1}(y)=x$，则两条等式直接成立。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理值得慢慢读。它说：<strong>"能撤销"与"不丢信息"是同一件事的两面</strong>。</p>
+
+<ul>
+  <li>非单射 $\Rightarrow$ 两个输入撞成一个输出 $\Rightarrow$ 撤销时不知道该回到哪一个 $\Rightarrow$ 不可逆。</li>
+  <li>非满射 $\Rightarrow$ 有些输出根本没有前驱 $\Rightarrow$ 撤销时无路可走 $\Rightarrow$ 不可逆。</li>
+</ul>
+
+<p>所以在工程里，<strong>"可逆"不是一种算法性质，而是一种集合论性质</strong>。压缩算法不可逆（有损），是因为量化那一步非单射；加密可逆，是因为它是双射；序列化可逆，是因为编码是双射。<em>你在选架构时说的"无损"，数学上就是"双射"。</em></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>一个反直觉的推论</div>
+  <p>有限集合之间的映射：若 $|A|=|B|$ 且 $f$ 是单射，则 $f$ 自动是满射，因而是双射。这个"有限情形下单射 $\Rightarrow$ 双射"的捷径<strong>在无限集合上失效</strong>。例：$f:\mathbb{N}\to\mathbb{N}$，$f(n)=2n$ 是单射但不是满射（奇数没有前驱）。这个区别是第 6 节"无限集合的基数"的入口。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>基数：不数数也能比较多少</h2>
+
+<h3>把"数数"换成"配对"</h3>
+
+<p>怎么知道两个班级的人数一样多？最笨的方法是各数一遍。聪明的方法是：<strong>让两个班一一配对，看有没有人剩下</strong>。这个"配对"就是双射。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 基数 <em>CARDINALITY</em></div>
+  <p>若存在双射 $f:A\to B$，称 $A$ 与 $B$ <strong>等势</strong>（equinumerous），记作 $|A|=|B|$。有限集合的基数就是元素个数；无限集合的"基数"用等势关系来比较。</p>
+</div>
+
+<p>这个定义对有限集合毫无新意，但对无限集合是一次革命：它让我们可以说"$\mathbb{N}$ 和 $\mathbb{Z}$ 一样多"这种听起来荒唐、实际上精确的话。</p>
+
+<p><strong>证明 $\mathbb{N}$ 与 $\mathbb{Z}$ 等势：</strong>构造</p>
+
+<script type="text/x-tex" data-display="1">f(n)=\begin{cases} n/2, & n\text{ 为偶数}\\ -(n+1)/2, & n\text{ 为奇数}\end{cases}</script>
+
+<p>即 $0\mapsto 0,\ 1\mapsto -1,\ 2\mapsto 1,\ 3\mapsto -2,\ 4\mapsto 2,\dots$ 每个整数恰好被取到一次，是双射。<strong>整数并不比自然数"多"，尽管它看起来向两边都延伸。</strong></p>
+
+<p>同样，$\mathbb{N}$ 与 $\mathbb{Q}$ 也等势（把所有分数排成一个二维表格，沿对角线蛇形数下去——这叫康托的"对角线枚举"）。凡是能与 $\mathbb{N}$ 建立双射的集合，称为<strong>可数</strong>（countable）。</p>
+
+<h3>康托的对角线：实数不可数</h3>
+
+<p>现在到了这一单元的高潮。$\mathbb{R}$ 能和 $\mathbb{N}$ 配对吗？康托说：不能。证明只需一个技巧，而那个技巧会反复出现在整个数学里。</p>
+
+<div class="theorem">
+  <div class="head">定理 <em>CANTOR, 1874</em></div>
+  <p>实数集 $\mathbb{R}$ 不可数（不能与 $\mathbb{N}$ 建立双射）。</p>
+  <div class="proof">
+    <p>只需证 $[0,1]$ 不可数（若 $[0,1]$ 都不可数，$\mathbb{R}$ 更不可数）。</p>
+    <p>反设 $[0,1]$ 可数，于是可以把它的元素排成一个序列 $x_1,x_2,x_3,\dots$，每个写成十进制小数（约定不用结尾全 9 的表示）：</p>
+    <script type="text/x-tex" data-display="1">\begin{aligned}
+    x_1&=0.d_{11}d_{12}d_{13}\cdots\\
+    x_2&=0.d_{21}d_{22}d_{23}\cdots\\
+    x_3&=0.d_{31}d_{32}d_{33}\cdots
+    \end{aligned}</script>
+    <p>现在构造一个新数 $y=0.e_1e_2e_3\cdots$，规则是：<strong>第 $n$ 位 $e_n$ 取一个与 $d_{nn}$ 不同的数字</strong>（例如 $d_{nn}=7$ 时取 $e_n=3$，否则取 $e_n=7$）。</p>
+    <p>那么对每一个 $n$，$y$ 与 $x_n$ 在第 $n$ 位上不同，所以 $y\ne x_n$。于是 $y\in[0,1]$ 却不在序列里——<strong>序列没有穷尽 $[0,1]$</strong>。矛盾。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.2,4.2], "y":[-0.2,4.2], "w":420, "h":400, "grid":0, "axis":0,
+  "title":"对角线：第 n 个数改第 n 位",
+  "series":[
+    {"seg":[[0,3.8],[3.8,3.8]],"color":"line","width":1},
+    {"seg":[[0,3.0],[3.8,3.0]],"color":"line","width":1},
+    {"seg":[[0,2.2],[3.8,2.2]],"color":"line","width":1},
+    {"seg":[[0,1.4],[3.8,1.4]],"color":"line","width":1},
+    {"seg":[[0,0.6],[3.8,0.6]],"color":"line","width":1},
+    {"seg":[[0.4,0.3],[0.4,4.0]],"color":"line","width":1},
+    {"seg":[[1.2,0.3],[1.2,4.0]],"color":"line","width":1},
+    {"seg":[[2.0,0.3],[2.0,4.0]],"color":"line","width":1},
+    {"seg":[[2.8,0.3],[2.8,4.0]],"color":"line","width":1},
+    {"points":[[0.4,3.4],[1.2,2.6],[2.0,1.8],[2.8,1.0]],"mark":"dot","color":"crimson","size":6},
+    {"seg":[[0.4,3.4],[2.8,1.0]],"color":"crimson","dash":1,"width":1.4},
+    {"text":[0.4,4.05,"d11"],"color":"crimson","size":10},
+    {"text":[1.2,4.05,"d22"],"color":"crimson","size":10},
+    {"text":[2.0,4.05,"d33"],"color":"crimson","size":10},
+    {"text":[2.8,4.05,"d44"],"color":"crimson","size":10},
+    {"text":[-0.1,3.4,"x1"],"color":"muted","size":10.5,"anchor":"end"},
+    {"text":[-0.1,2.6,"x2"],"color":"muted","size":10.5,"anchor":"end"},
+    {"text":[-0.1,1.8,"x3"],"color":"muted","size":10.5,"anchor":"end"},
+    {"text":[-0.1,1.0,"x4"],"color":"muted","size":10.5,"anchor":"end"},
+    {"text":[1.9,0.05,"新数 y 的每一位都避开对角线上的那一位"],"color":"muted","size":10,"anchor":"middle"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">把可数假设下"所有实数"排成矩阵，沿对角线取每一位，给它换一个值，得到 $y$。</p>
+    <p>$y$ 与第 $n$ 行在第 $n$ 位不同，所以 $y$ 不在任何一行里。这个"对角线"技巧后来被图灵用来证明停机问题不可判定，被哥德尔用来证明不完备定理——<strong>它是 20 世纪数学最锋利的一把刀</strong>。</p>
+  </div>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：一个"造出一个不在表里的东西"的机器</div>
+  <p>康托的证明没有算任何数。它做了一件更狠的事：<strong>假设有一张"所有实数的清单"，然后当面造出一个不在清单上的实数。</strong>这不是耍赖，这是精确的反驳——它适用于<em>任何</em>声称列全了的清单。</p>
+  <p>这个技巧的普遍形式是：<em>如果你能对任何一张清单造出一个"清单之外"的对象，那么没有任何清单能列全所有对象。</em>于是"所有函数"不可数、"所有实数"不可数、一个程序无法判断另一个程序是否停机——它们的证明长得一模一样。</p>
+  <p><strong>数学的美，很多时候就是这样：一个具体问题的解法，突然变成了一类问题的解法。</strong></p>
+</div>
+
+<h3>基数还能升级：$\aleph_0$ 与连续统</h3>
+
+<p>康托用 $\aleph_0$（阿列夫零）表示可数无限集合的基数。可以证明 $|\mathbb{R}|&gt;|\mathbb{N}|$（实数严格"更多"），且 $|\mathbb{R}|=|\mathcal{P}(\mathbb{N})|=2^{\aleph_0}$。更神奇的是，$\mathbb{R}$、$\mathbb{R}^2$、$\mathbb{R}^n$、乃至无穷维空间 $\mathbb{R}^\infty$ 的基数全都相同——<strong>维度的直觉在基数层面完全失效</strong>。（"连续统假设"——是否存在介于 $\aleph_0$ 与 $2^{\aleph_0}$ 之间的基数——是希尔伯特第一问题，被证明在通常的公理系统内不可判定。）</p>
+
+<p>这一段不是要你学会基数理论，而是要你见识一件事：<strong>直觉在无限面前是彻底不可靠的，而定义可以带我们走出直觉的迷雾。</strong>这与第 3 单元"极限"要处理的问题，是同一种勇气。</p>
+
+<h2 id="s7"><span class="num">7</span>等价关系与商集：把连续的变成有限的</h2>
+
+<h3>等价关系：一种"看成同一类"的规则</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 等价关系 <em>EQUIVALENCE RELATION</em></div>
+  <p>集合 $A$ 上的一个关系 $\sim$ 称为<strong>等价关系</strong>，若它满足：</p>
+  <ul style="margin:.4rem 0">
+    <li><strong>自反</strong>：$a\sim a$；</li>
+    <li><strong>对称</strong>：$a\sim b\Rightarrow b\sim a$；</li>
+    <li><strong>传递</strong>：$a\sim b$ 且 $b\sim c\Rightarrow a\sim c$。</li>
+  </ul>
+</div>
+
+<p>这三条恰好是"同类"这个概念的全部要求。例：</p>
+
+<ul>
+  <li>实数上的"$a-b\in\mathbb{Z}$"（小数部分相同）是等价关系。</li>
+  <li>整数上的"$a\equiv b\pmod 7$"（模 7 同余）是等价关系，把 $\mathbb{Z}$ 分成 7 类：$0,1,\dots,6$。</li>
+  <li>"$a\le b$"<strong>不是</strong>等价关系（不满足对称）。</li>
+  <li>"$a$ 与 $b$ 相差不超过 1"<strong>不是</strong>等价关系（不满足传递：$1\sim 2$，$2\sim 3$，但 $1\not\sim 3$）。这是"容差"类关系永远无法成为等价关系的原因——<strong>它在工程里造成"传递性堆积"，让你无法定义稳定的分类</strong>。</li>
+</ul>
+
+<h3>商集：把每一类压成一个点</h3>
+
+<p>给定等价关系 $\sim$，与 $a$ 等价的所有元素构成一个<strong>等价类</strong> $[a]=\{x: x\sim a\}$。全体等价类的集合称为<strong>商集</strong> $A/\!\sim$。</p>
+
+<p>关键定理（不证，但请记住）：<strong>等价类构成 $A$ 的一个划分</strong>——每个元素恰好属于一个类，类与类不相交，所有类的并是 $A$。反过来，$A$ 的任一划分都给出一个等价关系。<em>等价关系与划分是同一件事的两种说法。</em></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 用一个商集把标定表砍掉 90%</div>
+  <p>某 ADAS 功能的纵向控制需要根据"前车距离与相对速度"查一张表，决定舒适减速度。原始设计按 $(d,v_{\text{rel}})$ 的精细网格做了 $200\times 100=20000$ 个格子——标定工作量大到无法完成，而且相邻格子的值几乎一样，属于浪费。</p>
+  <p>工程师换了个思路：定义等价关系 $(d_1,v_1)\sim(d_2,v_2)$ 当且仅当两者的<strong>所需减速度落入同一个执行器档位</strong>（比如 $0.5\ \text{m/s}^2$ 的分辨率）。这个关系自动是等价关系（因为你是在比较"档位"这个函数值）。</p>
+  <p>于是 $20000$ 个格子被压缩成商集里的 <strong>14 个类</strong>——每个类对应一个档位。标定表从 20000 行变成 14 行，而且每一行有明确的物理意义。</p>
+  <p><strong>这不是"偷工减料"，这是商集：你识别出了一个等价关系，然后在商集上工作，而不是在原集合上工作。</strong>整本数值方法、整个"状态机设计"、整个"等价类划分测试"，都是这个思想的变体。</p>
+</div>
+
+<h3>模运算：最小的商集</h3>
+
+<p>$\mathbb{Z}/7\mathbb{Z}$（模 7 的余数类）只有 7 个元素，却保留了加法与乘法的全部结构：</p>
+
+<script type="text/x-tex" data-display="1">[3]+[5]=[8]=[1],\qquad [3]\cdot[5]=[15]=[1].</script>
+
+<p>这就是"时钟算术"。它是密码学（RSA 在模 $n$ 的乘法群里做）、校验码（CRC 是模 2 多项式环上的运算）、哈希（把大集合映射到小集合，必然非单射，冲突由此而来）的共同基础。<strong>每当你把一个大整数塞进一个固定宽度的字段，你都在做模运算——而模运算是非单射的，这正是"哈希冲突"的数学根源。</strong></p>
+
+<h2 id="s8"><span class="num">8</span>工程现场：信号的旅程</h2>
+
+<p>回到开头那个问题。现在你能精确地回答了。</p>
+
+<h3>三次映射，逐个判断</h3>
+
+<table>
+  <thead><tr><th style="width:22%">步骤</th><th style="width:26%">映射</th><th>单射？满射？</th></tr></thead>
+  <tbody>
+    <tr><td>传感器</td><td>$T\mapsto V$，$[-40,150]\to[0.5,4.5]$</td><td>典型热敏电阻是单调的，<strong>单射</strong>；受限于量程，<strong>非满射</strong>（不可能覆盖全部电压）</td></tr>
+    <tr><td>ADC 量化</td><td>$V\mapsto n\in\{0,\dots,4095\}$</td><td><strong>非单射</strong>（无穷多电压压进 4096 个格），且<strong>满射</strong>（每个码都能出现）</td></tr>
+    <tr><td>报文编码</td><td>$T\mapsto 10T+400$</td><td>若 $T$ 已被量化到 $0.1\ ^\circ\text{C}$，则是<strong>双射</strong>；若 $T$ 是连续值，则<strong>非单射</strong>（两个温度可能映射到同一个整数）</td></tr>
+  </tbody>
+</table>
+
+<h3>由此得到的三个结论</h3>
+
+<ol>
+  <li><strong>反解不可能"精确"。</strong>因为第二步已经非单射，复合映射一定非单射，逆映射不存在。你能得到的只是"一个区间内的某个值"，而不是"那个值"。</li>
+  <li><strong>精度损失发生在第二步，不在第三步。</strong>后面无论用什么算法，都无法恢复已经被量化掉的信息。这就是为什么"提高软件精度"无法拯救"ADC 位数不够"。</li>
+  <li><strong>反解函数必须处理"满射留下的空洞"。</strong>如果码表里有未定义的码（比如 4095 保留为故障码），那些码没有前驱，反解时必须显式处理——否则就是未定义行为。</li>
+</ol>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>把它变成一段可以复用的判断</div>
+  <p>以后你看到任何"转换链"，问三个问题：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>每一环的定义域和陪域各是什么？</strong>（写下来，不要只在脑子里。）</li>
+    <li><strong>哪一环是非单射的？</strong>那就是信息损失的<em>唯一</em>位置，也是精度上限的<em>唯一</em>来源。</li>
+    <li><strong>陪域里有没有"没有前驱"的值？</strong>那些是必须显式处理的未定义情形（通常是故障码、保留码、饱和码）。</li>
+  </ol>
+  <p>这三个问题，比任何"信号处理经验"都更根本，因为它们不依赖具体车型、具体协议、具体供应商。</p>
+</div>
+
+<h3>LAB：用 numpy 验证这些结论</h3>
+
+<p>下面这段代码不需要任何额外库，直接跑就能看到"量化为什么不可逆"。</p>
+
+<pre><code>import numpy as np
+
+# 1) 物理量 -> 电压（用一条单调曲线模拟热敏电阻）
+T = np.linspace(-40, 150, 20001)          # 真值，步长 0.0095 °C
+V = 2.5 + 1.5 * np.tanh((T - 55) / 80)    # 单调 => 单射
+print("电压范围:", V.min().round(3), V.max().round(3))
+
+# 2) 量化：12 位 ADC，0.5-4.5V 对应 0-4095
+code = np.clip(np.round((V - 0.5) / 4.0 * 4095), 0, 4095).astype(int)
+print("不同码值个数:", len(np.unique(code)), "/ 4096")
+
+# 3) 反解：每个码值对应的温度区间有多宽？
+qs = (np.arange(4096) + 0.5) / 4095 * 4.0 + 0.5   # 码值中心电压
+T_back = 55 + 80 * np.arctanh((qs - 2.5) / 1.5)    # 反函数
+# 看相邻码值之间的温度差 = 量化分辨率
+dT = np.diff(T_back)
+print("量化分辨率(中位): %.4f °C" % np.median(dT[dT > 0]))
+
+# 4) 关键验证：两个不同温度映射到同一个码 -> 非单射
+i, j = 10000, 10001
+print("T1=%.2f, T2=%.2f -> code %d, %d" % (T[i], T[j], code[i], code[j]))
+</code></pre>
+
+<p><strong>预期结果：</strong>不同码值的个数略少于 4096（部分相邻温度落入同码），量化分辨率约 $0.1\ ^\circ\text{C}$ 量级（取决于曲线斜率），而 $T$ 的第 10000 与 10001 个采样点会得到<strong>同一个</strong>码值——这就是非单射的直接证据。你可以把 <code>4095</code> 改成 <code>255</code>（8 位），看分辨率如何变差十倍，同时"码值个数"如何从 4096 掉到 256。</p>
+
+<h2 id="s9"><span class="num">9</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 设 $A=\{1,2,3\}$，$B=\{2,3,4\}$。求 $A\cup B$、$A\cap B$、$A\setminus B$、$\mathcal{P}(A)$，并写出 $|\mathcal{P}(A)|$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$A\cup B=\{1,2,3,4\}$；$A\cap B=\{2,3\}$；$A\setminus B=\{1\}$。</p>
+      <p>$\mathcal{P}(A)=\{\varnothing,\{1\},\{2\},\{3\},\{1,2\},\{1,3\},\{2,3\},\{1,2,3\}\}$，共 $2^3=8$ 个。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 判断下列 $f:\mathbb{R}\to\mathbb{R}$ 是否单射、满射：
+    <br>（1）$f(x)=3x-2$；（2）$f(x)=x^2$；（3）$f(x)=e^x$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$3x_1-2=3x_2-2\Rightarrow x_1=x_2$，单射；对任意 $y$ 取 $x=(y+2)/3$，满射。双射。</p>
+      <p>（2）$f(-1)=f(1)$，非单射；值域 $[0,\infty)$，非满射。</p>
+      <p>（3）$e^x$ 严格单调，单射；但 $e^x&gt;0$，非满射（负数和 0 取不到）。若把陪域改成 $(0,\infty)$，则成为双射。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 证明：$f:A\to B$ 与 $g:B\to C$ 都单射 $\Rightarrow$ $g\circ f$ 单射。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>设 $(g\circ f)(x_1)=(g\circ f)(x_2)$，即 $g(f(x_1))=g(f(x_2))$。由 $g$ 单射，$f(x_1)=f(x_2)$；由 $f$ 单射，$x_1=x_2$。$\blacksquare$</p>
+      <p>反过来不成立：$g\circ f$ 单射只推出 $f$ 单射，推不出 $g$ 单射（$g$ 可以在 $f$ 的像之外撞车）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用第 6 节的方法证明：自然数集与"所有平方数构成的集合 $S=\{1,4,9,16,\dots\}$"等势。这说明什么？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$f:\mathbb{N}\to S$，$f(n)=(n+1)^2$（或 $f(n)=n^2$，从 0 开始）。它是单射（$n_1^2=n_2^2\Rightarrow n_1=n_2$ 对非负整数）且满射（$S$ 的定义就是这些平方）。故等势。</p>
+      <p>说明：<strong>"真子集"可以与自己一样大</strong>——这正是无限集合区别于有限集合的定义性特征（戴德金无限）。你的直觉说"S 只有自然数的'一部分'"，但在基数层面，部分可以和整体等势。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 判断下列关系是否为等价关系，说明理由：
+    <br>（1）实数上 $a\sim b\iff a-b\in\mathbb{Z}$；
+    <br>（2）实数上 $a\sim b\iff |a-b|&lt;1$；
+    <br>（3）整数上 $a\sim b\iff a\equiv b\pmod{5}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）是。自反：$0\in\mathbb{Z}$；对称：$-(a-b)\in\mathbb{Z}$；传递：两个整数之差仍是整数。</p>
+      <p>（2）否。不满足传递：$0\sim 0.9$，$0.9\sim 1.8$，但 $|0-1.8|=1.8\not&lt;1$。这是容差关系不能做分类的根本原因。</p>
+      <p>（3）是。模运算的三大性质。商集有 5 个元素。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 某信号定义为 $\text{raw}=10T+400$，字段 16 位无符号，$T$ 的有效范围是 $-40$ 到 $150\ ^\circ\text{C}$。
+    <br>（1）这个映射在有效范围上是否单射？是否满射？
+    <br>（2）若代码写成 <code>raw = 10*T + 400</code> 且 $T$ 用 <code>float</code>，会出现什么问题？
+    <br>（3）写出安全的反解代码（处理越界与非法码）。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）若 $T$ 已量化到 $0.1\ ^\circ\text{C}$，则 $10T$ 是整数，映射是单射；码值范围 $10(-40)+400=0$ 到 $10(150)+400=1900$，远小于 65535，故<strong>非满射</strong>——大量码值没有定义，反解时必须当非法处理。</p>
+      <p>（2）<code>float</code> 的 $T$ 是连续值，若 $T=25.04$ 与 $T=25.06$ 都映射到 $650$（截断）或 $650/651$（舍入），映射<strong>非单射</strong>；此外浮点误差会导致 $10T$ 出现 $649.9999$，<code>int</code> 截断后变成 $649$，与预期差 1。必须显式 <code>round</code> 到 $0.1$ 精度再转整数。</p>
+      <p>（3）</p>
+      <pre><code>def decode(raw):
+    if not (0 &lt;= raw &lt;= 1900):
+        return None            # 未定义码 / 保留码
+    return round(raw / 10.0 - 40, 1)</code></pre>
+      <p>注意 <code>round(raw/10.0 - 40, 1)</code> 而不是 <code>raw/10 - 40</code>：前者把结果对齐到 0.1 的格点，后者可能返回 $25.300000000000004$ 这类浮点尾巴。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用康托对角线法证明：$[0,1]$ 上的全体实函数（允许任意取值）的集合<strong>不可数</strong>。<em>提示：不要直接套用实数版本；试着对"函数表"造一个新函数，使它在某一点上不同于第 $n$ 个函数。</em>
+    <details><summary>提示与解答</summary><div class="body">
+      <p>反设所有函数可列为 $f_1,f_2,f_3,\dots$。对每个 $x\in[0,1]$ 定义新函数 $g$ 如下：$g(x)$ 与 $f_n(x)$ 不同（其中 $n$ 是把 $x$ 编码成某个下标——这里有一个技术细节：需要先证 $[0,1]$ 上的点可以"编码"成自然数下标，或改用 $g$ 在 $f_n$ 的某个特定点上不同）。</p>
+      <p>更干净的版本：证明 $[0,1]$ 的<strong>幂集</strong> $\mathcal{P}([0,1])$ 不可数，然后注意每个子集对应它的特征函数。反设所有子集可列 $S_1,S_2,\dots$，构造 $S=\{x: x\notin S_x\}$（若 $x$ 已编码为下标）。则对每个 $n$，$S$ 与 $S_n$ 在点 $x_n$ 上不同，矛盾。</p>
+      <p>关键洞察：<strong>对角线法不依赖"数"，只依赖"能列出清单"。</strong>只要能假设一个可数的清单，就能造出清单外的对象，无论对象是数、是集合、还是函数。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s10"><span class="num">10</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$f:\mathbb{R}\to\mathbb{R}$，$f(x)=x^2$。下列哪句正确？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>它是双射</button>
+  <button class="opt" data-k="B"><span class="key">B</span>它既不是单射也不是满射</button>
+  <button class="opt" data-k="C"><span class="key">C</span>它是单射，但不是满射</button>
+  <button class="opt" data-k="D"><span class="key">D</span>它是满射，但不是单射</button>
+  <div class="fb">$f(-1)=f(1)$ 故非单射；值域 $[0,\infty)\ne\mathbb{R}$ 故非满射。注意：如果把定义域改成 $[0,\infty)$、陪域改成 $[0,\infty)$，它立刻变成双射——<strong>性质属于"定义域+陪域+规则"这个三元组，不属于公式</strong>。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">某个编码映射已知"非单射"。由此可以确定的是？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>它一定不是满射</button>
+  <button class="opt" data-k="B"><span class="key">B</span>它一定可逆，只是需要更聪明的算法</button>
+  <button class="opt" data-k="C"><span class="key">C</span>信息已经丢失，不存在逆映射</button>
+  <button class="opt" data-k="D"><span class="key">D</span>它一定有无限多个定义域元素</button>
+  <div class="fb">非单射意味着两个不同输入映射到同一个输出，撤销时无法区分，故不可逆（第 5 节定理）。A 说反了（满射与否是独立的）；B 违背不可逆定理；D 不成立——有限集合之间也可以非单射（比如把 $\{1,2,3\}$ 映到 $\{0,0,1\}$）。</div>
+</div>
+
+<div class="quiz" data-answer="A">
+  <div class="q">"直接证明"与"反证法"证明 $p\to q$ 时，假设分别是什么？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>直接：假设 $p$；反证：假设 $p\land\neg q$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>直接：假设 $p$；反证：假设 $\neg p$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>直接：假设 $q$；反证：假设 $\neg q$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>两者都假设 $p\land\neg q$</button>
+  <div class="fb">要证蕴含，直接法从前提 $p$ 出发推出 $q$。反证法要否定整个蕴含，而 $\neg(p\to q)\equiv p\land\neg q$——所以反设"前提成立且结论不成立"。很多人错写成只反设 $\neg p$，那只能证 $p$ 本身，证不了蕴含。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:30%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>集合相等</td><td>双包含：$A\subseteq B$ 且 $B\subseteq A$</td></tr>
+    <tr><td>De Morgan（集合版）</td><td>$(A\cap B)^c=A^c\cup B^c$；$(A\cup B)^c=A^c\cap B^c$</td></tr>
+    <tr><td>幂集大小</td><td>$|\mathcal{P}(A)|=2^{|A|}$</td></tr>
+    <tr><td>映射三元组</td><td>定义域 + 陪域 + 配对规则，缺一不可</td></tr>
+    <tr><td>单射</td><td>$f(x_1)=f(x_2)\Rightarrow x_1=x_2$（不撞车）</td></tr>
+    <tr><td>满射</td><td>$f(A)=B$（不落空）</td></tr>
+    <tr><td>可逆</td><td>$\iff$ 双射；非单射 $\Rightarrow$ 信息丢失 $\Rightarrow$ 不可逆</td></tr>
+    <tr><td>复合保性质</td><td>$f,g$ 单射 $\Rightarrow g\circ f$ 单射；反之不成立</td></tr>
+    <tr><td>等势</td><td>存在双射；$\mathbb{N},\mathbb{Z},\mathbb{Q}$ 等势，$\mathbb{R}$ 不可数</td></tr>
+    <tr><td>等价关系</td><td>自反 + 对称 + 传递；$\iff$ 给出一个划分</td></tr>
+    <tr><td>商集</td><td>把每个等价类压成一个点；模运算是其特例</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>函数是桥，不是曲线。</strong>写任何转换代码前，先写清"从哪个集合到哪个集合"，再检查单射与满射。</li>
+    <li><strong>单射 = 可逆性 = 不丢信息。</strong>你所有"无损"的诉求，数学上都是这一个词。哪一环非单射，损失就发生在哪一环，之后无法补救。</li>
+    <li><strong>商集是压缩复杂度的正统方法。</strong>识别出等价关系，在商集上工作——标定表、状态机、等价类测试，全都是它。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们要跨过一道真正的门槛：<strong>无穷</strong>。你会在那里第一次遇到 $\varepsilon$ 与 $\delta$ 的捉迷藏，会看到"无限接近"如何被一句精确的量词句驯服，也会看到数学史上最著名的一次危机——人们花了两百年才敢放心地使用"无穷小"。而这一切的钥匙，你其实已经在第 1 单元握住了。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "用双包含证明两个集合相等，并区分 $\\varnothing$ 与 $\\{\\varnothing\\}$",
+  "判断一个映射是单射、满射、双射，并说明「函数 = 定义域 + 陪域 + 规则」",
+  "证明「可逆 $\\iff$ 双射」，并用非单射解释为什么信息会丢失",
+  "用对角线法证明一个集合不可数，并说清它与图灵机停机问题的共同点",
+  "识别一个关系是不是等价关系，并把它对应的商集写出来",
+  "把一条「信号转换链」拆成映射的复合，定位信息损失发生在哪一环"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

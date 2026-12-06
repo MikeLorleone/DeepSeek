@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>复分析：美的极点 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u14" data-root="../">
+
+<p class="kicker">第三阶段 · 变换、离散与综合 · 第 14 单元</p>
+<h1>复分析：美的极点</h1>
+<p class="lede">上一单元我们在传递函数的分母上找根，管那两个根叫「极点」。这一单元翻开复变函数，发现同一个词早就等在那里，连定义都几乎一样。它不是两门课互相借词，而是同一件事在两个坐标系里的两次现形。我们要做的，是把「极点」从一个工程术语，还原成一个几何对象，再看它能推出多少东西。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">开场：一个词，两个学科</a></li>
+    <li><a href="#s2">复数：一个数就是一个平面</a></li>
+    <li><a href="#s3">映射：把平面当画布</a></li>
+    <li><a href="#s4">解析与 Cauchy–Riemann：可微有多难</a></li>
+    <li><a href="#s5">Cauchy 积分定理：绕一圈回来是零</a></li>
+    <li><a href="#s6">Cauchy 积分公式：边界决定内部</a></li>
+    <li><a href="#s7">幂级数：解析函数的 DNA</a></li>
+    <li><a href="#s8">奇点：极点、零点与本性</a></li>
+    <li><a href="#s9">留数定理：把积分变成查表</a></li>
+    <li><a href="#s10">算一个真的积分：π 从复平面掉出来</a></li>
+    <li><a href="#s11">最大模原理：峰不能藏在内部</a></li>
+    <li><a href="#s12">保角映射：局部只是旋转加伸缩</a></li>
+    <li><a href="#s13">美在哪：边界与局部的镜像</a></li>
+    <li><a href="#s14">工程现场：极点、零点与噪声带宽</a></li>
+    <li><a href="#s15">LAB：用 numpy 看见映射与边界</a></li>
+    <li><a href="#s16">习题</a></li>
+    <li><a href="#s17">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>开场：一个词，两个学科</h2>
+
+<p>试车场上，一辆车以 100 km/h 通过一个转向阶跃。u12 里，我们把横摆角速度的响应压成了两个数：固有频率 $\omega_n=6.0\ \text{rad/s}$、阻尼比 $\zeta=0.45$。u13 里，我们把这两个数搬进 $s$ 平面，写成一条传递函数</p>
+
+<script type="text/x-tex" data-display="1">G(s)=\frac{36}{s^2+5.4s+36}.</script>
+
+<p>它的分母有两个根：$s=-2.7\pm5.358i$。我们说，这两个点叫系统的<strong>极点</strong>（pole），它们必须待在左半平面，系统才稳定；它们离虚轴多远，决定响应衰减多快；它们离实轴多高，决定响应的振荡频率。这三句话，u13 里是当作结论用的。</p>
+
+<p>现在翻到任何一本复变函数教材。第一章讲奇点，第一页就会写：$f(z)=\dfrac{1}{z-i}$ 在 $z=i$ 处有一个<strong>一阶极点</strong>，因为当 $z\to i$ 时 $|f(z)|\to\infty$。</p>
+
+<p>同一个词，同一个符号位置，两个学科。这是巧合吗？</p>
+
+<p>不是。$G(s)$ 是一个有理函数，也就是复平面上的一个亚纯函数（meromorphic function）；「分母的根」与「函数值趋于无穷的孤立点」是同一件事的两种说法。更妙的是 u13 里那个部分分式。把分母配方：</p>
+
+<script type="text/x-tex" data-display="1">G(s)=\frac{36}{(s-p)(s-\bar p)},\qquad p=-2.7+5.358i.</script>
+
+<p>把它拆成 $\dfrac{A}{s-p}+\dfrac{\bar A}{s-\bar p}$。这里的 $A$ 有一个正式名字，叫 $G$ 在 $p$ 处的<strong>留数</strong>（residue）。而逆拉普拉斯变换逐项做出来，就是 $y(t)=\cdots+2\operatorname{Re}\left(Ae^{pt}\right)$。所以 u13 里「极点位置决定响应」这句话，不是工程经验，而是留数定理的一个特例。</p>
+
+<p>我们把这个账当场算一遍，你会看到两边严丝合缝。取 $G(s)=\dfrac{36}{(s-p)(s-\bar p)}$，单位阶跃响应是 $G(s)/s$ 的逆变换。它在 $s=0$ 的留数是 $G(0)=1$；在 $s=p$ 的留数是</p>
+
+<script type="text/x-tex" data-display="1">A=\frac{36}{p\,(p-\bar p)}=\frac{36}{(-2.7+5.358i)(10.716i)}=-0.5+0.252i.</script>
+
+<p>于是 $y(t)=1+2\operatorname{Re}(Ae^{pt})$。把 $A$ 与 $p$ 代进去，整理得</p>
+
+<script type="text/x-tex" data-display="1">y(t)=1-e^{-2.7t}\left(\cos 5.358t+0.504\sin 5.358t\right).</script>
+
+<p>这正是 u12 那条阶跃响应（同一组 $\omega_n=6$、$\zeta=0.45$）的解析式：把 $t=0.586$ 代进去得 $y=1.205$，与 u12 读出的峰值 $1.2$ 对应。换句话说：<strong>u13 的「求部分分式系数」与 u14 的「求留数」是同一个运算</strong>，只不过一个在代数课上叫拆项，一个在复分析里叫围道积分。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>复分析研究的不是「自变量是复数的函数」，而是<strong>局部只能旋转加伸缩、因此全局被锁死</strong>的函数。这条局部约束强到让整张平面上的值互相牵连：边界上的值能算出内部每一点的值，一点附近的泰勒系数能决定整条函数。</p>
+  <p>而极点，是这条锁链上唯一允许「断开」的地方。它记录了函数在哪儿、以什么方式、以几阶的强度趋于无穷。控制理论里的极点、留数、稳定性判据，全都是这句话的工程方言。</p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>复数：一个数就是一个平面</h2>
+
+<h3>$i$ 不是「虚构」的，它是 $90^\circ$ 旋转的代数名字</h3>
+
+<p>u06 里我们从幂级数推出了欧拉公式，那里已经埋下了一句话：$e^{i\theta}$ 是旋转。现在把这句话落到最底层：复数究竟是什么？</p>
+
+<p>一个复数 $z=x+iy$，其中 $x,y\in\mathbb{R}$、$i^2=-1$。加法是逐分量相加；乘法按分配律展开，再用 $i^2=-1$ 收拾。比如</p>
+
+<script type="text/x-tex" data-display="1">(3+4i)(1-2i)=3-6i+4i-8i^2=11-2i.</script>
+
+<p>如果觉得「$i$ 是一个平方为 $-1$ 的数」这句话别扭，可以换一个完全等价的看法：把 $z=x+iy$ 看成矩阵</p>
+
+<script type="text/x-tex" data-display="1">Z=\begin{pmatrix}x &amp; -y\\ y &amp; x\end{pmatrix}.</script>
+
+<p>矩阵加法就是复数加法，矩阵乘法就是复数乘法——你验算一下就会发现，$Z$ 的乘法规则与 $i^2=-1$ 完全一致。而这个矩阵长什么样？它是 $\sqrt{x^2+y^2}$ 倍的旋转矩阵：先转 $\arctan(y/x)$，再放大 $|z|$。<strong>所以复数乘法从来不是「一种奇怪的乘法」，它就是平面上「旋转 + 伸缩」的坐标写法。</strong>这也是为什么复分析里「乘以 $f'(z_0)$」这句话，会同时意味着「转一个角」和「按一个比例放大」——第 12 节会把这件事变成保角性。</p>
+
+<p>共轭与模是两个配套的工具：</p>
+
+<script type="text/x-tex" data-display="1">\bar z=x-iy,\qquad |z|=\sqrt{x^2+y^2},\qquad z\bar z=|z|^2.</script>
+
+<p>由最后一式立刻得到除法公式，它把分母变成实数：</p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{z}=\frac{\bar z}{|z|^2}\qquad(z\ne0).</script>
+
+<p>几何上，$1/z$ 是「关于单位圆的反演」再叠一次「关于实轴的反射」：模变成倒数，辐角取负。$|z|=1$ 上的点模不变（单位圆整体映到自己，逐点上 $1/z=\bar z$），$|z|&lt;1$ 的点飞到外面，$0$ 与无穷远互换。第 3 节会把这件事画成图。</p>
+
+<h3>极坐标：乘法的真面目</h3>
+
+<p>写 $z=re^{i\theta}=r(\cos\theta+i\sin\theta)$，其中 $r=|z|$、$\theta=\arg z$。由欧拉公式，乘法变成两句大白话：</p>
+
+<script type="text/x-tex" data-display="1">|zw|=|z|\,|w|,\qquad \arg(zw)=\arg z+\arg w\quad(\mathrm{mod}\ 2\pi).</script>
+
+<p><strong>模相乘，角相加。</strong>所有关于复数的几何直觉都可以从这两句推出来。比如 de Moivre 公式 $(\cos\theta+i\sin\theta)^n=\cos n\theta+i\sin n\theta$，只是「同一个旋转做 $n$ 次」；比如 $(1+i)^8$：因为 $|1+i|=\sqrt2$、$\arg(1+i)=\pi/4$，所以它的八次方模为 $(\sqrt2)^8=16$、角为 $2\pi$，答案是 $16$。用二项式定理硬展要算九项，用极坐标只要两行。</p>
+
+<p>再比如 $z^3=1$ 的三个根：$1,\ e^{2\pi i/3},\ e^{4\pi i/3}$。它们在单位圆上构成一个正三角形。<strong>「解方程」在这里就是「把圆三等分」</strong>——代数问题变成了几何问题，这是复平面第一次显出自己的价值。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>辐角不是函数，除非你先割一刀</div>
+  <p>$\arg z$ 是多值的：$z=1$ 可以是 $0$、$2\pi$、$-2\pi$……所以「$\arg$」本身不是复平面上的函数。工程上我们取主值 $\operatorname{Arg}z\in(-\pi,\pi]$，代价是它在负实轴上不连续（从上方逼近得 $\pi$，从下方逼近得 $-\pi$）。这条缝叫<strong>分支切割</strong>（branch cut）。</p>
+  <p>$\log z=\ln|z|+i\arg z$ 也一样：它不能在整个 $\mathbb{C}\setminus\{0\}$ 上单值且连续，必须割掉一条射线。这不是数学家的洁癖，而是真实工程问题：相位解缠（phase unwrapping）、锁相环的 $2\pi$ 跳变、雷达测角的多值模糊，全都是这条缝在现实里的回声。</p>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.6,1.6], "y":[-1.4,1.4], "w":460, "h":400, "grid":0, "axis":0,
+  "title":"单位圆上的 z = 0.8 + 0.6i 与它的共轭",
+  "legend":0,
+  "series":[
+    {"seg":[[-1.6,0],[1.6,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,-1.4],[0,1.4]], "color":"muted", "width":1.2},
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"teal", "width":1.6},
+    {"arrow":[0,0,0.8,0.6], "color":"crimson", "width":2},
+    {"arrow":[0,0,0.8,-0.6], "color":"muted", "width":1.6},
+    {"seg":[[0.8,0.6],[0.8,-0.6]], "color":"muted", "dash":1, "width":1},
+    {"param":["0.32*cos(t)","0.32*sin(t)",0,0.6435], "color":"gold", "width":1.4},
+    {"points":[[0.8,0.6],[0.8,-0.6]], "mark":"dot", "color":"crimson", "size":4},
+    {"text":[0,1.23,"z = 0.8 + 0.6i，|z| = 1，θ = 36.87°"], "color":"ink", "size":11.5},
+    {"text":[0.94,0.5,"z"], "color":"crimson", "size":12},
+    {"text":[0.94,-0.52,"z̄"], "color":"muted", "size":12},
+    {"text":[0.43,0.09,"θ"], "color":"gold", "size":11},
+    {"text":[0.09,1.08,"i"], "color":"ink", "size":10.5},
+    {"text":[0.09,-1.12,"−i"], "color":"ink", "size":10.5},
+    {"text":[1.56,-0.2,"Re"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-1.52,1.3,"Im"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[1.0,-0.22,"1"], "color":"muted", "size":9.5},
+    {"text":[-1.0,-0.22,"−1"], "color":"muted", "size":9.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读图：</strong>青色是单位圆。红色箭头是 $z=0.8+0.6i$，它到原点的距离为 $1$，与正实轴的夹角 $\theta=36.87^\circ$。灰色箭头是 $\bar z=0.8-0.6i$，两者关于实轴对称。</p>
+    <p>$z$ 与 $\bar z$ 的乘积是 $z\bar z=|z|^2=1$，所以 $\bar z=1/z$：<em>共轭就是「在单位圆上做反演」</em>。</p>
+    <p>把 $z$ 乘以 $e^{i\varphi}$，箭头不改变长度，只转 $\varphi$。整张复平面在乘法下就是一个可以任意旋转、缩放的整体——而每个复数，就是一次具体的旋转缩放。</p>
+  </div>
+</div>
+
+<h2 id="s3"><span class="num">3</span>映射：把平面当画布</h2>
+
+<h3>看不见四维，就画网格的像</h3>
+
+<p>实函数 $y=f(x)$ 的图像是一条曲线，画在二维纸上正好。复变函数 $w=f(z)$ 呢？$z$ 占两个实维度，$w$ 又占两个，加起来四维，画不出来。</p>
+
+<p>数学家的办法很朴素：<strong>不画函数，画函数对图形的像。</strong>在 $z$ 平面画一张方格网，然后看每个格子被 $f$ 掰成什么形状。方格的变形就是函数本身——这比任何公式都直观。这一节我们看两个最重要的例子：$w=z^2$ 与 $w=1/z$。它们是所有解析函数的「局部模型」：一般解析函数在导数不为零处局部像 $w=az+b$，在导数零点附近局部像 $w=z^n$；而 $1/z$ 是第一个带极点的模型。</p>
+
+<h3>$w=z^2$：直角被掰成两倍角</h3>
+
+<p>令 $z=x+iy$、$w=u+iv$，展开：</p>
+
+<script type="text/x-tex" data-display="1">w=z^2=(x^2-y^2)+2xy\,i,\qquad u=x^2-y^2,\quad v=2xy.</script>
+
+<p>先看竖直线 $x=a$。代入 $u=a^2-y^2$、$v=2ay$，消去 $y$ 得</p>
+
+<script type="text/x-tex" data-display="1">u=a^2-\frac{v^2}{4a^2}\qquad(a\ne0).</script>
+
+<p>这是一条开口向左的抛物线。同理，水平线 $y=b$ 的像是 $u=\dfrac{v^2}{4b^2}-b^2$，开口向右。方格网被掰成了两族互相正交的抛物线——第 4 节会看到，这种「正交」不是巧合，是 Cauchy–Riemann 方程的直接后果。</p>
+
+<p>还有两件事值得盯住。第一，<strong>$z$ 与 $-z$ 映到同一点</strong>：$(-z)^2=z^2$。所以 $x=1$ 与 $x=-1$ 的像是同一条抛物线，$z^2$ 是二对一的（除 $0$ 外处处二对一）。第二，在 $z=0$ 处，两条互相垂直的射线（正实轴与正虚轴）被映成了<strong>方向相反的两条射线</strong>（正实轴与负实轴）——夹角从 $90^\circ$ 变成 $180^\circ$，<strong>角度翻倍</strong>。$z^2$ 在原点不保角，原因只有一个：$f'(0)=0$。这两点是理解保角映射的钥匙，第 12 节会正式讲。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.5,1.5], "y":[-1.5,1.5], "w":420, "h":412, "grid":0, "axis":0,
+  "title":"原像：z 平面上的四条网格线（x = 0.5, 1；y = 0.5, 1）",
+  "legend":0,
+  "series":[
+    {"seg":[[-1.5,0],[1.5,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,-1.5],[0,1.5]], "color":"muted", "width":1.2},
+    {"rect":[0,0,1,1], "color":"gold", "opacity":0.10, "stroke":1},
+    {"seg":[[0.5,-1.4],[0.5,1.4]], "color":"indigo", "width":1.6},
+    {"seg":[[1,-1.4],[1,1.4]], "color":"indigo", "width":1.6},
+    {"seg":[[-1.4,0.5],[1.4,0.5]], "color":"teal", "width":1.6},
+    {"seg":[[-1.4,1],[1.4,1]], "color":"teal", "width":1.6},
+    {"text":[1.15,1.2,"单位正方形"], "color":"gold", "size":10.5},
+    {"text":[1.06,0.56,"x = 1"], "color":"indigo", "size":10.5},
+    {"text":[0.66,-1.3,"x = 0.5"], "color":"indigo", "size":10.5},
+    {"text":[-1.28,1.08,"y = 1"], "color":"teal", "size":10.5},
+    {"text":[-1.28,0.58,"y = 0.5"], "color":"teal", "size":10.5},
+    {"text":[1.46,-0.18,"x"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-1.44,1.36,"y"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-2.5,2.5], "y":[-2.2,2.2], "w":480, "h":420, "grid":0, "axis":0,
+  "title":"像：w = z² 把直线弯成抛物线（红：竖线，青：横线）",
+  "legend":0,
+  "series":[
+    {"seg":[[-2.5,0],[2.5,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,-2.2],[0,2.2]], "color":"muted", "width":1.2},
+    {"param":["1-t^2","2*t",-0.9,0.9,200], "color":"crimson", "width":2},
+    {"param":["0.25-t^2","t",-0.9,0.9,200], "color":"crimson", "width":1.6, "dash":1},
+    {"param":["t^2-1","2*t",-0.9,0.9,200], "color":"teal", "width":2},
+    {"param":["t^2-0.25","t",-0.9,0.9,200], "color":"teal", "width":1.6, "dash":1},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":3.5},
+    {"text":[1.45,1.5,"u = 1 − v²/4"], "color":"crimson", "size":10.5},
+    {"text":[-1.35,1.32,"u = v²/4 − 1"], "color":"teal", "size":10.5},
+    {"text":[0.13,-0.22,"0"], "color":"ink", "size":10},
+    {"text":[2.46,-0.2,"u"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-2.4,1.98,"v"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+
+<p>两图对照着看：左边的竖线 $x=1$ 到了右边变成红色实线抛物线；左边的横线 $y=1$ 变成青色实线抛物线。两条虚线分别是 $x=0.5$ 与 $y=0.5$ 的像。注意红、青两族曲线在交点处仍然互相垂直——除了原点，那里没有交点，因为所有曲线都挤到 $0$ 上去了。</p>
+
+<h3>$w=1/z$：直线变成圆</h3>
+
+<p>这是复分析里最漂亮的一个初等事实。令 $z=x+iy$，则</p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{z}=\frac{x-iy}{x^2+y^2},\qquad u=\frac{x}{x^2+y^2},\quad v=\frac{-y}{x^2+y^2}.</script>
+
+<p>取竖直线 $x=a\ne0$，则 $u=\dfrac{a}{a^2+y^2}$、$v=\dfrac{-y}{a^2+y^2}$。消去 $y$：</p>
+
+<script type="text/x-tex" data-display="1">\left(u-\frac{1}{2a}\right)^2+v^2=\frac{1}{4a^2}.</script>
+
+<p>一个过原点的圆，圆心在 $\left(\frac{1}{2a},0\right)$，半径 $\frac{1}{2|a|}$。水平线 $y=b$ 同理，像是过原点、圆心在 $\left(0,-\frac{1}{2b}\right)$ 的圆。于是：<strong>不过原点的直线，被 $1/z$ 弯成了过原点的圆；反过来，不过原点的圆，被它拉成了直线。</strong>而单位圆 $|z|=1$ 映到自己：$|1/z|=1$。</p>
+
+<p>为什么这件事重要？因为它是第一个「把无穷远拉回有限处」的映射：$z=0$ 对应 $w=\infty$，$z=\infty$ 对应 $w=0$。在 $z$ 平面上一条笔直通向无穷的线，在 $w$ 平面上是一个绕原点转一圈又回来的圆——<strong>无穷远在复平面上不是「很远」，而是一个可以换坐标到达的点。</strong>第 9 节的留数定理会反复用到这个视角。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-2.2,2.2], "y":[-2.2,2.2], "w":448, "h":440, "grid":0, "axis":0,
+  "title":"像：w = 1/z 把不过原点的直线变成过原点的圆",
+  "legend":0,
+  "series":[
+    {"seg":[[-2.2,0],[2.2,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,-2.2],[0,2.2]], "color":"muted", "width":1.2},
+    {"param":["0.5+0.5*cos(t)","0.5*sin(t)",0,6.2832,400], "color":"crimson", "width":2},
+    {"param":["1+cos(t)","sin(t)",0,6.2832,400], "color":"crimson", "width":1.4, "dash":1},
+    {"param":["0.5*cos(t)","-0.5+0.5*sin(t)",0,6.2832,400], "color":"teal", "width":2},
+    {"param":["cos(t)","-1+sin(t)",0,6.2832,400], "color":"teal", "width":1.4, "dash":1},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":3.5},
+    {"text":[-2.05,1.75,"红实线：x = 1"], "color":"crimson", "size":9.5, "anchor":"start"},
+    {"text":[-2.05,1.38,"红虚线：x = 0.5"], "color":"crimson", "size":9.5, "anchor":"start"},
+    {"text":[-2.05,-1.45,"青实线：y = 1"], "color":"teal", "size":9.5, "anchor":"start"},
+    {"text":[-2.05,-1.82,"青虚线：y = 0.5"], "color":"teal", "size":9.5, "anchor":"start"},
+    {"text":[0.09,-0.2,"O"], "color":"ink", "size":10},
+    {"text":[2.16,-0.2,"u"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-2.1,2.02,"v"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+
+<h3>传递函数就是一张地图</h3>
+
+<p>现在把工程语言接上。u13 的传递函数 $G(s)$ 是一个从 $s$ 平面到「增益平面」的映射。给它一条特殊的曲线：虚轴 $s=j\omega$。这条曲线在 $G$ 下的像，就是频率响应 $G(j\omega)$。</p>
+
+<ul>
+  <li><strong>Bode 图</strong>是这个像的极坐标读数：模 $|G(j\omega)|$ 画成幅频，辐角 $\arg G(j\omega)$ 画成相频；</li>
+  <li><strong>Nyquist 图</strong>干脆就是这张像本身，只不过把 $\omega$ 从 $0$ 到 $\infty$ 的轨迹直接画在复平面上；</li>
+  <li><strong>极点</strong>是这张地图上函数值爆炸的点，<strong>零点</strong>是函数值为零的点。整个频域分析，就是在读一张复平面地图。</li>
+</ul>
+
+<p>所以 u13 与 u14 不是两门课，是同一本地图册的两种读法：一个用坐标（$s$ 的实部虚部）读，一个用像（幅值与相位）读。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">◧</span>解析函数的三种等价画像</div>
+  <p><strong>代数：</strong>在每一点附近可以展成幂级数。<strong>分析：</strong>复可微，且满足 Cauchy–Riemann 方程。<strong>几何：</strong>局部是旋转加伸缩（保角）。这三件事在下一节之后会被证明是同一件事。数学里这种「三种语言说同一句话」的结构，通常就是这门学科真正的骨架。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>解析与 Cauchy–Riemann：可微有多难</h2>
+
+<h3>复导数的定义，与它为什么苛刻</h3>
+
+<p>把实导数的定义原样搬过来：</p>
+
+<script type="text/x-tex" data-display="1">f'(z_0)=\lim_{h\to0}\frac{f(z_0+h)-f(z_0)}{h},\qquad h\in\mathbb{C}.</script>
+
+<p>形式一样，内容天差地别。实变量时 $h$ 只能从左右两个方向趋近；复变量时 $h$ 可以从<strong>任意方向、任意路径</strong>趋近于 $0$，而极限必须存在且相等。这个「双向趋近」的要求，一下子把绝大多数函数淘汰掉了。</p>
+
+<p>把 $f=u+iv$ 拆成实部虚部，让 $h$ 走两个特殊方向，就能把这份苛刻翻译成两个方程。</p>
+
+<div class="theorem">
+  <div class="head">定理 · Cauchy–Riemann 方程 <em>CAUCHY–RIEMANN EQUATIONS</em></div>
+  <p>设 $f(z)=u(x,y)+iv(x,y)$ 在 $z_0=x_0+iy_0$ 处复可微。则 $u,v$ 在该点的偏导数存在，且</p>
+  <script type="text/x-tex" data-display="1">u_x=v_y,\qquad u_y=-v_x.</script>
+  <p>并且导数可以写成</p>
+  <script type="text/x-tex" data-display="1">f'(z_0)=u_x+iv_x=v_y-iu_y.</script>
+  <div class="proof">
+    <p><strong>沿实轴走。</strong>取 $h$ 为实数，$h\to0$：</p>
+    <script type="text/x-tex" data-display="1">f'(z_0)=\lim_{h\to0}\left[\frac{u(x_0+h,y_0)-u(x_0,y_0)}{h}
+    +i\,\frac{v(x_0+h,y_0)-v(x_0,y_0)}{h}\right].</script>
+    <p>取极限，实部给出 $u_x$，虚部给出 $v_x$，所以这条路径上的导数是 $u_x+iv_x$。</p>
+    <p><strong>沿虚轴走。</strong>取 $h=ik$，$k$ 为实数，$k\to0$：</p>
+    <script type="text/x-tex" data-display="1">\frac{f(z_0+ik)-f(z_0)}{ik}=\frac{u(x_0,y_0+k)-u(x_0,y_0)}{ik}+\frac{i\,[v(x_0,y_0+k)-v(x_0,y_0)]}{ik}.</script>
+    <p>第一项用 $1/i=-i$，第二项用 $i/i=1$，取极限得 $-iu_y+v_y$。两条路必须给出同一个数，比较实部虚部即得 $u_x=v_y$、$v_x=-u_y$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>反过来也成立，但要多一个光滑性条件：若 $u,v$ 在 $z_0$ 的邻域内<strong>连续可微</strong>（$C^1$）且满足 CR 方程，则 $f$ 在 $z_0$ 复可微。证明只用一次线性近似：</p>
+
+<script type="text/x-tex" data-display="1">\Delta f=(u_x+iv_x)h+(-v_x+iu_x)k+o(|h|)=(u_x+iv_x)(h+ik)+o(|h|).</script>
+
+<p>把 $(u_x+iv_x)$ 提出来，剩下的正好是 $h+ik=\Delta z$，所以 $f'=u_x+iv_x$。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 解析 <em>ANALYTIC / HOLOMORPHIC</em></div>
+  <p>若 $f$ 在 $z_0$ 的某个邻域内处处复可微，称 $f$ 在 $z_0$ <strong>解析</strong>（analytic），也叫<strong>全纯</strong>（holomorphic）。在整个 $\mathbb{C}$ 上解析的函数叫<strong>整函数</strong>（entire function）。</p>
+  <p>注意「邻域」两个字：在<strong>一点</strong>可微不等于在那点解析。$f(z)=|z|^2$ 只在 $z=0$ 可微，它不是解析函数。</p>
+</div>
+
+<p>解析性是一个<strong>开集性质</strong>：只要 $f$ 在一个点上解析，它就在那点的一个小圆盘里解析。这一点看似技术性，其实是整个复分析严格性的源头——后面所有的「边界决定内部」「局部决定整体」，都建立在「解析性会向外扩散」这个事实上。</p>
+
+<h3>五个必须记住的例子</h3>
+
+<table>
+  <thead><tr><th style="width:22%">函数</th><th style="width:34%">$u_x,\ v_y,\ u_y,\ v_x$</th><th>结论</th></tr></thead>
+  <tbody>
+    <tr><td>$z^2$</td><td>$2x,\ 2x,\ -2y,\ 2y$</td><td>处处解析，$f'=2z$</td></tr>
+    <tr><td>$\bar z=x-iy$</td><td>$1,\ -1,\ 0,\ 0$</td><td>处处不解析（$u_x\ne v_y$）</td></tr>
+    <tr><td>$|z|^2=x^2+y^2$</td><td>$2x,\ 0,\ 2y,\ 0$</td><td>只在 $0$ 可微，处处不解析</td></tr>
+    <tr><td>$e^z=e^x(\cos y+i\sin y)$</td><td>$e^x\cos y,\ e^x\cos y,\ -e^x\sin y,\ e^x\sin y$</td><td>整函数，$f'=e^z$</td></tr>
+    <tr><td>$1/z$</td><td colspan="2">在 $\mathbb{C}\setminus\{0\}$ 解析，$f'=-1/z^2$（用商法则）</td></tr>
+  </tbody>
+</table>
+
+<p>$e^z$ 那一行值得停一下：它的实部 $e^x\cos y$ 与虚部 $e^x\sin y$ 恰好满足 CR，所以复指数是解析的。这不是巧合，而是 u06 的欧拉公式与这里的 CR 方程在互相印证：$e^z$ 的「旋转」性质（虚部方向）与「增长」性质（实部方向）被 CR 方程绑在了一起。</p>
+
+<h3>CR 方程的几何含义：雅可比矩阵是一次旋转加伸缩</h3>
+
+<p>把 $f$ 看成映射 $(x,y)\mapsto(u,v)$，它的雅可比矩阵是</p>
+
+<script type="text/x-tex" data-display="1">J=\begin{pmatrix}u_x &amp; u_y\\ v_x &amp; v_y\end{pmatrix}
+\quad\text{由 CR 方程}\quad
+J=\begin{pmatrix}u_x &amp; -v_x\\ v_x &amp; u_x\end{pmatrix}.</script>
+
+<p>右边这个矩阵，正是第 2 节那个「旋转 + 伸缩」矩阵：它把每个向量乘以复数 $u_x+iv_x$。所以 <strong>CR 方程的全部内容就是：$f$ 的局部线性化是一个复数乘法</strong>。这就解释了为什么解析函数局部保角——旋转当然保角。第 12 节会把这句话展开成完整的证明。</p>
+
+<h3>调和函数：CR 方程的副产品，也是物理方程</h3>
+
+<p>如果 $f=u+iv$ 解析且 $u,v$ 有连续二阶偏导，对 CR 方程再求一次导：</p>
+
+<script type="text/x-tex" data-display="1">u_{xx}=(v_y)_x=v_{yx}=v_{xy}=(-u_y)_y=-u_{yy}\ \Longrightarrow\ u_{xx}+u_{yy}=0.</script>
+
+<p>同理 $v_{xx}+v_{yy}=0$。满足拉普拉斯方程 $\Delta u=0$ 的函数叫<strong>调和函数</strong>（harmonic function）。所以：<strong>解析函数的实部与虚部都是调和函数</strong>。反过来，在一个单连通区域里，任给一个调和函数 $u$，都能找到一个 $v$（叫 $u$ 的共轭调和函数）使 $u+iv$ 解析。</p>
+
+<p>这条结论把复分析与物理接上了：无源静电场、不可压无旋流场、稳态温度场，全都满足拉普拉斯方程。而 $u$ 的等值线与 $v$ 的等值线互相正交，正是「电场线与等势线正交」「流线与等势线正交」的数学原因。第 12 节的保角映射，会让这套方法变得极其强大：把复杂边界的场问题，映射成简单边界（比如圆盘）的场问题。</p>
+
+<p>极坐标下的 CR 方程也值得记下来（推导只是把 $x=r\cos\theta$、$y=r\sin\theta$ 代进链式法则）：</p>
+
+<script type="text/x-tex" data-display="1">u_r=\frac{1}{r}v_\theta,\qquad v_r=-\frac{1}{r}u_\theta.</script>
+
+<p>拿 $f(z)=\ln z=\ln r+i\theta$ 验一下：$u_r=1/r$、$v_\theta=1$，第一式成立；$v_r=0$、$u_\theta=0$，第二式也成立。所以 $\ln z$ 在割开负实轴的区域上解析，导数是 $1/z$。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>CR 方程逐点成立，还不够</div>
+  <p>经典反例：$f(z)=\dfrac{\bar z^2}{z}$（$z\ne0$），$f(0)=0$。写成极坐标是 $f=re^{-3i\theta}$。在原点，沿实轴与沿虚轴算出的偏导满足 CR 方程，可是沿 $\theta=\pi/4$ 方向，差商 $\dfrac{f(h)-0}{h}=e^{-4i\theta}$，取 $\theta=\pi/4$ 得 $-1$，与沿实轴的 $1$ 不相等。所以 $f$ 在原点<strong>不</strong>复可微。</p>
+  <p>问题出在 $u,v$ 在原点不可微（只有方向导数）。CR 方程是「复可微」的必要条件，要它充分，必须补上 $u,v$ 的 $C^1$ 条件。这也是为什么教材在叙述「CR + $C^1$ ⇒ 解析」时，总要把 $C^1$ 写出来。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>Cauchy 积分定理：绕一圈回来是零</h2>
+
+<p>现在进入本单元的主干。上一节讲的是「函数在一点附近长什么样」，这一节开始讲「函数在一个区域上积分会怎样」。复积分的定义与实线积分一样：沿曲线取点、求和、取极限，只不过被积函数是复值、微元 $dz=dx+i\,dy$ 也是复数。</p>
+
+<div class="theorem">
+  <div class="head">定理 · Cauchy 积分定理 <em>CAUCHY'S INTEGRAL THEOREM</em></div>
+  <p>设 $f$ 在单连通区域 $D$ 内解析，$\gamma$ 是 $D$ 内一条分段光滑的简单闭曲线，取正向（逆时针）。则</p>
+  <script type="text/x-tex" data-display="1">\oint_\gamma f(z)\,\mathrm{d}z=0.</script>
+  <p>更一般地，$f$ 只要在 $\gamma$ 及其内部解析即可，不必在整个 $D$ 上。</p>
+  <div class="proof">
+    <p>在 $f$ 的偏导连续的条件下（更一般的证明用 Goursat 技巧，去掉这个假设），把 $f=u+iv$、$\mathrm{d}z=\mathrm{d}x+i\,\mathrm{d}y$ 展开：</p>
+    <script type="text/x-tex" data-display="1">\oint_\gamma f\,\mathrm{d}z=\oint_\gamma(u\,\mathrm{d}x-v\,\mathrm{d}y)+i\oint_\gamma(v\,\mathrm{d}x+u\,\mathrm{d}y).</script>
+    <p>对两个实线积分分别用 Green 公式 $\oint P\,\mathrm{d}x+Q\,\mathrm{d}y=\iint(Q_x-P_y)\,\mathrm{d}A$：</p>
+    <script type="text/x-tex" data-display="1">\oint(u\,\mathrm{d}x-v\,\mathrm{d}y)=\iint(-v_x-u_y)\,\mathrm{d}A=0,\qquad
+    \oint(v\,\mathrm{d}x+u\,\mathrm{d}y)=\iint(u_x-v_y)\,\mathrm{d}A=0.</script>
+    <p>两个被积函数都恰好是 CR 方程的左端（差一个符号），所以两个二重积分都是零。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明值得反复看，因为它把三样东西缝在了一起：复积分、Green 公式（u05 的微积分基本定理的二维版本）、CR 方程。它不是「用高级工具证简单事实」，而是告诉你<strong>解析性就是「无旋 + 无源」</strong>：向量场 $(u,-v)$ 既没有旋度也没有散度，所以沿任何闭路的环量为零。</p>
+
+<h3>三个直接推论</h3>
+
+<p><strong>其一，路径无关。</strong>如果 $f$ 在单连通区域 $D$ 内解析，那么从 $z_1$ 到 $z_2$ 的积分只依赖端点，不依赖路径。因为两条路径一正一反合成一个闭路，积分为零。这和 u07 里「保守场线积分与路径无关」是同一个定理，只不过这里的「保守场」是 $(\,\operatorname{Re}f,-\operatorname{Im}f\,)$。</p>
+
+<p><strong>其二，存在原函数。</strong>固定 $z_0\in D$，定义 $F(z)=\int_{z_0}^{z}f(\zeta)\,\mathrm{d}\zeta$，则 $F$ 解析且 $F'=f$。于是复分析里也有「牛顿–莱布尼茨公式」：$\int_{z_1}^{z_2}f=F(z_2)-F(z_1)$。这解释了为什么 $z^n$ 的积分可以像实数一样做。</p>
+
+<p><strong>其三，变形不变。</strong>如果两条闭曲线 $\gamma_1,\gamma_2$ 之间的环形区域里 $f$ 解析，那么 $\oint_{\gamma_1}f\,\mathrm{d}z=\oint_{\gamma_2}f\,\mathrm{d}z$。你可以把积分路径像橡皮筋一样连续变形，只要不跨过奇点，积分值不变。这条性质是下一节证明 Cauchy 积分公式的关键工具。</p>
+
+<p>但「绕一圈为零」有一个必须付的代价：<strong>区域里不能有洞</strong>。最经典的洞就是原点。取 $f(z)=1/z$，沿单位圆正向积分：</p>
+
+<script type="text/x-tex" data-display="1">\oint_{|z|=1}\frac{\mathrm{d}z}{z}=\int_0^{2\pi}\frac{i e^{i\theta}}{e^{i\theta}}\,\mathrm{d}\theta=2\pi i\ne0.</script>
+
+<p>结果不是零，而是 $2\pi i$。这个数不是随便来的：它是 $1/z$ 在原点这个洞上的「留数」乘以 $2\pi i$，也是曲线绕原点的圈数（绕数，winding number）乘以 $2\pi i$。第 9 节会把这个观察升级成一条定理：<strong>闭路积分不为零的部分，恰好被内部的奇点「收账」。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>用 Cauchy 定理前，先检查三件事</div>
+  <p><strong>① 解析性。</strong>$f$ 在曲线内部每一点都要解析。$1/z$ 在单位圆内不解析（$0$ 是奇点），所以不能对它用定理。<strong>② 单连通。</strong>区域不能有洞；如果有洞（比如环形区域），要先把洞挖掉，或者用「外圈减内圈」的变形公式。<strong>③ 方向。</strong>定理要求正向（逆时针）。反向积分差一个负号，这是每年考试都会丢的分，也是工程里符号错误的常见来源。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>Cauchy 积分公式：边界决定内部</h2>
+
+<h3>一个让人不安的公式</h3>
+
+<p>Cauchy 定理说「闭路积分为零」。那么如果被积函数里有一个 $1/(z-a)$ 呢？它在 $z=a$ 处爆炸，定理不再适用。但恰恰是这种「不适用」，给出了整个复分析最有力的公式。</p>
+
+<div class="theorem">
+  <div class="head">定理 · Cauchy 积分公式 <em>CAUCHY'S INTEGRAL FORMULA</em></div>
+  <p>设 $f$ 在单连通区域 $D$ 内解析，$\gamma$ 是 $D$ 内一条正向简单闭曲线，$a$ 在 $\gamma$ 内部。则</p>
+  <script type="text/x-tex" data-display="1">f(a)=\frac{1}{2\pi i}\oint_\gamma\frac{f(z)}{z-a}\,\mathrm{d}z.</script>
+  <div class="proof">
+    <p>把 $\gamma$ 变形为以 $a$ 为心、半径为 $\rho$ 的小圆 $C_\rho$（变形不变性，因为 $f(z)/(z-a)$ 在环形区域解析）。在 $C_\rho$ 上参数化 $z=a+\rho e^{i\theta}$，先算一个基本积分：</p>
+    <script type="text/x-tex" data-display="1">\frac{1}{2\pi i}\oint_{C_\rho}\frac{\mathrm{d}z}{z-a}=\frac{1}{2\pi i}\int_0^{2\pi}\frac{i\rho e^{i\theta}}{\rho e^{i\theta}}\,\mathrm{d}\theta=1.</script>
+    <p>于是要证的就是「$\dfrac{1}{2\pi i}\oint_{C_\rho}\dfrac{f(z)-f(a)}{z-a}\mathrm{d}z\to0$（$\rho\to0$）」。记 $M_\rho=\max_{|z-a|=\rho}|f(z)-f(a)|$，估计它的模：</p>
+    <script type="text/x-tex" data-display="1">\left|\frac{1}{2\pi i}\oint_{C_\rho}\frac{f(z)-f(a)}{z-a}\,\mathrm{d}z\right|
+    \le\frac{1}{2\pi}\cdot2\pi\rho\cdot\frac{M_\rho}{\rho}=M_\rho.</script>
+    <p>由 $f$ 在 $a$ 连续，右端随 $\rho\to0$ 趋于 $0$。所以公式成立。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个公式的内容可以一句话说完：<strong>内部一点的函数值，等于边界上函数值的一个加权平均，权重是 $1/(z-a)$。</strong>你只要沿着边界走一圈、把每一点的 $f$ 按「离 $a$ 的远近」加权加起来，就能算出 $a$ 点的值。边界上的数据完全决定了内部。</p>
+
+<p>用公式算一个具体的数。取 $f(z)=e^z$、$a=0.5+0.3i$、$\gamma$ 是以 $a$ 为心半径 $1$ 的圆。公式说圆上的积分等于 $2\pi i\,e^{a}$。而 $e^{a}=e^{0.5}(\cos0.3+i\sin0.3)=1.5751+0.4872i$。第 15 节的 LAB 会用 $16$ 个采样点数值验证这个值，误差小到 $10^{-13}$。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.5,1.5], "y":[-1.5,1.5], "w":440, "h":440, "grid":0, "axis":0,
+  "title":"Cauchy 积分公式：圆周上的值决定圆心的值",
+  "legend":0,
+  "series":[
+    {"seg":[[-1.5,0],[1.5,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,-1.5],[0,1.5]], "color":"muted", "width":1.2},
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"teal", "width":2},
+    {"seg":[[1,0],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[0.7071,0.7071],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[0,1],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[-0.7071,0.7071],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[-1,0],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[-0.7071,-0.7071],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[0,-1],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"seg":[[0.7071,-0.7071],[0.25,0.15]], "color":"muted", "dash":1, "width":0.8},
+    {"points":[[1,0],[0.7071,0.7071],[0,1],[-0.7071,0.7071],[-1,0],[-0.7071,-0.7071],[0,-1],[0.7071,-0.7071]], "mark":"dot", "color":"indigo", "size":4},
+    {"points":[[0.25,0.15]], "mark":"dot", "color":"crimson", "size":6},
+    {"arrow":[0.9,0.44,0.76,0.66], "color":"teal", "width":1.6},
+    {"text":[0.34,0.32,"a"], "color":"crimson", "size":12},
+    {"text":[0.62,0.47,"f(a)"], "color":"crimson", "size":10.5},
+    {"text":[0,1.32,"f(a) = 圆周上 f 的加权平均"], "color":"ink", "size":11.5},
+    {"text":[-1.42,-0.52,"边界"], "color":"teal", "size":10.5},
+    {"text":[1.46,-0.18,"Re"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-1.45,1.38,"Im"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读图：</strong>青色圆周是围道 $\gamma$，蓝色点是边界上的采样点，红色点是内部的 $a$。虚线是每个边界点与 $a$ 的连线。</p>
+    <p>公式说：把边界上每一点的 $f$ 值按 $1/(z-a)$ 加权（近的点权重大，远的点权重小），加起来除以 $2\pi i$，就是 $f(a)$。</p>
+    <p><em>所以解析函数在内部不能「自己长出一个值」：它早就被边界上的值定死了。</em>这是数学里最强的「整体由边界决定」。</p>
+  </div>
+</div>
+
+<h3>一次求导，换一辈子光滑</h3>
+
+<p>把公式对 $a$ 求导。被积函数是 $\dfrac{f(z)}{z-a}$，对 $a$ 的导数是 $\dfrac{f(z)}{(z-a)^2}$；可以证明求导与积分可交换（被积函数在围道上一致连续），于是</p>
+
+<script type="text/x-tex" data-display="1">f'(a)=\frac{1}{2\pi i}\oint_\gamma\frac{f(z)}{(z-a)^2}\,\mathrm{d}z.</script>
+
+<p>再做一次，规律就出来了：</p>
+
+<script type="text/x-tex" data-display="1">f^{(n)}(a)=\frac{n!}{2\pi i}\oint_\gamma\frac{f(z)}{(z-a)^{n+1}}\,\mathrm{d}z,\qquad n=0,1,2,\ldots</script>
+
+<p>这个公式的含义非常强：<strong>只要 $f$ 复可微一次，它就自动无穷次可微。</strong>在实分析里这是假的（$f(x)=x^2\sin(1/x)$ 可微，但导数不连续；更极端的例子可微但二阶不可微）。为什么复情形这么强？因为「可微」要求所有方向的差商一致，这个要求已经把函数锁得太死，以至于它的导数也自动满足同样的锁。</p>
+
+<p>由导数公式还能得到一个估计。设 $M(r)=\max_{|z-a|=r}|f(z)|$，取 $\gamma$ 为半径 $r$ 的圆：</p>
+
+<script type="text/x-tex" data-display="1">|f^{(n)}(a)|\le\frac{n!}{2\pi}\cdot2\pi r\cdot\frac{M(r)}{r^{n+1}}=\frac{n!\,M(r)}{r^{n}}.</script>
+
+<p>这就是 <strong>Cauchy 估计</strong>。它看起来只是个数，其实是下一节幂级数收敛半径的来源，也是 Liouville 定理的全部技术含量。</p>
+
+<div class="theorem">
+  <div class="head">定理 · Liouville 定理 <em>LIOUVILLE'S THEOREM</em></div>
+  <p>若 $f$ 是整函数（在整个 $\mathbb{C}$ 上解析）且有界，则 $f$ 是常数。</p>
+  <div class="proof">
+    <p>设 $|f|\le M$。对任意 $a\in\mathbb{C}$ 与任意 $r&gt;0$，由 $n=1$ 的 Cauchy 估计：</p>
+    <script type="text/x-tex" data-display="1">|f'(a)|\le\frac{M(r)}{r}\le\frac{M}{r}.</script>
+    <p>令 $r\to\infty$ 得 $f'(a)=0$。$a$ 任意，故 $f'$ 恒为零；$\mathbb{C}$ 连通，所以 $f$ 是常数。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>Liouville 定理最著名的用途是证明<strong>代数基本定理</strong>：任何次数 $n\ge1$ 的复系数多项式必有根。证明只有三行：若 $p(z)$ 从不为零，则 $1/p$ 是整函数；又因为 $|p(z)|\to\infty$（当 $|z|\to\infty$），$1/p$ 有界；由 Liouville，$1/p$ 是常数，于是 $p$ 是常数，矛盾。</p>
+
+<p>一个关于「多项式一定有根」的纯代数命题，被一个关于「有界整函数」的分析定理一举拿下。这是数学里最漂亮的那种证明：<strong>你以为在证代数，其实答案是几何。</strong></p>
+
+<h3>均值性质：边界决定内部的最小版本</h3>
+
+<p>把 Cauchy 公式用在以 $a$ 为心、$r$ 为半径的圆上，参数化 $z=a+re^{i\theta}$，$\mathrm{d}z=ire^{i\theta}\mathrm{d}\theta$：</p>
+
+<script type="text/x-tex" data-display="1">f(a)=\frac{1}{2\pi i}\int_0^{2\pi}\frac{f(a+re^{i\theta})}{re^{i\theta}}\,ire^{i\theta}\,\mathrm{d}\theta=\frac{1}{2\pi}\int_0^{2\pi}f(a+re^{i\theta})\,\mathrm{d}\theta.</script>
+
+<p>这就是<strong>均值性质</strong>（mean value property）：解析函数在圆心的值，严格等于它在圆周上的平均值。注意这里是复值的平均，不是模的平均；对调和函数的实部、虚部分别也成立。</p>
+
+<p>均值性质是「边界决定内部」的最小版本，也是第 11 节最大模原理的发动机。它还有一个反直觉的推论：解析函数的实部和虚部都不能在内部取到严格极大值或极小值（除非是常数）。一个「山丘」形状的调和函数，山顶必须在边界上——这条结论在工程上会变成「Bode 图上的峰，一定是某个极点投下的影子」。</p>
+
+<h2 id="s7"><span class="num">7</span>幂级数：解析函数的 DNA</h2>
+
+<h3>解析 ⇒ 可以展成幂级数</h3>
+
+<p>u06 里我们花了很多篇幅讲泰勒级数，那里的前提是「函数足够光滑」。在复平面上，这个前提可以取消：<strong>解析本身就够了</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 解析函数的 Taylor 展开 <em>TAYLOR EXPANSION</em></div>
+  <p>设 $f$ 在圆盘 $|z-a|&lt;R$ 内解析，则在这个圆盘内</p>
+  <script type="text/x-tex" data-display="1">f(z)=\sum_{n=0}^{\infty}c_n(z-a)^n,\qquad c_n=\frac{f^{(n)}(a)}{n!}=\frac{1}{2\pi i}\oint_{|\zeta-a|=\rho}\frac{f(\zeta)}{(\zeta-a)^{n+1}}\,\mathrm{d}\zeta</script>
+  <p>对任意 $0&lt;\rho&lt;R$ 成立，且级数在紧集上一致收敛。</p>
+  <div class="proof">
+    <p>取 $z$ 满足 $|z-a|&lt;\rho&lt;R$。对围道上的 $\zeta$（$|\zeta-a|=\rho$），有 $\left|\dfrac{z-a}{\zeta-a}\right|&lt;1$，于是几何级数</p>
+    <script type="text/x-tex" data-display="1">\frac{1}{\zeta-z}=\frac{1}{(\zeta-a)-(z-a)}=\frac{1}{\zeta-a}\sum_{n=0}^{\infty}\left(\frac{z-a}{\zeta-a}\right)^n</script>
+    <p>一致收敛。两边乘以 $\dfrac{f(\zeta)}{2\pi i}$ 并沿圆周逐项积分，由 Cauchy 公式左边给出 $f(z)$，右边第 $n$ 项给出 $c_n(z-a)^n$，其中 $c_n$ 正是导数公式里的那个积分。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明把第 6 节的两个公式——Cauchy 积分公式与导数公式——接成了一条链：<strong>边界值 → 各阶导数 → 泰勒系数 → 内部每一点的值</strong>。第 13 节会回到这条链，因为它是本单元「美」的核心。</p>
+
+<h3>收敛半径 = 到最近奇点的距离</h3>
+
+<p>一个幂级数 $\sum c_n(z-a)^n$ 有一个收敛半径 $R$，由 Cauchy–Hadamard 公式给出：</p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{R}=\lim_{N\to\infty}\sup_{n\ge N}|c_n|^{1/n}.</script>
+
+<p>在收敛圆内，级数定义了一个解析函数；在圆外，它发散。而对一个<strong>已知的解析函数</strong>，它的 Taylor 级数收敛半径恰好等于「从 $a$ 出发，到最近的、函数不能解析延拓的点」的距离。这个「最近奇点」可以不在实轴上。</p>
+
+<p>这就解释了一个让大一学生困惑的现象：$f(x)=\dfrac{1}{1+x^2}$ 在整条实轴上都光滑得像丝绸，可它在 $x=0$ 的泰勒级数</p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{1+x^2}=1-x^2+x^4-x^6+\cdots</script>
+
+<p>只在 $|x|&lt;1$ 内收敛。在 $x=2$ 处，这个级数的项是 $1,-4,16,-64,\ldots$，越加越离谱，而函数值明明是 $0.2$。原因不在实轴上，而在复平面上：$1+z^2$ 的零点在 $z=\pm i$，它们到原点的距离是 $1$。级数在实轴上「看得见」$|x|&lt;1$ 的边界，是因为复平面上有一个看不见的奇点在那里拦路。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>收敛半径不告诉你边界上发生了什么</div>
+  <p>$R$ 只划定「一定收敛」的开圆盘，边界 $|z-a|=R$ 上的行为要单独判断。$\sum z^n$ 在 $|z|=1$ 上处处发散；$\sum z^n/n$ 在 $z=1$ 发散、在 $z=-1$ 收敛；$\sum z^n/n^2$ 在整条边界上收敛。同样的 $R=1$，三种完全不同的边界命运。</p>
+  <p>工程含义：一个级数展开「在某频率附近有效」并不保证在边界频率上有效。用低阶模型外推到接近截止频率时，误差会突然变大——这不是模型「变坏了」，而是你走到了收敛圆盘的边上。</p>
+</div>
+
+<h3>解析延拓：一条级数能走多远</h3>
+
+<p>假设 $f$ 在圆盘 $D_1$ 内解析，$g$ 在另一个与 $D_1$ 重叠的圆盘 $D_2$ 内解析，且在重叠部分 $f=g$。那么 $g$ 就是 $f$ 的<strong>解析延拓</strong>（analytic continuation）。而且延拓是唯一的：如果两个解析函数在一个有极限点的集合上相等，它们在一个连通区域上就完全相等（<strong>恒等定理</strong>，identity theorem）。</p>
+
+<p>这条「唯一性」是复分析最刚性的地方。实函数可以随意拼接：在 $[-1,1]$ 上取 $0$，在 $[2,3]$ 上取 $1$，中间用一段光滑的过渡函数接起来，得到的仍是 $C^\infty$ 函数。解析函数做不到——只要它在任意一小段上被确定，整条函数就被确定。第 13 节会把这种刚性与「边界决定内部」放在一起，说明它们是同一枚硬币的两面。</p>
+
+<p>最后把 u13 接上。拉普拉斯变换的收敛域（ROC）本质上就是「$F(s)$ 的解析区域」：$F(s)$ 在收敛域内解析，收敛域的边界由 $F$ 的极点决定。所以「ROC 的边界一定穿过极点」这条 u13 的规则，与「幂级数收敛半径等于到最近奇点的距离」是同一条定理的两种叙述，只不过一个在 $s$ 平面、一个在 $z$ 平面。</p>
+
+<h2 id="s8"><span class="num">8</span>奇点：极点、零点与本性</h2>
+
+<h3>Laurent 级数：在洞的周围展开</h3>
+
+<p>Taylor 级数要求函数在圆盘内解析。可极点恰恰是「解析性破掉」的地方，圆盘一碰到极点就展不开了。补救的办法是把圆盘换成<strong>圆环</strong>：设 $f$ 在 $r&lt;|z-a|&lt;R$ 内解析，则它在这个圆环里可以展成双边级数</p>
+
+<script type="text/x-tex" data-display="1">f(z)=\sum_{n=-\infty}^{\infty}a_n(z-a)^n
+=\sum_{n=0}^{\infty}a_n(z-a)^n+\sum_{n=1}^{\infty}a_{-n}(z-a)^{-n}.</script>
+
+<p>右边第一串是非负幂次，是普通的幂级数（叫正则部分）；第二串是负幂次项，叫<strong>主部</strong>（principal part）。主部就是函数在 $a$ 附近的「坏行为」的全部记录。根据主部的长相，孤立奇点被分成三类。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 孤立奇点的三种类型 <em>CLASSIFICATION OF SINGULARITIES</em></div>
+  <p>设 $f$ 在 $0&lt;|z-a|&lt;R$ 内解析，Laurent 展开如上。</p>
+  <ul>
+    <li><strong>可去奇点</strong>（removable singularity）：主部全为零，即 $a_{-1}=a_{-2}=\cdots=0$。此时补充定义 $f(a)=a_0$，函数在 $a$ 处就解析了。等价说法：$f$ 在 $a$ 附近有界。</li>
+    <li><strong>极点</strong>（pole）：主部只有有限项，且最后一项不为零。若 $a_{-m}\ne0$ 而 $a_{-m-1}=a_{-m-2}=\cdots=0$，称 $a$ 是<strong>$m$ 阶极点</strong>。等价说法：$f(z)=\dfrac{g(z)}{(z-a)^m}$，$g$ 在 $a$ 解析且 $g(a)\ne0$。</li>
+    <li><strong>本性奇点</strong>（essential singularity）：主部有无穷多项。</li>
+  </ul>
+</div>
+
+<p>三个例子，每个都值得记住：</p>
+
+<ul>
+  <li>$\dfrac{\sin z}{z}=1-\dfrac{z^2}{3!}+\dfrac{z^4}{5!}-\cdots$：没有负幂次，$z=0$ 是可去奇点。补充定义 $f(0)=1$ 后它是整函数。</li>
+  <li>$\dfrac{1}{z^2}$：主部只有 $z^{-2}$ 一项，$z=0$ 是二阶极点。$\dfrac{1}{z}$：一阶极点。$\dfrac{z^2+1}{z-1}$：一阶极点（主部是 $\dfrac{2}{z-1}$）。</li>
+  <li>$e^{1/z}=1+\dfrac{1}{z}+\dfrac{1}{2!z^2}+\cdots$：无穷多项负幂次，$z=0$ 是本性奇点。它比极点「坏」得多：当 $z\to0$ 时，$|e^{1/z}|$ 沿正实轴趋于 $+\infty$，沿负实轴趋于 $0$，沿虚轴则在一个圆上来回振荡。</li>
+</ul>
+
+<p>本性奇点的行为由 <strong>Casorati–Weierstrass 定理</strong>描述：在本性奇点的任意小去心邻域里，函数值在复平面上稠密。也就是说，它几乎取到每一个值。Picard 更进一步：它至多漏掉一个值。极点只是「跑到无穷」，本性奇点则是「把整个复平面搅成一锅粥」。</p>
+
+<h3>零点与极点是一对反义词</h3>
+
+<p>若 $f(a)=0$ 且 $f$ 在 $a$ 解析，把 Taylor 展开的第一项提出来：$f(z)=(z-a)^m g(z)$，$g(a)\ne0$，称 $a$ 是 $f$ 的<strong>$m$ 阶零点</strong>。于是立刻有：</p>
+
+<script type="text/x-tex" data-display="1">f \text{ 在 } a \text{ 有 } m \text{ 阶零点}\quad\iff\quad \frac{1}{f} \text{ 在 } a \text{ 有 } m \text{ 阶极点}.</script>
+
+<p>所以「零点」与「极点」不是两类无关的东西，而是同一个函数与它的倒数之间的对应。传递函数 $G(s)=\dfrac{N(s)}{D(s)}$ 的零点就是 $N$ 的根，极点就是 $D$ 的根；<strong>零点让增益掉到零，极点让增益冲到无穷</strong>。第 14 节会用这个几何直觉来设计滤波器。</p>
+
+<p>还有一个工程上必须知道的现象：<strong>零极点相消</strong>。$f(z)=\dfrac{z-1}{z^2-1}=\dfrac{1}{z+1}$ 在 $z=1$ 处看起来是「零除以零」，但约分后那里是可去奇点。数学上干净利落；工程上却要小心：如果分子分母的根只是「几乎」相同（比如差 $10^{-3}$），约分不会真的发生，系统会留下一个幅度很小、时间常数却由那个极点决定的尾巴。如果这对零极点本身靠近虚轴，这个尾巴会拖很久——很多控制器「看似稳态了却又慢慢漂」的现象，根源就在这里。</p>
+
+<h3>极点的三份档案：位置、阶数、留数</h3>
+
+<p>一个极点携带三条信息，每一条都直接翻译成时域行为。设 $G(s)$ 在 $p$ 处有一阶极点，Laurent 展开是</p>
+
+<script type="text/x-tex" data-display="1">G(s)=\frac{A}{s-p}+(\text{在 }p\text{ 解析的部分}).</script>
+
+<p>逆拉普拉斯变换逐项做：$\dfrac{A}{s-p}\mapsto Ae^{pt}$，解析部分给出别的模态。于是：</p>
+
+<ol>
+  <li><strong>位置 $p=\sigma+i\omega$</strong>：实部 $\sigma$ 决定包络 $e^{\sigma t}$（衰减率），虚部 $\omega$ 决定振荡频率。$\sigma&lt;0$ 稳定，$\sigma&gt;0$ 不稳定，$\sigma=0$ 临界。</li>
+  <li><strong>阶数 $m$</strong>：$m$ 阶极点给出 $t^{m-1}e^{pt}$ 这一族项。一阶是纯指数，二阶是「指数乘线性」，三阶是「指数乘二次」……阶数越高，冲得越猛。</li>
+  <li><strong>留数 $A$</strong>：决定这个模态的<strong>振幅和相位</strong>。$A$ 大，这个模态在响应里就响；$A$ 小，它就被别的模态盖住。</li>
+</ol>
+
+<p>所以「极点不是函数的缺点，是函数的身份证」这句话不是修辞：<strong>位置、阶数、留数，就是这张身份证上的三项。</strong>u13 里我们只用了第一项（位置决定稳定性），这一单元要把三项都用上。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-7.5,2.5], "y":[-7.45,7.45], "w":400, "h":560, "grid":0, "axis":0,
+  "title":"s 平面：极点 −2.7 ± 5.36i（ζ = 0.45，ω_n = 6）",
+  "legend":0,
+  "series":[
+    {"seg":[[-7.4,0],[1.9,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,-7.3],[0,7.3]], "color":"muted", "width":1.2},
+    {"param":["6*cos(t)","6*sin(t)",0,6.2832], "color":"teal", "width":1.2, "dash":1},
+    {"seg":[[0,0],[-2.7,5.358]], "color":"gold", "dash":1, "width":1.2},
+    {"seg":[[0,0],[-2.7,-5.358]], "color":"gold", "dash":1, "width":1.2},
+    {"seg":[[-2.7,5.358],[0,5.358]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[-2.7,5.358],[-2.7,0]], "color":"muted", "dash":1, "width":1},
+    {"points":[[-2.7,5.358],[-2.7,-5.358]], "mark":"x", "color":"crimson", "size":5.5},
+    {"text":[-3.35,6.2,"极点"], "color":"crimson", "size":11, "anchor":"end"},
+    {"text":[-5.1,2.6,"到虚轴距离 = 2.7"], "color":"muted", "size":10.5},
+    {"text":[0.2,4.8,"ω_d = 5.36"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[-2.6,-0.55,"−2.7"], "color":"muted", "size":10.5},
+    {"text":[1.75,-0.42,"Re"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[0.15,6.9,"Im"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读图：</strong>两个红叉是极点 $p=-2.7\pm5.358i$。青色虚线是半径 $\omega_n=6$ 的圆——两个极点都在圆上，这是「$\omega_n$ 相同」的几何含义。</p>
+    <p>金色虚线是从原点连到极点的射线。射线与负实轴的夹角 $\theta$ 满足 $\cos\theta=\zeta=0.45$，即 $\theta=63.26^\circ$。<strong>同一个 $\zeta$ 的系统，极点都落在同一条射线上；同一个 $\omega_n$ 的系统，极点都落在同一个圆上。</strong></p>
+    <p>灰色虚线给出两个读数：横向的 $2.7$ 是衰减率（包络 $e^{-2.7t}$，时间常数 $0.370\ \text{s}$），纵向的 $5.358$ 是阻尼振荡频率（周期 $2\pi/5.358=1.173\ \text{s}$）。</p>
+  </div>
+</div>
+
+<h2 id="s9"><span class="num">9</span>留数定理：把积分变成查表</h2>
+
+<h3>留数就是 Laurent 展开的那个 $a_{-1}$</h3>
+
+<p>设 $a$ 是 $f$ 的孤立奇点，Laurent 展开中 $(z-a)^{-1}$ 的系数 $a_{-1}$ 有一个专门的名字：</p>
+
+<script type="text/x-tex" data-display="1">\operatorname{Res}(f,a):=a_{-1}.</script>
+
+<p>为什么偏偏是这一项？因为积分只「看得见」这一项。在很小的圆 $C_\rho$ 上逐项积分，$n\ne-1$ 时 $\oint(z-a)^n\mathrm{d}z=0$（有原函数），只有 $n=-1$ 时</p>
+
+<script type="text/x-tex" data-display="1">\oint_{C_\rho}\frac{\mathrm{d}z}{z-a}=2\pi i.</script>
+
+<p>所以 $\oint_{C_\rho}f\,\mathrm{d}z=2\pi i\,a_{-1}$。<strong>留数就是「函数在奇点附近唯一不可积的那一项的系数」。</strong></p>
+
+<h3>三条计算规则，覆盖绝大多数情况</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 留数的计算 <em>COMPUTING RESIDUES</em></div>
+  <p><strong>一阶极点：</strong></p>
+  <script type="text/x-tex" data-display="1">\operatorname{Res}(f,a)=\lim_{z\to a}(z-a)f(z).</script>
+  <p><strong>商的形式：</strong>若 $f=\dfrac{g}{h}$，$g(a)\ne0$，$h(a)=0$，$h'(a)\ne0$（一阶零点），则</p>
+  <script type="text/x-tex" data-display="1">\operatorname{Res}(f,a)=\frac{g(a)}{h'(a)}.</script>
+  <p><strong>$m$ 阶极点：</strong></p>
+  <script type="text/x-tex" data-display="1">\operatorname{Res}(f,a)=\frac{1}{(m-1)!}\lim_{z\to a}\frac{\mathrm{d}^{m-1}}{\mathrm{d}z^{m-1}}\left[(z-a)^m f(z)\right].</script>
+  <div class="proof">
+    <p>第一条：$f=\dfrac{a_{-1}}{z-a}+(\text{解析})$，两边乘 $(z-a)$ 再令 $z\to a$。</p>
+    <p>第二条：$h(z)=h'(a)(z-a)+O((z-a)^2)$，所以 $(z-a)f(z)=\dfrac{(z-a)g(z)}{h(z)}\to\dfrac{g(a)}{h'(a)}$。</p>
+    <p>第三条：$g(z)=(z-a)^m f(z)=a_{-m}+a_{-m+1}(z-a)+\cdots+a_{-1}(z-a)^{m-1}+\cdots$ 解析。求 $m-1$ 次导，再令 $z\to a$，只剩 $a_{-1}$ 那一项，系数是 $(m-1)!$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>第三条规则要小心：$m$ 阶极点乘上 $(z-a)^m$ 之后必须真的变成一个解析函数，再求导。如果乘错了阶数，求导会把它变成零或无穷，结果就不对。</p>
+
+<h3>留数定理</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 留数定理 <em>RESIDUE THEOREM</em></div>
+  <p>设 $\gamma$ 是正向简单闭曲线，$f$ 在 $\gamma$ 上及其内部解析，除了内部有限个孤立奇点 $z_1,\ldots,z_n$。则</p>
+  <script type="text/x-tex" data-display="1">\oint_\gamma f(z)\,\mathrm{d}z=2\pi i\sum_{k=1}^{n}\operatorname{Res}(f,z_k).</script>
+  <div class="proof">
+    <p>在每个奇点 $z_k$ 周围取一个足够小的圆 $C_k$，使它落在 $\gamma$ 内部且互不相交。用窄窄的「走廊」把每个 $C_k$ 与 $\gamma$ 连起来，走廊的两条边方向相反，积分互相抵消，于是剩下的区域是单连通的，且 $f$ 在其中解析。对这块区域用 Cauchy 定理：</p>
+    <script type="text/x-tex" data-display="1">\oint_\gamma f\,\mathrm{d}z-\sum_{k=1}^{n}\oint_{C_k}f\,\mathrm{d}z=0.</script>
+    <p>而在每个 $C_k$ 上，由 Laurent 展开只有 $a_{-1}/(z-z_k)$ 一项积分为 $2\pi i a_{-1}$，其余项都有原函数。所以每个小圆积分等于 $2\pi i\operatorname{Res}(f,z_k)$，相加即得结论。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理把「围道积分」变成了一道<strong>有限和</strong>：只要找齐内部的奇点、算出留数、乘以 $2\pi i$，就完了。围道的形状、大小、路径全都不重要，重要的只是「圈住了谁」。</p>
+
+<p>算一个例子。取 $f(z)=\dfrac{e^z}{z^2+1}$，围道是 $|z|=2$。两个一阶极点 $z=\pm i$ 都在内部。用商法则（$g=e^z$，$h=z^2+1$，$h'=2z$）：</p>
+
+<script type="text/x-tex" data-display="1">\operatorname{Res}(f,i)=\frac{e^i}{2i},\qquad \operatorname{Res}(f,-i)=\frac{e^{-i}}{-2i}.</script>
+
+<p>相加：$\dfrac{e^i-e^{-i}}{2i}=\sin 1$。于是</p>
+
+<script type="text/x-tex" data-display="1">\oint_{|z|=2}\frac{e^z}{z^2+1}\,\mathrm{d}z=2\pi i\sin 1\approx5.287\,i.</script>
+
+<p>注意结果是个纯虚数，而 $e^z$ 在实轴上明明是实值的。这就是复积分的脾气：它记录的是「绕行时相位怎么转」，不一定是实数量。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.1,3.1], "y":[-0.7,3.3], "w":500, "h":345, "grid":0, "axis":0,
+  "title":"留数围道：实轴 + 上半大圆弧，只有 z = i 在内部",
+  "legend":0,
+  "series":[
+    {"seg":[[-3.1,0],[3.1,0]], "color":"muted", "width":1.1},
+    {"seg":[[0,-0.7],[0,3.3]], "color":"muted", "width":1.1},
+    {"seg":[[-2,0],[2,0]], "color":"indigo", "width":2},
+    {"param":["2*cos(t)","2*sin(t)",0,3.1416], "color":"indigo", "width":2},
+    {"arrow":[0.9,0,1.4,0], "color":"indigo", "width":1.6},
+    {"arrow":[-1.35,1.47,-1.55,1.27], "color":"indigo", "width":1.6},
+    {"points":[[0,1]], "mark":"x", "color":"crimson", "size":5},
+    {"text":[0.12,1.16,"z = i"], "color":"crimson", "size":11, "anchor":"start"},
+    {"text":[0.15,-0.3,"z = −i 在围道外"], "color":"muted", "size":10, "anchor":"start"},
+    {"text":[-2.62,0.24,"−R"], "color":"muted", "size":10.5},
+    {"text":[2.12,0.24,"R"], "color":"muted", "size":10.5},
+    {"text":[1.6,2.35,"|z| = R"], "color":"indigo", "size":10.5},
+    {"text":[-2.95,2.95,"上半平面"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[3.05,-0.22,"Re"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[0.1,3.2,"Im"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读图：</strong>围道由实轴段 $[-R,R]$ 与上半圆弧组成，方向是逆时针（箭头）。上半平面里只有 $z=i$ 一个极点；$z=-i$ 在下面，不在围道内。</p>
+    <p>留数定理说：整条围道的积分 $=2\pi i\operatorname{Res}(f,i)$。当 $R\to\infty$ 时，大圆弧上的积分趋于零（下一节用 ML 估计证明），于是<em>实轴上的积分就等于 $2\pi i$ 乘以留数</em>。</p>
+    <p>这就是「用复平面算实积分」的全部机关：补一条弧把实轴围起来，让弧上的贡献消失，剩下的就是留数。</p>
+  </div>
+</div>
+
+<h3>无穷远处的留数：所有留数加起来是零</h3>
+
+<p>把复平面加上一个无穷远点，就得到<strong>黎曼球面</strong>。在这个球面上，$f$ 在 $\infty$ 处的留数定义为</p>
+
+<script type="text/x-tex" data-display="1">\operatorname{Res}(f,\infty)=-\operatorname{Res}\left(\frac{1}{w^2}f\left(\frac{1}{w}\right),0\right).</script>
+
+<p>这个定义看起来别扭，但它保证了一条极漂亮的守恒律：<strong>$f$ 在黎曼球面上所有奇点（包括 $\infty$）的留数之和为零。</strong>例如 $f(z)=1/z$：$\operatorname{Res}(f,0)=1$，而在 $\infty$ 处 $\dfrac{1}{w^2}f(1/w)=\dfrac{1}{w}$，在 $0$ 的留数是 $1$，取负得 $\operatorname{Res}(f,\infty)=-1$，两者相加恰好为零。</p>
+
+<p>这条守恒律在工程上有一个直接用处：<strong>当上半平面的留数不好算时，可以算下半平面的</strong>，两者之和被无穷远处的留数锁住。它也是部分分式展开能「恰好还原」原函数的原因：所有局部项加起来，不能多也不能少。</p>
+
+<h3>回到 u13：部分分式系数就是留数</h3>
+
+<p>现在可以给第 1 节那句话一个完整的解释。对 $G(s)=\dfrac{N(s)}{D(s)}$，若 $D$ 只有一阶零点 $p_1,\ldots,p_n$，则部分分式</p>
+
+<script type="text/x-tex" data-display="1">G(s)=\sum_{k=1}^{n}\frac{A_k}{s-p_k},\qquad A_k=\operatorname{Res}(G,p_k).</script>
+
+<p>两边乘 $(s-p_k)$ 再令 $s\to p_k$，就是留数公式。而逆拉普拉斯变换给出</p>
+
+<script type="text/x-tex" data-display="1">g(t)=\sum_{k=1}^{n}A_k e^{p_k t}\qquad(t&gt;0).</script>
+
+<p>如果要求阶跃响应，就对 $G(s)/s$ 做同样的事；多出来的 $s=0$ 极点贡献常数项（稳态值）。所以（下面 $p$ 取遍 $G(s)/s$ 的所有极点）：</p>
+
+<script type="text/x-tex" data-display="1">y(t)=\sum_{p}\operatorname{Res}\left(\frac{G(s)e^{st}}{s},p\right).</script>
+
+<p>这就是 u13 的「部分分式 + 查表」的复分析版本。它比查表更强：即使极点重根、即使有无穷多个极点，这个公式也成立（只要围道能围住）。<strong>时域响应不是「解出来的」，是「留数收账收出来的」。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>留数定理的四个常见翻车点</div>
+  <p><strong>① 方向。</strong>顺时针要加负号。<strong>② 奇点在围道上。</strong>公式要求奇点在内部，不能踩在线上；踩线时要取主值（indentation），结果会多出半个留数。<strong>③ 多值函数。</strong>$\ln z$、$z^\alpha$ 必须画分支切割，围道不能穿过切割；这类积分的标准做法是「钥匙孔围道」。<strong>④ 大弧不消失。</strong>不是补了半圆就能扔，必须用 ML 估计或 Jordan 引理证明弧上积分趋于零，否则结论是错的。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>算一个真的积分：π 从复平面掉出来</h2>
+
+<p>现在做本单元承诺的那件事：用留数算</p>
+
+<script type="text/x-tex" data-display="1">I=\int_{-\infty}^{\infty}\frac{\mathrm{d}x}{1+x^2}.</script>
+
+<p>这个积分用实分析也能算：原函数是 $\arctan x$，答案是 $\pi$。但我们要用复平面再算一遍，因为这条路可以推广到实分析算不动的地方。</p>
+
+<h3>第一步：选函数与围道</h3>
+
+<p>把 $x$ 换成 $z$，取 $f(z)=\dfrac{1}{1+z^2}=\dfrac{1}{(z-i)(z+i)}$。围道取上一节那张图：实轴段 $[-R,R]$ 加上上半大圆弧 $\Gamma_R$，逆时针。$R&gt;1$ 时，上半平面里只有一个极点 $z=i$。</p>
+
+<p>留数：$z=i$ 是一阶极点，用商法则（$g=1$，$h=1+z^2$，$h'=2z$）：</p>
+
+<script type="text/x-tex" data-display="1">\operatorname{Res}(f,i)=\frac{1}{2i}.</script>
+
+<p>于是留数定理给出</p>
+
+<script type="text/x-tex" data-display="1">\oint_{\text{实轴}+\Gamma_R}\frac{\mathrm{d}z}{1+z^2}=2\pi i\cdot\frac{1}{2i}=\pi.</script>
+
+<p>注意 $2\pi i$ 与 $\dfrac{1}{2i}$ 里的 $i$ 正好抵消：$\dfrac{2\pi i}{2i}=\pi$。<strong>$\pi$ 不是从圆里掉出来的，是从「$2\pi i$ 乘以一个纯虚留数」里掉出来的。</strong>这一点值得记住，因为它解释了为什么这类积分的答案经常带 $\pi$：围道定理自带一个 $2\pi i$，而实函数的留数常常是 $1/(\text{纯虚数})$。</p>
+
+<h3>第二步：证明大弧上的积分趋于零</h3>
+
+<p>这一步不能省。在 $\Gamma_R$ 上，$|z|=R$，所以</p>
+
+<script type="text/x-tex" data-display="1">|1+z^2|\ge R^2-1,\qquad |\mathrm{d}z|=R\,\mathrm{d}\theta.</script>
+
+<p>用 ML 估计（$|\int|\le M\cdot L$，$M$ 是被积函数模的上界，$L$ 是弧长）：</p>
+
+<script type="text/x-tex" data-display="1">\left|\int_{\Gamma_R}\frac{\mathrm{d}z}{1+z^2}\right|\le\frac{R}{R^2-1}\cdot\pi\longrightarrow0\qquad(R\to\infty).</script>
+
+<p>所以 $\displaystyle\int_{-R}^{R}\frac{\mathrm{d}x}{1+x^2}\to\pi$。另一方面这个实积分等于 $2\arctan R$，令 $R\to\infty$ 也得到 $\pi$：两条路在终点握手。</p>
+
+<p>用数值验一下这个「握手」有多准。取 $R=10$：$2\arctan10=2.942255$，大弧的积分是 $0.199337$，两者相加 $3.141593$，与 $\pi$ 差 $1.8\times10^{-12}$。$R$ 越大，实轴段越接近 $\pi$，大弧补的那块越小。<strong>「大弧趋于零」不是一句口号，是可以量出来的。</strong></p>
+
+<h3>第三步：换一个被积函数，看看这套机器的威力</h3>
+
+<p>同一个围道，换 $f(z)=\dfrac{1}{1+z^4}$。分母的四个根是 $z_k=e^{i\pi/4},e^{3i\pi/4},e^{5i\pi/4},e^{7i\pi/4}$，上半平面里有两个：$z_1=e^{i\pi/4}$、$z_2=e^{3i\pi/4}$。它们都是一阶极点，且 $z_k^4=-1$，所以</p>
+
+<script type="text/x-tex" data-display="1">\operatorname{Res}(f,z_k)=\frac{1}{4z_k^3}=\frac{z_k}{4z_k^4}=-\frac{z_k}{4}.</script>
+
+<p>两个留数相加：$-\dfrac{z_1+z_2}{4}=-\dfrac{i\sqrt2}{4}$。乘以 $2\pi i$：</p>
+
+<script type="text/x-tex" data-display="1">\int_{-\infty}^{\infty}\frac{\mathrm{d}x}{1+x^4}=2\pi i\left(-\frac{i\sqrt2}{4}\right)=\frac{\pi}{\sqrt2}\approx2.2214.</script>
+
+<p>这个积分用实分析做，要先因式分解 $1+x^4=(x^2+\sqrt2x+1)(x^2-\sqrt2x+1)$，再拆部分分式，再积分，再取极限——大约一页纸。留数只用了三行，而且不需要因式分解。<strong>这就是「换一套坐标，计算变成查表」的具体收益。</strong></p>
+
+<p>还有两个常用结果，证明方式完全相同，这里只记结论：</p>
+
+<script type="text/x-tex" data-display="1">\int_{-\infty}^{\infty}\frac{\cos x}{1+x^2}\,\mathrm{d}x=\frac{\pi}{e},\qquad
+\int_0^{2\pi}\frac{\mathrm{d}\theta}{2+\cos\theta}=\frac{2\pi}{\sqrt3}.</script>
+
+<p>第一个是把 $f(z)=\dfrac{e^{iz}}{1+z^2}$ 沿上半平面围道积分，取实部；大弧上的估计要用 Jordan 引理（因为 $|e^{iz}|=e^{-y}$ 只在上半平面有界，在下半平面会指数增长，不能直接用 ML）。第二个是把 $z=e^{i\theta}$ 代入，$\mathrm{d}\theta=\mathrm{d}z/(iz)$，$\cos\theta=(z+z^{-1})/2$，把三角积分变成单位圆上的围道积分——这条技巧会在习题 C1 里完整走一遍。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">◧</span>用留数算实积分的四步配方</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>补围道：</strong>把实轴段补成一个闭合围道（半圆、矩形、钥匙孔），让被积函数在内部只有有限个孤立奇点。</li>
+    <li><strong>算留数：</strong>列出内部所有奇点，逐个算留数，求和。</li>
+    <li><strong>证明补的那部分趋于零：</strong>用 ML 估计（多项式衰减）或 Jordan 引理（含 $e^{i\omega z}$）。这一步是证明，不是形式。</li>
+    <li><strong>取极限、取实部/虚部：</strong>得到原积分。若原积分是偶函数的一半，再除以 $2$。</li>
+  </ol>
+</div>
+
+<h2 id="s11"><span class="num">11</span>最大模原理：峰不能藏在内部</h2>
+
+<p>第 6 节的均值性质说：解析函数在圆心的值等于圆周上的平均。平均值不可能超过最大值，于是立刻得到一个看似平淡、实则极强的结论。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 最大模原理 <em>MAXIMUM MODULUS PRINCIPLE</em></div>
+  <p>设 $f$ 在区域 $D$ 内解析且不恒为常数，则 $|f|$ 在 $D$ 内<strong>没有局部最大值</strong>。若 $D$ 有界、$f$ 在闭包上连续，则 $|f|$ 的最大值一定在边界 $\partial D$ 上取到。</p>
+  <div class="proof">
+    <p>反设 $|f|$ 在 $a\in D$ 取到局部最大值 $M=|f(a)|$。取足够小的 $r$，使圆盘 $|z-a|\le r\subset D$ 且 $|f(z)|\le M$。由均值性质：</p>
+    <script type="text/x-tex" data-display="1">M=|f(a)|=\left|\frac{1}{2\pi}\int_0^{2\pi}f(a+re^{i\theta})\,\mathrm{d}\theta\right|\le\frac{1}{2\pi}\int_0^{2\pi}|f(a+re^{i\theta})|\,\mathrm{d}\theta\le M.</script>
+    <p>两端都等于 $M$，所以中间的不等式必须取等号。而 $|f(a+re^{i\theta})|\le M$ 且连续，平均值要等于 $M$，只能处处 $|f(a+re^{i\theta})|=M$。对每个足够小的 $r$ 都如此，说明 $|f|$ 在 $a$ 的一个邻域内恒等于 $M$。</p>
+    <p>模恒为常数的解析函数必为常数（习题 B1），于是 $f$ 在 $a$ 的邻域内是常数；由恒等定理，$f$ 在 $D$ 上恒为常数，与假设矛盾。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理的几何图像很好记：<strong>解析函数的模像一张绷紧的鼓面，最高点只能在边缘。</strong>你不可能在内部找到一个「孤峰」——只要内部有一点比周围都高，函数就被迫在整个区域里是常数。</p>
+
+<p>两个直接推论：</p>
+
+<ul>
+  <li><strong>最小模原理：</strong>若 $f$ 在 $D$ 内解析且没有零点，则 $|f|$ 也没有局部最小值（对 $1/f$ 用最大模原理）。所以一个解析函数如果有「内部的谷」，谷底必须是零点。</li>
+  <li><strong>Schwarz 引理：</strong>若 $f$ 在单位圆盘内解析、$|f(z)|\le1$、$f(0)=0$，则 $|f(z)|\le|z|$ 且 $|f'(0)|\le1$。等号成立时 $f$ 是一个旋转。这条引理是复分析里所有「刚性估计」的起点。</li>
+</ul>
+
+<h3>工程版：Bode 图上的峰，是极点的影子</h3>
+
+<p>把最大模原理用在传递函数上，会得到一个非常有用的结论。设 $G(s)$ 是严格真有理函数（分母次数大于分子次数）、所有极点在左半平面。则 $G$ 在闭右半平面解析，且在 $|s|\to\infty$ 时 $|G(s)|\to0$。对右半平面的大半圆用最大模原理，再令半径趋于无穷，得到</p>
+
+<script type="text/x-tex" data-display="1">\sup_{\operatorname{Re}s&gt;0}|G(s)|=\sup_{\omega\in\mathbb{R}}|G(j\omega)|.</script>
+
+<p>左边叫 $G$ 的 $H^\infty$ 范数，右边是 Bode 幅频曲线的最高点。<strong>所以「系统在右半平面里最坏能放大多少」完全由虚轴上的频响决定</strong>；反过来，Bode 图上如果出现一个峰，那个峰一定不是「凭空长出来的」——它是某个靠近虚轴的极点投在边界上的影子。</p>
+
+<p>拿第 8 节的系统算一下：$G(s)=\dfrac{36}{s^2+5.4s+36}$，$\zeta=0.45$。共振峰在 $r=\sqrt{1-2\zeta^2}=0.7714$（即 $\omega=4.628\ \text{rad/s}$），峰值为</p>
+
+<script type="text/x-tex" data-display="1">|G|_{\max}=\frac{1}{2\zeta\sqrt{1-\zeta^2}}=\frac{1}{0.9\times0.8930}=1.2442.</script>
+
+<p>也就是说，这个系统对某个频率的正弦输入最多放大 $24.4\%$，而这个最大值在右半平面里也不会被超过。若 $\zeta$ 降到 $0.1$，峰值变成 $5.03$——同样的直流增益，只因为极点更靠近虚轴，峰就高了四倍。<strong>「极点离虚轴多近」与「频响峰多高」是同一件事的两种度量。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>最大模原理要求区域有界，或者函数在无穷远处衰减</div>
+  <p>$e^z$ 在右半平面解析，在虚轴上 $|e^{j\omega}|=1$，可在右半平面里它无界（沿正实轴 $e^x\to\infty$）。所以「边界有界 ⇒ 内部有界」对无界区域<strong>不成立</strong>，除非函数在无穷远处衰减。这就是为什么上述结论要求 $G$ 严格真：分子次数不低于分母时，$|G|\to|D|\ne0$，必须把无穷远点单独算进边界。</p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>保角映射：局部只是旋转加伸缩</h2>
+
+<h3>一句话证明</h3>
+
+<p>第 4 节说 CR 方程的几何含义是「雅可比矩阵是复数乘法」。现在把它写成定理。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 解析 ⇒ 保角 <em>CONFORMALITY</em></div>
+  <p>设 $f$ 在 $z_0$ 解析，且 $f'(z_0)\ne0$。则 $f$ 在 $z_0$ 处<strong>保角</strong>（conformal）：过 $z_0$ 的任意两条曲线，其夹角在像曲线处保持不变，且定向不变。</p>
+  <div class="proof">
+    <p>由复可微的定义，</p>
+    <script type="text/x-tex" data-display="1">f(z_0+h)=f(z_0)+f'(z_0)h+o(h).</script>
+    <p>写 $f'(z_0)=\rho e^{i\varphi}$（$\rho=|f'(z_0)|&gt;0$），$h=re^{i\theta}$。则像点的位移近似为</p>
+    <script type="text/x-tex" data-display="1">f(z_0+h)-f(z_0)\approx\rho r\,e^{i(\theta+\varphi)}.</script>
+    <p>长度乘 $\rho$，角度加 $\varphi$。两条曲线的切方向都加同一个 $\varphi$，所以它们的<strong>夹角之差</strong>不变；$\rho&gt;0$ 保证定向不变。</p>
+    <p>用雅可比矩阵看是同一件事：由 CR 方程，</p>
+    <script type="text/x-tex" data-display="1">J=\begin{pmatrix}u_x &amp; -v_x\\ v_x &amp; u_x\end{pmatrix}=u_x I+v_x\begin{pmatrix}0 &amp; -1\\ 1 &amp; 0\end{pmatrix}.</script>
+    <p>右边第二项是 $90^\circ$ 旋转矩阵。所以 $J$ 是一次旋转加伸缩，行列式 $u_x^2+v_x^2=|f'|^2&gt;0$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理是「解析」这个词的几何定义：<strong>解析 = 局部保角 = 局部旋转加伸缩</strong>。三件事在数学上等价（在导数非零处）。</p>
+
+<p>看两个例子。$f(z)=z^2$ 在 $z_0=1+i$ 处：$f'(z_0)=2+2i$，模 $2\sqrt2$，角 $45^\circ$。所以它把 $z_0$ 附近的一切「放大 $2\sqrt2$ 倍、逆时针转 $45^\circ$」，夹角当然不变。而在 $z_0=0$ 处 $f'(0)=0$，定理失效；实际发生的是角度翻倍：正实轴（$0^\circ$）与正虚轴（$90^\circ$）被映成一条直线上的两条相反射线（$0^\circ$ 与 $180^\circ$），夹角从 $90^\circ$ 变成 $180^\circ$。$f(z)=z^3$ 在原点把角度变成三倍，依此类推。</p>
+
+<p>$f(z)=e^z$ 的导数 $f'=e^z$ 从不为零，所以它在整个复平面上保角。它把竖直线 $x=a$ 映成以原点为心的圆（半径 $e^a$），把水平线 $y=b$ 映成从原点射出的射线（角度 $b$）。一个矩形网格被映成了「极坐标网格」——这就是为什么 $e^z$ 能把「带状区域」变成「扇形区域」，把「周期」变成「绕圈」。</p>
+
+<h3>Möbius 变换：把圆映成圆</h3>
+
+<p>形如</p>
+
+<script type="text/x-tex" data-display="1">w=\frac{az+b}{cz+d},\qquad ad-bc\ne0</script>
+
+<p>的映射叫 <strong>Möbius 变换</strong>（也叫分式线性变换）。它有一个漂亮的整体性质：<strong>把「广义圆」（圆或直线）映成广义圆</strong>，而且保角。直线可以看成过无穷远点的圆，所以「直线映成圆」这种第 3 节见过的现象，在 Möbius 变换里是通例而不是例外。</p>
+
+<p>工程上最著名的 Möbius 变换是<strong>史密斯圆图</strong>（Smith chart）。把归一化阻抗 $Z$ 映成反射系数</p>
+
+<script type="text/x-tex" data-display="1">\Gamma=\frac{Z-Z_0}{Z+Z_0}.</script>
+
+<p>这是一个 Möbius 变换：右半平面 $\operatorname{Re}Z&gt;0$（无源阻抗）被映到单位圆盘 $|\Gamma|&lt;1$；虚轴（纯电抗）映到单位圆的边界；等电阻线与等电抗线被映成两族正交的圆。雷达前端的 77 GHz 阻抗匹配、天线调谐，工程师手里那张密密麻麻的圆图，本质上就是这张复平面地图。<strong>「保角」在这里不是美学，是实用：两族曲线正交，才能用圆规和直尺读图。</strong></p>
+
+<p>另一个经典是 Joukowski 变换 $w=z+\dfrac{1}{z}$。它把 $z$ 平面上的圆映成机翼剖面形状（翼型），这是早期空气动力学的核心工具：在圆上算势流（简单），再用保角映射把结果搬回翼型（复杂）。因为解析映射保持调和函数不变，<strong>在简单区域解出的拉普拉斯方程，可以被保角映射「搬运」到任意复杂区域</strong>。这就是第 4 节那条「$u,v$ 调和」的工程价值。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>保角不等于保长，也不等于整体一一对应</div>
+  <p>保角只承诺<strong>无穷小</strong>意义下的角度不变与长度按同一比例缩放；整体上它可以剧烈拉伸。$e^z$ 把一条窄带拉成一个大扇形，长度比例随位置变化。$z^2$ 在原点不保角，也不是一一的（二对一）。所以「保角」是一个局部性质：谈论它必须先指定「在哪一点」，还要检查那一点的导数是否为零。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>美在哪：边界与局部的镜像</h2>
+
+<p>现在把整单元的两条主线并排放好。</p>
+
+<p><strong>泰勒的方向是「局部 → 整体」：</strong>一个解析函数在 $a$ 点的全部导数 $f(a),f'(a),f''(a),\ldots$ 决定了它在 $a$ 附近（收敛圆盘内）的每一个值。你在一个点上量无穷多次，就能重建一整片区域。</p>
+
+<p><strong>Cauchy 的方向是「边界 → 内部」：</strong>一个解析函数在围道 $\gamma$ 上的全部值，决定了它在 $\gamma$ 内部的每一个值。你沿着边界走一圈，就能算出内部任意一点。</p>
+
+<p>这两个方向看起来正好相反：一个从一个点向外扩，一个从外圈向内收。很多人把它们当作两个独立的奇迹。其实它们是同一个恒等式的两种读法。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：不是两个奇迹，是一个积分</div>
+
+  <p>把 Cauchy 导数公式抄下来：</p>
+
+  <script type="text/x-tex" data-display="1">f^{(n)}(a)=\frac{n!}{2\pi i}\oint_\gamma\frac{f(z)}{(z-a)^{n+1}}\,\mathrm{d}z.</script>
+
+  <p>左边是「$a$ 点的局部数据」，右边是「边界 $\gamma$ 上的积分」。所以泰勒系数</p>
+
+  <script type="text/x-tex" data-display="1">c_n=\frac{f^{(n)}(a)}{n!}=\frac{1}{2\pi i}\oint_\gamma\frac{f(z)}{(z-a)^{n+1}}\,\mathrm{d}z</script>
+
+  <p>本身就是边界积分。<strong>「局部决定整体」里的那份局部数据，恰恰是「边界决定内部」里的那份边界数据算出来的。</strong>两条路不是平行线，它们在每一点上都重合。</p>
+
+  <p>更准确地说，Taylor 展开的证明（第 7 节）用的正是 Cauchy 公式；而 Cauchy 公式又可以用「$1/(z-a)$ 的积分」与「$f$ 在 $a$ 连续」两步推出。整个复分析的刚性，就建立在这一个积分上。</p>
+
+  <div class="theorem">
+    <div class="head">定理 · 恒等定理 <em>IDENTITY THEOREM</em></div>
+    <p>设 $f$ 在区域 $D$ 内解析。若 $f$ 在 $D$ 内一个以 $a$ 为聚点的点集上为零，则 $f$ 在 $D$ 上恒为零。</p>
+    <div class="proof">
+      <p>把 $f$ 在 $a$ 处展开成 Taylor 级数。若系数不全为零，设 $m$ 是第一个非零系数的下标，则 $f(z)=(z-a)^m g(z)$，其中 $g$ 在 $a$ 解析且 $g(a)\ne0$。由连续性，$g$ 在 $a$ 的某个小圆盘内不为零，于是 $f$ 在该圆盘内只有 $z=a$ 一个零点——这与「$a$ 是零点的聚点」矛盾。</p>
+      <p>所以所有系数为零，$f$ 在 $a$ 的某个圆盘内恒为零。令 $S$ 为 $D$ 中使 $f$ 及其所有导数都为零的点集。上面的论证说明 $S$ 是开集；由连续性 $S$ 又是闭集；$D$ 连通且 $S$ 非空，故 $S=D$，$f\equiv0$。</p>
+      <span class="qed">∎</span>
+    </div>
+  </div>
+
+  <p>恒等定理是「局部决定整体」的极端版本：只要在一个有聚点的小集合上相等，两个解析函数就<strong>处处</strong>相等。</p>
+
+  <p>对比实函数，就知道这件事有多特殊。存在这样的 $C^\infty$ 函数：在 $[-1,1]$ 上恒为零，在 $[2,3]$ 上恒为 $1$，中间平滑过渡。它在整条实轴上无限可微，却可以在一个区间上「死掉」又在另一个区间上「活过来」。解析函数绝不允许这种自由——<strong>解析性不是「更光滑」，而是「没有任何局部自由」。</strong></p>
+
+  <p>这就是本单元标题里「美」的真实内容。它不是「复数的公式很好看」，而是：<strong>一个局部条件（复可微）强到足以锁死全局，而解锁的钥匙（极点）又恰好是工程里最熟悉的那个对象。</strong>数学里很少有比这更干净的「局部与整体的对偶」：泰勒说「一点足够」，Cauchy 说「一圈足够」，恒等定理说「一小段足够」——三种「足够」，同一个原因。</p>
+
+  <p>工程上，这份刚性有一个非常实际的后果：<strong>你不可能只改一个频段的传递函数而不影响其他频段。</strong>想让某个频段更陡、更平、更安静，就必须动极点零点；而动一个极点，整条曲线都会跟着变。这不是控制器调参的「手感问题」，是解析函数的结构性约束。反过来，它也给了你一个承诺：只要在边界上把频响测得足够准（幅频与相频一起，也就是完整的 $G(j\omega)$），右半平面里的 $G(s)$ 就被唯一确定——这就是系统辨识（system identification）之所以可能的数学根据。注意「只测幅频」是不够的：第 14 节的非最小相位零点就是幅频相同、相频不同的反例。</p>
+</div>
+
+<h2 id="s14"><span class="num">14</span>工程现场：极点、零点与噪声带宽</h2>
+
+<p>这一节把前面的几何翻译成三份工程文件：一份是控制性能的验收表，一份是滤波器的零极点配置单，一份是噪声预算。三份文件的语言不同，底层都是同一张复平面地图。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">⚙</span>应用一 · 极点位置就是控制性能</div>
+
+  <p>还是那辆车，$G(s)=\dfrac{36}{s^2+5.4s+36}$，$\omega_n=6.0\ \text{rad/s}$、$\zeta=0.45$。把第 8 节的三份档案翻译成验收指标：</p>
+
+  <table>
+    <thead><tr><th style="width:30%">极点参数</th><th style="width:26%">几何量</th><th>时域指标</th></tr></thead>
+    <tbody>
+      <tr><td>实部 $\sigma=-\zeta\omega_n$</td><td>到虚轴的距离 $2.70$</td><td>包络时间常数 $1/\sigma=0.370\ \text{s}$；$\pm2\%$ 调节时间 $\approx4/\sigma=1.48\ \text{s}$</td></tr>
+      <tr><td>虚部 $\omega_d=\omega_n\sqrt{1-\zeta^2}$</td><td>到实轴的高度 $5.358$</td><td>阻尼振荡周期 $2\pi/\omega_d=1.173\ \text{s}$；峰值时间 $\pi/\omega_d=0.586\ \text{s}$</td></tr>
+      <tr><td>夹角 $\theta$（与负实轴）</td><td>$\cos\theta=\zeta=0.45$</td><td>超调 $e^{-\pi\cot\theta}=e^{-\pi\zeta/\sqrt{1-\zeta^2}}=20.5\%$</td></tr>
+      <tr><td>模 $|p|=\omega_n$</td><td>到原点的距离 $6.0$</td><td>时间尺度：所有时间指标都 $\propto1/\omega_n$</td></tr>
+    </tbody>
+  </table>
+
+  <p>这张表说明了一件在调参时非常实用的事：<strong>复平面上的三种曲线，对应三种「只动一个指标」的调参方向。</strong></p>
+
+  <ul>
+    <li><strong>竖直线</strong>（$\sigma$ 固定）：调节时间不变，阻尼振荡频率变。极点上下移动，快慢不变、振法变。</li>
+    <li><strong>从原点出发的射线</strong>（$\theta$ 固定，即 $\zeta$ 固定）：超调不变。沿射线向外移，只是把同一条响应曲线按时间压缩。</li>
+    <li><strong>以原点为心的圆</strong>（$\omega_n$ 固定）：把极点沿圆移动，$\omega_n$ 不变、$\zeta$ 变——超调变，调节时间也随 $\zeta$ 变（$\zeta$ 越小，实部越小，收得越慢）。</li>
+  </ul>
+
+  <p>拿一组具体数字对比。如果把阻尼从 $\zeta=0.45$ 提到 $0.7$（$\omega_n$ 仍是 $6$），极点到 $-4.2\pm4.285i$：</p>
+
+  <table>
+    <thead><tr><th>指标</th><th>$\zeta=0.45$</th><th>$\zeta=0.70$</th><th>变化</th></tr></thead>
+    <tbody>
+      <tr><td>极点</td><td>$-2.70\pm5.358i$</td><td>$-4.20\pm4.285i$</td><td>左移、下移</td></tr>
+      <tr><td>超调 $M_p$</td><td class="num">$20.5\%$</td><td class="num">$4.6\%$</td><td>降为约 $1/4$</td></tr>
+      <tr><td>峰值时间 $t_p$</td><td class="num">$0.586\ \text{s}$</td><td class="num">$0.733\ \text{s}$</td><td>变慢 $25\%$</td></tr>
+      <tr><td>调节时间 $t_s$（$\pm2\%$）</td><td class="num">$1.48\ \text{s}$</td><td class="num">$0.95\ \text{s}$</td><td>反而更快</td></tr>
+    </tbody>
+  </table>
+
+  <p>为什么「更稳」反而「调节更快」？因为 $\omega_n$ 固定时，提高 $\zeta$ 把极点往左推（$\sigma$ 从 $2.7$ 增到 $4.2$），包络衰减更快；同时把极点往下拉（$\omega_d$ 从 $5.36$ 降到 $4.28$），振荡变慢。两个效应叠加：第一次到峰值更晚，但整个振荡衰减得更快。这正是「极点地图」比「试曲线」强的地方——你能同时看到两个方向的变化，而不是只看到一条曲线。</p>
+
+  <p>反过来，极点跑到右半平面会怎样？取一个极点在 $+0.8$，对应的模态是 $e^{0.8t}$，每 $\ln2/0.8=0.87\ \text{s}$ 幅值翻一倍。车上这意味着横摆角速度在驾驶员还没反应过来之前就发散了。所以「极点必须在左半平面」不是数学洁癖，是<strong>「扰动会不会自己长大」</strong>这条工程底线。</p>
+</div>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,2.8], "y":[0,1.32], "w":540, "h":340, "grid":1,
+  "xlabel":"t / s", "ylabel":"y(t)", "title":"同一个系统的阶跃响应：过冲 20.5%，峰值在 0.586 s",
+  "legend":0,
+  "series":[
+    {"fn":"1-exp(-2.7*x)*(cos(5.3582*x)+(2.7/5.3582)*sin(5.3582*x))", "color":"crimson", "width":2.2},
+    {"fn":"1", "color":"muted", "dash":1, "width":1.2},
+    {"seg":[[0.5863,1],[0.5863,1.2054]], "color":"muted", "dash":1, "width":1},
+    {"points":[[0.5863,1.2054]], "mark":"dot", "color":"gold", "size":4},
+    {"text":[0.72,1.25,"峰值 1.205"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[0.64,0.87,"t_p = 0.586 s"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[0.08,1.02,"1"], "color":"muted", "size":10}
+  ]
+}
+</script></div>
+
+<p>图里那条红线就是 $y(t)=1+2\operatorname{Re}(Ae^{pt})$（$A=-0.5+0.252i$，$p=-2.7+5.358i$）的图像，而 $p$ 的位置由第 8 节的图给出。两张图是同一件事的两种画法：一张画「原因」（极点在哪儿），一张画「结果」（曲线怎么走）。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">⚙</span>应用二 · 滤波器的零极点配置：用几何读增益</div>
+
+  <p>对一个有理传递函数，把 $s=j\omega$ 代进去，模可以写成「到零点的距离之积除以到极点的距离之积」：</p>
+
+  <script type="text/x-tex" data-display="1">|H(j\omega)|=\frac{\prod_k|j\omega-z_k|}{\prod_k|j\omega-p_k|}\quad(\text{差一个常数因子}).</script>
+
+  <p>这就是零极点设计的全部直觉：<strong>零点把曲线往下拉，极点把曲线往上抬；离虚轴越近，拉/抬得越狠。</strong>设计滤波器，就是在地图上摆放这些点。</p>
+
+  <p>先看一个具体的陷波器（notch filter）。某车型的轮速信号上叠了一个 $42\ \text{Hz}$ 的传动系扭振，要把它滤掉又不能影响旁边的频率。取</p>
+
+  <script type="text/x-tex" data-display="1">H(s)=\frac{s^2+\omega_0^2}{s^2+2\zeta\omega_0 s+\omega_0^2},\qquad \omega_0=2\pi\cdot42=263.89,\ \zeta=0.1.</script>
+
+  <p>分子在 $s=\pm i\omega_0$ 处为零，也就是在虚轴上的 $\pm263.89i$ 各放一个零点；分母的极点在</p>
+
+  <script type="text/x-tex" data-display="1">p=-\zeta\omega_0\pm i\omega_0\sqrt{1-\zeta^2}=-26.39\pm262.57i.</script>
+
+  <p>于是在 $\omega=263.89\ \text{rad/s}$（正好 $42\ \text{Hz}$）处，$|H|=0$：这个频率被<strong>精确地</strong>抹掉，不是「衰减 $40\ \text{dB}$」，是数学上的零。而极点离虚轴只有 $26.39$，所以零点两侧的增益迅速回升。$-3\ \text{dB}$ 带宽约为</p>
+
+  <script type="text/x-tex" data-display="1">\Delta f\approx2\zeta f_0=2\times0.1\times42=8.4\ \text{Hz},</script>
+
+  <p>即从 $37.8\ \text{Hz}$ 到 $46.2\ \text{Hz}$ 被压下去，品质因数 $Q=1/(2\zeta)=5$。想让陷波更窄，就把 $\zeta$ 调小（极点更靠近零点）；但极点越靠近虚轴，陷波器自身的振铃越长、群延迟越大，而且一旦扭振频率随转速漂移，窄陷波就会「打偏」。工程上常见的折中是 $\zeta=0.05\sim0.2$，再配一个自适应陷波（用转速估计 $\omega_0$ 并实时移动零点）。</p>
+
+  <div class="demo">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.25,0.55], "y":[-1.2,1.2], "w":336, "h":420, "grid":0, "axis":0,
+  "title":"陷波器：零点钉在虚轴上，极点稍向左",
+  "legend":0,
+  "series":[
+    {"seg":[[0,-1.12],[0,1.12]], "color":"muted", "width":1.2},
+    {"seg":[[-1.2,0],[0.5,0]], "color":"muted", "width":1.2},
+    {"points":[[0,1],[0,-1]], "mark":"open", "color":"crimson", "size":5},
+    {"points":[[-0.1,0.995],[-0.1,-0.995]], "mark":"x", "color":"teal", "size":5},
+    {"text":[0.07,1.06,"零点 ±i"], "color":"crimson", "size":9.5, "anchor":"start"},
+    {"text":[-1.18,0.52,"极点 −0.1 ± 0.995i"], "color":"teal", "size":9.5, "anchor":"start"},
+    {"text":[0.5,-0.12,"Re"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-1.18,1.14,"Im"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+    <div class="readout">
+      <p style="margin-top:0"><strong>读图：</strong>横轴 Re，纵轴 Im。红圈是零点，正好落在虚轴上 $s=\pm i$（已按 $\omega_0$ 归一化）；青叉是极点，在 $s=-0.1\pm0.995i$。</p>
+      <p>在 $s=j$ 处，到零点的距离是 $0$，所以 $|H|=0$。这就是「陷波」的几何解释：<em>零点是地图上的一个洞，虚轴从洞上经过，那个频率就被吞掉了。</em></p>
+      <p>极点离虚轴只有 $0.1$（归一化单位），所以洞的两侧增益回升很快；$\zeta$ 就是「极点离虚轴多远」的度量。</p>
+    </div>
+  </div>
+
+  <p>再看低通。二阶 Butterworth 低通的分母是 $s^2+\sqrt2\omega_c s+\omega_c^2$，极点在一对固定的角度上：</p>
+
+  <script type="text/x-tex" data-display="1">p=\omega_c e^{\pm i3\pi/4}=-0.7071\omega_c\pm0.7071\omega_c i\qquad(\zeta=1/\sqrt2).</script>
+
+  <p>取 $f_c=100\ \text{Hz}$，$\omega_c=628.3$，极点就是 $-444.2\pm444.2i$。这两个点决定了三件事：$-3\ \text{dB}$ 点在 $100\ \text{Hz}$；高频以 $-40\ \text{dB/dec}$ 下降（两个极点，每个贡献 $-20$）；通带内最平（$\zeta=1/\sqrt2$ 正好是 Butterworth 的极点角，也就是「最大平坦」的那个阻尼）。<strong>「$-40\ \text{dB/dec}$」这种指标，本质上是「数一数右半平面有几个极点」。</strong></p>
+
+  <p>最后说一个容易忽略的几何事实：把零点放在左半平面还是右半平面，<strong>幅频完全一样</strong>。因为 $|j\omega+a|=|j\omega-a|$，两者到虚轴的距离相同。区别只在相位。这类系统叫<strong>非最小相位</strong>（non-minimum phase）系统。它提醒我们：只看 Bode 幅频是不够的，相位里藏着零点的左右之分；而相位又决定了闭环稳定性。这是 u13 的相位裕度在复平面上的根源。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">⚙</span>应用三 · 噪声带宽：π 在工程里出现的地方</div>
+
+  <p>第 10 节算出的 $\displaystyle\int_{-\infty}^{\infty}\frac{\mathrm{d}x}{1+x^2}=\pi$，在工程里最常出现的地方是<strong>噪声带宽</strong>。一阶低通的传递函数是 $H(s)=\dfrac{1}{1+\tau s}$，频率响应 $H(j\omega)=\dfrac{1}{1+j\omega\tau}$，于是</p>
+
+  <script type="text/x-tex" data-display="1">|H(j\omega)|^2=\frac{1}{1+\omega^2\tau^2}.</script>
+
+  <p>白噪声的功率谱密度是 $N_0$（单位 $\text{V}^2/\text{Hz}$），通过滤波器后的总噪声功率是「功率谱 × 等效噪声带宽」。等效噪声带宽（ENBW）的定义与计算是</p>
+
+  <script type="text/x-tex" data-display="1">B_n=\frac{1}{2\pi}\int_0^{\infty}|H(j\omega)|^2\,\mathrm{d}\omega
+  =\frac{1}{2\pi\tau}\int_0^{\infty}\frac{\mathrm{d}x}{1+x^2}
+  =\frac{1}{2\pi\tau}\cdot\frac{\pi}{2}=\frac{1}{4\tau}.</script>
+
+  <p>取 $\tau=0.01\ \text{s}$（$-3\ \text{dB}$ 截止频率 $f_c=1/(2\pi\tau)=15.9\ \text{Hz}$）：</p>
+
+  <script type="text/x-tex" data-display="1">B_n=\frac{1}{4\times0.01}=25\ \text{Hz}.</script>
+
+  <p>注意 $B_n=25\ \text{Hz}$ 比 $f_c=15.9\ \text{Hz}$ 大了 $57\%$。如果噪声谱密度是 $N_0=10^{-4}\ \text{V}^2/\text{Hz}$，输出噪声功率是 $10^{-4}\times25=2.5\times10^{-3}\ \text{V}^2$，均方根 $50\ \text{mV}$。若误用 $f_c$ 去算，会得到 $1.59\times10^{-3}\ \text{V}^2$、均方根 $39.9\ \text{mV}$——<strong>只有正确值的 $64\%$，等于把噪声低估了 $36\%$</strong>。在轮速、电流采样这类信噪比敏感的通道上，这个误差足以让滤波器的参数选错。</p>
+
+  <p>对高阶滤波器，被积函数变成 $\dfrac{1}{|D(j\omega)|^2}$，分母是 $2n$ 次多项式；部分分式不好拆，但留数定理照常工作——把上半平面的极点找出来，算留数，乘 $2\pi i$。这就是为什么第 10 节那个「$\pi$」不是数学游戏：<strong>它是每一个一阶 RC 滤波器噪声预算里的常数。</strong></p>
+</div>
+
+<h2 id="s15"><span class="num">15</span>LAB：用 numpy 看见映射与边界</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 网格的像、保角角、Cauchy 平均、留数算 π</div>
+
+  <p>目标有四件事：① 用数值验证 $z\mapsto z^2$ 与 $z\mapsto1/z$ 把直线变成什么；② 量一量保角映射在 $z_0\ne0$ 与 $z_0=0$ 处的夹角；③ 用圆上平均验证 Cauchy 积分公式，并看它的收敛速度；④ 用半圆围道验证 $\int_{-\infty}^{\infty}\frac{\mathrm{d}x}{1+x^2}=\pi$。全部只用 numpy，不需要 matplotlib。</p>
+
+  <p><strong>第一段：$z^2$ 把 $x=1$ 变成抛物线。</strong>理论结果是 $u=1-\dfrac{v^2}{4}$。取 $t=-1,-0.5,0,0.5,1$ 五个点，算出 $w=(1+it)^2$，再与理论值比较：</p>
+
+<pre><code>import numpy as np
+
+# z -> z^2: 竖直线 x = 1 的像应当满足 u = 1 - v^2/4
+t = np.linspace(-1.0, 1.0, 5)
+w = (1.0 + 1j*t)**2
+print("  u        v      1 - v^2/4")
+for u, v in zip(w.real, w.imag):
+    print("%7.4f %8.4f %8.4f" % (u, v, 1.0 - v*v/4.0))
+print("max |u - (1 - v^2/4)| =",
+      np.max(np.abs(w.real - (1.0 - w.imag**2/4.0))))
+
+# z -> 1/z: 竖直线 x = 1 的像应当满足 (u-0.5)^2 + v^2 = 1/4
+t = np.linspace(-2.0, 2.0, 5)
+w = 1.0/(1.0 + 1j*t)
+print("  u        v     (u-0.5)^2 + v^2")
+for u, v in zip(w.real, w.imag):
+    print("%7.4f %8.4f %8.4f" % (u, v, (u-0.5)**2 + v*v))
+print("max |(u-1/2)^2 + v^2 - 1/4| =",
+      np.max(np.abs((w.real-0.5)**2 + w.imag**2 - 0.25)))
+</code></pre>
+
+  <p><strong>预期输出</strong>（最后两行的 $0.0$ 是精确的零，不是四舍五入）：</p>
+
+<pre><code>  u        v      1 - v^2/4
+ 0.0000  -2.0000   0.0000
+ 0.7500  -1.0000   0.7500
+ 1.0000   0.0000   1.0000
+ 0.7500   1.0000   0.7500
+ 0.0000   2.0000   0.0000
+max |u - (1 - v^2/4)| = 0.0
+  u        v     (u-0.5)^2 + v^2
+ 0.2000   0.4000   0.2500
+ 0.5000   0.5000   0.2500
+ 1.0000   0.0000   0.2500
+ 0.5000  -0.5000   0.2500
+ 0.2000  -0.4000   0.2500
+max |(u-1/2)^2 + v^2 - 1/4| = 0.0
+</code></pre>
+
+  <p>读法：第一张表里 $u$ 与 $1-v^2/4$ 每一行都相等，说明「竖线映成抛物线」不是一个近似，而是恒等式。第二张表里 $(u-\tfrac12)^2+v^2$ 恒为 $0.25$，说明「竖线映成圆」也是恒等式，圆心 $(0.5,0)$、半径 $0.5$。数值在这里的作用不是「算近似」，而是<strong>用五个点确认一条恒等式</strong>——如果公式写错了，任何一行都会露馅。</p>
+
+  <p><strong>第二段：夹角。</strong>在 $z_0$ 处取两个方向 $h$ 与 $ih$（夹角 $90^\circ$），看它们在像里的夹角。$z_0=1+i$ 时应当保持 $90^\circ$；$z_0=0$ 时 $z^2$ 把角度翻倍，应当得到 $180^\circ$：</p>
+
+<pre><code>h = 1e-6
+for z0 in (1+1j, 0+0j):
+    d1 = (z0+h)**2 - z0**2
+    d2 = (z0+1j*h)**2 - z0**2
+    print("z0 =", z0,
+          " 两条方向的像的夹角 =", abs(np.angle(d1/d2)))
+</code></pre>
+
+<p><strong>预期输出：</strong></p>
+
+<pre><code>z0 = (1+1j)  两条方向的像的夹角 = 1.5707968268392218
+z0 = 0j  两条方向的像的夹角 = 3.141592653589793
+</code></pre>
+
+  <p>第一行是 $\pi/2$（差 $10^{-7}$ 来自 $h$ 有限大），第二行是 $\pi$。注意这里只用了<strong>差商</strong>，没有用任何「保角」的理论；夹角是测出来的。这就是「数值实验验证几何直觉」的标准做法：先用 $h=10^{-6}$ 看趋势，再缩小 $h$ 看是否收敛到理论值。</p>
+
+  <p><strong>第三段：Cauchy 积分公式。</strong>对 $f(z)=e^z$、圆心 $a=0.5+0.3i$、半径 $1$，圆上平均应当等于 $f(a)$。用 $N$ 个等分点做梯形和（对周期解析函数，这就是谱精度的积分）：</p>
+
+<pre><code>def circle_mean(f, a, r, N):
+    th = 2*np.pi*np.arange(N)/N
+    return np.mean(f(a + r*np.exp(1j*th)))
+
+a = 0.5 + 0.3j
+print("N     |估计 - e^a|")
+for N in (4, 8, 16, 32):
+    est = circle_mean(np.exp, a, 1.0, N)
+    print("%3d   %.3e" % (N, abs(est - np.exp(a))))
+
+# 反例：圆内另有一个奇点，公式应当失效
+g = lambda z: 1.0/(z - 0.2)
+m = circle_mean(g, 0.0, 1.0, 4096)
+print("圆上平均的实部 = %.2e" % m.real)
+print("f(0) =", g(0.0))
+</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+
+<pre><code>N     |估计 - e^a|
+  4   6.874e-02
+  8   4.089e-05
+ 16   7.877e-14
+ 32   2.289e-16
+圆上平均的实部 = -5.55e-17
+f(0) = -5.0
+</code></pre>
+
+  <p>三个读数，每个都值一段解释。</p>
+
+  <p><strong>其一，误差下降得快得离谱。</strong>每把 $N$ 翻一倍，误差从 $10^{-2}$ 掉到 $10^{-5}$、$10^{-14}$、$10^{-16}$。这不是普通的「步长减半误差减半」，而是<strong>指数收敛</strong>：梯形法对周期解析函数的误差按 $e^{-cN}$ 下降。原因是 $e^z$ 在圆内解析、在圆上没有奇点，被积函数在复平面上「足够光滑」。这也解释了为什么工程上做圆周积分只要几十个点就够：<em>解析性就是精度。</em></p>
+
+  <p><strong>其二，16 个点就打到 $10^{-13}$。</strong>这正是第 6 节公式的威力：它不是一个「近似公式」，而是恒等式；数值误差只来自离散求和。第 32 个点时误差 $2.3\times10^{-16}$ 已经碰到双精度机器 epsilon（约 $2.2\times10^{-16}$），再增加点也不会更好。</p>
+
+  <p><strong>其三，反例的结果是 $0$，不是 $-5$。</strong>对 $g(z)=1/(z-0.2)$，圆心 $0$ 在单位圆内，但奇点 $0.2$ 也在圆内，所以 Cauchy 公式的前提不成立，$g(0)=-5$ 当然不等于圆上平均。可平均为什么恰好是 $0$？记 $h(z)=g(z)/z$，它在圆内有两个奇点 $0$ 与 $0.2$，由留数定理：</p>
+
+  <script type="text/x-tex" data-display="1">\frac{1}{2\pi}\int_0^{2\pi}g(re^{i\theta})\,\mathrm{d}\theta
+  =\operatorname{Res}(h,0.2)+\operatorname{Res}(h,0)=5-5=0.</script>
+
+  <p>两个留数一正一负，正好抵消。这个「失败」比成功更有教育意义：<strong>它告诉你公式为什么需要「圆内解析」这个条件，也告诉你条件被破坏时，误差不是随机的，而是另一个留数。</strong></p>
+
+  <p><strong>第四段：留数算 π。</strong>取 $R=10$，分别算实轴段与上半大圆弧的积分，看它们相加是否等于 $\pi$：</p>
+
+<pre><code>R = 10.0
+x = np.linspace(-R, R, 400001)
+real = np.trapezoid(1/(1+x*x), x)
+
+th = np.linspace(0, np.pi, 400001)
+z = R*np.exp(1j*th)
+arc = np.trapezoid(1/(1+z*z)*(1j*R*np.exp(1j*th)), th)
+
+print("实轴积分   = %.9f" % real)
+print("大圆弧积分 = %.9f" % arc.real)
+print("两者之和   = %.9f" % (real + arc.real))
+print("2*pi*i*Res = %.9f" % np.pi)
+</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+
+<pre><code>实轴积分   = 2.942255349
+大圆弧积分 = 0.199337305
+两者之和   = 3.141592654
+2*pi*i*Res = 3.141592654
+</code></pre>
+
+  <p>实轴段只有 $2.9423$，离 $\pi$ 差 $0.1993$；大圆弧补上的正好是 $0.1993$，两者相加精确到小数点后九位。这不是数值巧合，而是留数定理的等式：$\oint=2\pi i\cdot\frac{1}{2i}=\pi$。同时它也验证了第 10 节的 ML 估计：$R=10$ 时弧上积分约 $2/R=0.2$，与实测的 $0.1993$ 吻合；$R$ 增大十倍，弧的贡献就缩小十倍。</p>
+
+  <p><strong>自己动手改三处：</strong>① 把第一段的 $x=1$ 改成 $x=0.5$，验证 $u=0.25-v^2$，并注意 $a$ 变小后抛物线张得更开；② 把第二段的 $z_0$ 换成 $2+i$，看夹角是否仍是 $\pi/2$——理论上只要 $z_0\ne0$ 就保角；③ 把第四段的 $R$ 改成 $100$，观察实轴积分逼近 $\pi$ 的速度（误差 $\approx2/R$），再用 $R=1000$ 确认。</p>
+</div>
+
+<h2 id="s16"><span class="num">16</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 计算 $z=\dfrac{3+4i}{1-2i}$，写出它的实部、虚部、模与主辐角。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>分子分母同乘 $1+2i$：</p>
+      <p>$z=\dfrac{(3+4i)(1+2i)}{(1-2i)(1+2i)}=\dfrac{3+6i+4i+8i^2}{1+4}=\dfrac{-5+10i}{5}=-1+2i.$</p>
+      <p>所以 $\operatorname{Re}z=-1$、$\operatorname{Im}z=2$、$|z|=\sqrt{1+4}=\sqrt5\approx2.236$。主辐角在第二象限：$\operatorname{Arg}z=\pi-\arctan2=3.1416-1.1071=2.0344\ \text{rad}\approx116.57^\circ$。</p>
+      <p>验算模：$|3+4i|=5$、$|1-2i|=\sqrt5$，所以 $|z|=5/\sqrt5=\sqrt5$ ✓。验算辐角：$\arg(3+4i)=0.9273$，$\arg(1-2i)=-1.1071$，相减得 $2.0344$ ✓。</p>
+      <p><strong>要点：</strong>除法一律「乘共轭」，因为它把分母变成 $|1-2i|^2=5$ 这个实数；模可以最后用「模相除」快速验算。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 用 Cauchy–Riemann 方程判断 $f(z)=e^z$ 与 $f(z)=z\bar z$ 的解析性，并求 $e^z$ 的导数。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>$e^z$：</strong>$u=e^x\cos y$、$v=e^x\sin y$。于是 $u_x=e^x\cos y=v_y$，$u_y=-e^x\sin y=-v_x$，CR 处处成立，且 $u,v$ 是 $C^1$，所以 $e^z$ 是整函数。导数</p>
+      <p>$f'=u_x+iv_x=e^x\cos y+ie^x\sin y=e^z.$</p>
+      <p><strong>$z\bar z=|z|^2=x^2+y^2$：</strong>$u=x^2+y^2$、$v=0$。CR 要求 $u_x=v_y$ 即 $2x=0$，$u_y=-v_x$ 即 $2y=0$，只有 $z=0$ 同时满足。所以它在 $0$ 处可微（导数为 $0$），但在任何邻域内都不解析。</p>
+      <p><strong>要点：</strong>「在某点满足 CR」和「在该点解析」是两件事。解析要求在一个<strong>邻域</strong>内处处可微；$|z|^2$ 只在孤立的一点满足 CR，所以它不是解析函数。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $f$ 在区域 $D$ 内解析，且 $|f|$ 在 $D$ 内为常数。证明 $f$ 在 $D$ 内为常数。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>设 $|f|^2=u^2+v^2=C$。若 $C=0$，则 $u=v=0$，$f\equiv0$，结论成立。</p>
+      <p>设 $C&gt;0$。对 $u^2+v^2=C$ 分别关于 $x,y$ 求偏导：</p>
+      <p>$uu_x+vv_x=0,\qquad uu_y+vv_y=0.$</p>
+      <p>用 CR 方程 $u_x=v_y$、$u_y=-v_x$ 把第一式改写为 $uu_x-vu_y=0$；第二式改写为 $u u_y+v u_x=0$。把这组关于 $(u_x,u_y)$ 的线性方程写成矩阵：</p>
+      <p>$\begin{pmatrix}u & -v\\ v & u\end{pmatrix}\begin{pmatrix}u_x\\ u_y\end{pmatrix}=\begin{pmatrix}0\\0\end{pmatrix}.$</p>
+      <p>系数矩阵的行列式是 $u^2+v^2=C\ne0$，所以只有零解：$u_x=u_y=0$。再由 CR 得 $v_x=v_y=0$。于是 $f'=u_x+iv_x=0$ 在 $D$ 内处处成立；$D$ 连通，故 $f$ 为常数。</p>
+      <p><strong>另证（更几何）：</strong>若 $f$ 非常数，解析函数把开集映成开集（开映射定理），而 $|f|$ 为常数意味着像落在一个圆上，不是开集，矛盾。</p>
+      <p><strong>要点：</strong>这个结论是最大模原理证明里「模恒为常数 ⇒ 函数为常数」那一步的依据，也是「解析函数不能停在一条水平线上」的严格版本。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $f(z)=\dfrac{z+1}{z^2(z-2)}$。指出所有奇点并分类，计算各点留数，再求 $\displaystyle\oint_{|z|=1}f(z)\,\mathrm{d}z$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>奇点：</strong>$z=0$ 是二阶极点（分母有 $z^2$，分子在 $0$ 处为 $1\ne0$）；$z=2$ 是一阶极点（分子在 $2$ 处为 $3\ne0$）。</p>
+      <p><strong>$z=2$ 的留数：</strong>$\operatorname{Res}(f,2)=\lim_{z\to2}(z-2)f(z)=\dfrac{2+1}{2^2}=\dfrac34.$</p>
+      <p><strong>$z=0$ 的留数：</strong>用二阶极点公式，$g(z)=(z+1)/(z-2)$，</p>
+      <p>$\operatorname{Res}(f,0)=g'(0)=\left.\dfrac{(z-2)-(z+1)}{(z-2)^2}\right|_{z=0}=\dfrac{-3}{4}.$</p>
+      <p><strong>围道积分：</strong>$|z|=1$ 内部只有 $z=0$，所以</p>
+      <p>$\displaystyle\oint_{|z|=1}f(z)\,\mathrm{d}z=2\pi i\left(-\frac34\right)=-\frac{3\pi i}{2}.$</p>
+      <p><strong>验算：</strong>两个留数之和为 $0$，与「$f$ 在 $\infty$ 处留数为 $0$」一致（$f\sim1/z^2$，$1/z$ 项系数为 $0$）。所以 $\operatorname{Res}(f,\infty)=0$，总和 $-\frac34+\frac34+0=0$ ✓。</p>
+      <p><strong>要点：</strong>先分类再算留数；二阶极点不能直接代 $z=0$，必须求一次导。围道只认「圈住了谁」，不认「离得多近」。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 求下列函数在 $z=0$ 处的 Taylor 级数收敛半径，并说明理由：① $\dfrac{1}{z^2+4}$；② $\dfrac{1}{z^2-3z+2}$；③ $\dfrac{e^z}{1-z}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>①</strong> 极点是 $z=\pm2i$，到原点的距离为 $2$，所以 $R=2$。展开式是 $\dfrac14\sum(-z^2/4)^n$，几何级数的公比 $|z^2/4|&lt;1$ 也给出 $|z|&lt;2$。</p>
+      <p><strong>②</strong> 分母 $=(z-1)(z-2)$，极点 $1,2$，最近的是 $1$，所以 $R=1$。注意 $z=2$ 更远，它不限制收敛半径；收敛圆盘 $|z|&lt;1$ 只碰到 $z=1$。</p>
+      <p><strong>③</strong> $e^z$ 是整函数，唯一的奇点是分母的 $z=1$，所以 $R=1$。</p>
+      <p><strong>要点：</strong>收敛半径不是「算出来的」，是「看出来的」——找离展开点最近的奇点。这也解释了为什么有理函数的 Taylor 系数经常呈现出「突然失效」的行为：不是系数算错了，是撞到了收敛圆的边。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用留数计算 $\displaystyle I=\int_0^{2\pi}\frac{\mathrm{d}\theta}{2+\cos\theta}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>换元。</strong>令 $z=e^{i\theta}$，则 $\mathrm{d}\theta=\dfrac{\mathrm{d}z}{iz}$，$\cos\theta=\dfrac{z+z^{-1}}{2}$。于是</p>
+      <script type="text/x-tex" data-display="1">I=\oint_{|z|=1}\frac{1}{2+\frac{z+z^{-1}}{2}}\cdot\frac{\mathrm{d}z}{iz}
+      =\frac{2}{i}\oint_{|z|=1}\frac{\mathrm{d}z}{z^2+4z+1}.</script>
+      <p><strong>找极点。</strong>$z^2+4z+1=0$ 的根是 $z=-2\pm\sqrt3$。其中 $z_1=-2+\sqrt3\approx-0.268$ 在单位圆内，$z_2=-2-\sqrt3\approx-3.732$ 在圆外。</p>
+      <p><strong>算留数。</strong>$z_1$ 是一阶极点，</p>
+      <p>$\operatorname{Res}\left(\frac{1}{z^2+4z+1},z_1\right)=\frac{1}{2z_1+4}=\frac{1}{2\sqrt3}.$</p>
+      <p><strong>代公式。</strong></p>
+      <p>$I=\frac{2}{i}\cdot2\pi i\cdot\frac{1}{2\sqrt3}=\frac{2\pi}{\sqrt3}\approx3.6276.$</p>
+      <p><strong>验算：</strong>被积函数在 $[0,2\pi]$ 上恒正，积分值应为正，$2\pi/\sqrt3&gt;0$ ✓。用 $400001$ 点的梯形和算得 $3.6275987$，与 $2\pi/\sqrt3$ 一致到小数点后九位。</p>
+      <p><strong>要点：</strong>三角积分的关键是「把 $\theta$ 换成 $z$，把单位圆当作围道」。$\mathrm{d}\theta=\mathrm{d}z/(iz)$ 里的 $1/z$ 会改变极点的阶数，必须重新分解分母，不能直接套 $\cos$ 的公式。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明：若 $f$ 在 $z_0$ 解析且 $f'(z_0)\ne0$，则 $f$ 在 $z_0$ 保角。再用这个证明解释 $z^2$ 在 $0$ 处为什么把直角变成平角。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>第一步：局部线性化。</strong>由复可微的定义，</p>
+      <p>$f(z_0+h)=f(z_0)+f'(z_0)h+o(h).$</p>
+      <p>设 $f'(z_0)=\rho e^{i\varphi}$，$\rho&gt;0$。取两条过 $z_0$ 的曲线 $\gamma_1,\gamma_2$，在 $z_0$ 处的切向量分别为 $h_1,h_2$（非零）。它们在像曲线处的切向量是 $f'(z_0)h_1$ 与 $f'(z_0)h_2$（差一个 $o(h)$）。</p>
+      <p><strong>第二步：夹角不变。</strong>两切向量的夹角是 $\arg\left(\dfrac{f'h_1}{f'h_2}\right)=\arg\dfrac{h_1}{h_2}$，因为 $f'$ 在分子分母里抵消。所以夹角保持。长度分别乘以 $\rho$，比例相同，定向由 $\rho&gt;0$ 保证不变。</p>
+      <p><strong>第三步：$z^2$ 在 $0$ 处。</strong>$f'(z)=2z$，$f'(0)=0$，定理的前提不成立。直接算：正实轴上的点 $h&gt;0$ 映到 $h^2$（角 $0$）；正虚轴上的点 $ih$ 映到 $-h^2$（角 $\pi$）。两条原本夹角 $\pi/2$ 的射线，像的夹角是 $\pi$，翻倍。一般地，射线 $\theta$ 映成射线 $2\theta$，所有夹角乘 $2$。</p>
+      <p><strong>要点：</strong>保角性的全部内容是「$f'$ 是一个非零复数，因此是一次旋转加伸缩」。$f'=0$ 的点叫临界点，那里角度被乘以 $f$ 的「阶」（$z^n$ 在 $0$ 处乘 $n$），映射不再保角，也不再局部一一。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s17"><span class="num">17</span>自测与速查</h2>
+
+<div class="quiz" data-answer="C">
+  <div class="q">下列函数中，在 $\mathbb{C}\setminus\{0\}$ 上解析的是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$\bar z$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$|z|^2$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\dfrac{1}{z}$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\operatorname{Re}z$</button>
+  <div class="fb">C 正确。$1/z$ 在 $\mathbb{C}\setminus\{0\}$ 上解析，导数 $-1/z^2$，这是第 4 节表里的最后一行。A 的 $u=x,v=-y$ 给出 $u_x=1\ne v_y=-1$；B 只在 $z=0$ 一点满足 CR，别处都不满足；D 的 $u=x,v=0$ 给出 $u_x=1\ne v_y=0$。这道题的陷阱是「$1/z$ 在 $0$ 处爆炸，所以不解析」——题目问的是去掉 $0$ 之后的区域，那里它处处解析。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$\displaystyle\oint_{|z|=1}\frac{e^z}{z}\,\mathrm{d}z$ 等于：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$0$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$2\pi i$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\pi i$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$2\pi$</button>
+  <div class="fb">B 正确。取 $f(z)=e^z$、$a=0$，Cauchy 积分公式给出 $f(0)=\dfrac{1}{2\pi i}\oint\dfrac{e^z}{z}\mathrm{d}z$，所以积分 $=2\pi i\,e^0=2\pi i$。A 是「Cauchy 定理」的误用：$e^z/z$ 在 $0$ 处有极点，不解析，不能直接说闭路积分为零。C 少乘了 $2$，D 把 $2\pi i$ 的 $i$ 丢了。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">某系统的极点在 $s=-2\pm3i$。关于它的阶跃响应，下列哪项正确？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>包络时间常数 $1/3\ \text{s}$，振荡周期 $2.09\ \text{s}$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>包络时间常数 $0.5\ \text{s}$，振荡周期 $2.09\ \text{s}$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>包络时间常数 $0.5\ \text{s}$，振荡周期 $1.05\ \text{s}$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>不稳定，因为虚部不为零</button>
+  <div class="fb">B 正确。极点 $p=\sigma+i\omega_d$ 的实部 $\sigma=-2$ 决定包络 $e^{-2t}$，时间常数 $1/|\sigma|=0.5\ \text{s}$；虚部 $\omega_d=3$ 决定振荡周期 $2\pi/3=2.094\ \text{s}$。A 把虚部当成了衰减率；C 把 $\pi/3$ 当成了周期（那是半周期）；D 误以为「有虚部就不稳定」——稳定只看实部符号，虚部只决定振不振。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:26%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>复数运算</td><td>$z=x+iy$；$\bar z=x-iy$；$|z|^2=z\bar z$；$\dfrac1z=\dfrac{\bar z}{|z|^2}$；$z=re^{i\theta}$</td></tr>
+    <tr><td>乘法几何</td><td>模相乘、角相加；乘以 $e^{i\varphi}$ 是旋转；$(\cos\theta+i\sin\theta)^n=\cos n\theta+i\sin n\theta$</td></tr>
+    <tr><td>CR 方程</td><td>$u_x=v_y$，$u_y=-v_x$；$f'=u_x+iv_x$；极坐标 $u_r=\frac1r v_\theta$，$v_r=-\frac1r u_\theta$</td></tr>
+    <tr><td>解析</td><td>邻域内处处复可微；$\Rightarrow$ 无穷次可微、可展成幂级数；$C^1$ + CR 是充分条件</td></tr>
+    <tr><td>Cauchy 定理</td><td>单连通区域内解析，沿闭路积分为 $0$；推论：路径无关、原函数存在、围道可变形</td></tr>
+    <tr><td>Cauchy 公式</td><td>$f(a)=\frac{1}{2\pi i}\oint_\gamma\frac{f(z)}{z-a}\mathrm{d}z$；内部值由边界值决定</td></tr>
+    <tr><td>导数与估计</td><td>$f^{(n)}(a)=\frac{n!}{2\pi i}\oint\frac{f(z)}{(z-a)^{n+1}}\mathrm{d}z$；$|f^{(n)}(a)|\le\frac{n!M(r)}{r^n}$</td></tr>
+    <tr><td>均值性质</td><td>$f(a)=\frac{1}{2\pi}\int_0^{2\pi}f(a+re^{i\theta})\mathrm{d}\theta$；最大模原理的发动机</td></tr>
+    <tr><td>幂级数</td><td>$f=\sum c_n(z-a)^n$，$c_n=\frac{f^{(n)}(a)}{n!}$；收敛半径 = 到最近奇点的距离</td></tr>
+    <tr><td>奇点三分类</td><td>可去（主部为零）／$m$ 阶极点（主部有限）／本性（主部无穷）</td></tr>
+    <tr><td>留数</td><td>Laurent 展开的 $a_{-1}$；一阶：$\lim(z-a)f$；商：$g(a)/h'(a)$；$m$ 阶：$\frac{1}{(m-1)!}\lim\frac{\mathrm{d}^{m-1}}{\mathrm{d}z^{m-1}}[(z-a)^mf]$</td></tr>
+    <tr><td>留数定理</td><td>$\oint_\gamma f\,\mathrm{d}z=2\pi i\sum_k\operatorname{Res}(f,z_k)$；所有留数（含 $\infty$）之和为零</td></tr>
+    <tr><td>实积分配方</td><td>补围道 → 找内部奇点 → 算留数 → 证补弧趋于 $0$（ML 或 Jordan）→ 取极限</td></tr>
+    <tr><td>经典值</td><td>$\int_{-\infty}^{\infty}\frac{\mathrm{d}x}{1+x^2}=\pi$；$\int_{-\infty}^{\infty}\frac{\mathrm{d}x}{1+x^4}=\frac{\pi}{\sqrt2}$；$\int_0^{2\pi}\frac{\mathrm{d}\theta}{2+\cos\theta}=\frac{2\pi}{\sqrt3}$</td></tr>
+    <tr><td>最大模</td><td>非常数解析函数的 $|f|$ 在内部无局部最大；有界区域上最大值在边界</td></tr>
+    <tr><td>保角</td><td>$f'(z_0)\ne0$ $\Rightarrow$ 局部旋转 $\arg f'$ + 伸缩 $|f'|$；$f'=0$ 处角度被乘以阶数</td></tr>
+    <tr><td>极点 ↔ 时域</td><td>$p=\sigma+i\omega$：$e^{\sigma t}$ 管衰减，$\omega$ 管振荡；$m$ 阶给 $t^{m-1}e^{pt}$；留数给振幅与相位</td></tr>
+    <tr><td>极点 ↔ 频响</td><td>$|G(j\omega)|$ = 到零点距离之积 / 到极点距离之积；零点压低、极点抬高；越近虚轴越狠</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>解析 = 局部旋转加伸缩。</strong>CR 方程不是两个孤立的偏导等式，而是「雅可比矩阵是一个复数乘法」的坐标写法。它一出现，保角、调和、幂级数就都跟着出来了。</li>
+    <li><strong>边界决定内部，一点决定整体。</strong>Cauchy 公式与 Taylor 展开不是两个奇迹，而是同一个积分公式的两种读法；恒等定理把这份刚性推到极致。极点是这套锁链上唯一允许断开的地方，所以它才携带那么多信息。</li>
+    <li><strong>极点不是抽象的。</strong>它的实部决定衰减、虚部决定振荡、阶数决定多项式因子、留数决定振幅；这四个数就是 u13 部分分式的四个数。复分析给了控制工程一张可以「看见」的地图。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一站换到离散世界：<strong>u15 离散数学与图论</strong>。这一单元的极点、围道、连续变形会全部消失，取而代之的是顶点、边、路径与可达性。但有一件事会留下来：<strong>「局部的约束决定全局的结构」</strong>。在复分析里，它表现为解析性锁死整条函数；在图论里，它表现为「每个顶点的度数之和等于边数的两倍」这类守恒律。同一种数学品味，换了一套对象。而在那之前，如果你还想再看一眼「连续」这一侧的美，可以回到 u06 的欧拉公式——这一单元的第 2 节，其实就是它的几何版。</p>
+
+<script type="application/json" class="objectives">
+[
+  "用代数形式与极坐标形式完成复数运算，并解释乘法的旋转意义",
+  "画出 z^2 与 1/z 对直线网格的像，说明二对一与角度加倍",
+  "由 Cauchy-Riemann 方程判断解析性，并写出导数",
+  "叙述 Cauchy 积分定理与积分公式，说明围道变形的条件",
+  "用 Cauchy 公式证明解析函数无穷次可微与均值性质",
+  "把解析函数展成幂级数，并由最近奇点确定收敛半径",
+  "区分可去奇点、极点与本性奇点，计算留数",
+  "用留数定理计算实积分，并证明补弧上的积分趋于零",
+  "叙述最大模原理，并用它解释 Bode 峰与 H-infinity 范数",
+  "用局部线性化证明保角性，解释 f'(z0)=0 处角度如何变化"
+]
+</script>
+
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

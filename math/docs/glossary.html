@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>记号与术语表 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+<style>
+  #doc-reader h2{ margin-top:2.6rem; font-size:1.28rem; }
+  #doc-reader h3{ margin-top:2rem; font-size:1.02rem; color:var(--indigo); }
+  #doc-reader h1{ margin-top:.2rem; }
+  #doc-reader table{ font-size:.8rem; }
+  #doc-reader th, #doc-reader td{ padding:.42rem .55rem; }
+  #doc-reader td{ vertical-align:top; }
+  #doc-reader pre{ font-size:.76rem; }
+  #doc-reader li{ margin:.2rem 0; }
+  #doc-reader .eq{ overflow-x:auto; }
+  .md-toc{ font-family:var(--sans); font-size:.78rem; border:1px solid var(--line); background:var(--paper-2);
+           border-radius:3px; padding:.85rem 1.05rem; margin:1.5rem 0; }
+  .md-toc .t{ font-size:.66rem; letter-spacing:.15em; text-transform:uppercase; color:var(--muted); margin-bottom:.45rem; }
+  .md-toc a{ display:block; border:0; color:var(--ink-2); padding:.1rem 0; }
+  .md-toc a.lv3{ padding-left:1.1rem; color:var(--muted); font-size:.74rem; }
+  .md-toc a:hover{ color:var(--indigo); }
+  .doc-tabs{ display:flex; gap:.5rem; margin:1.2rem 0 0; font-family:var(--sans); font-size:.78rem; flex-wrap:wrap; }
+  .doc-tabs a{ border:1px solid var(--line); border-radius:3px; padding:.35rem .75rem; background:var(--paper-2);
+               color:var(--ink-2); text-decoration:none; }
+  .doc-tabs a:hover{ border-color:var(--gold); color:var(--ink); }
+  .doc-tabs a.on{ background:var(--gold-soft); border-color:#e0c98f; color:var(--gold); font-weight:600; }
+</style>
+</head>
+<body>
+<main id="doc" data-page="glossary" data-root="../">
+
+<p class="kicker">全局 · 路线与备忘</p>
+<h1>记号与术语表</h1>
+<p class="lede">数学的门槛常常不是思想，而是符号。卡住时先来这里查符号，再回去读。</p>
+
+<div class="doc-tabs">
+  <a class="" href="roadmap.html">32 周路线图</a>
+  <a class="" href="cheatsheet.html">一页纸数学速查表</a>
+  <a class="" href="log.html">学习日志与错题本</a>
+  <a class="on" href="glossary.html">记号与术语表</a>
+</div>
+
+<div class="md-toc"><div class="t">本页目录</div><a class="" href="#h0wmd7">记号与术语表（随时回来查）</a><a class="lv3" href="#h248lja2">1. 逻辑与集合</a><a class="lv3" href="#h1960g03m">2. 极限与分析</a><a class="lv3" href="#h35156rce">3. 线性代数</a><a class="lv3" href="#h5026cdfl">4. 概率与统计</a><a class="lv3" href="#h58763p5h">5. 工程里常见符号的"数学翻译"</a><a class="lv3" href="#h7111lqtv">6. 最容易混的三组记号</a><a class="lv3" href="#h7637mi4z">7. 单位与量纲（做题时最容易丢分的地方）</a></div>
+<div id="doc-reader">
+<h2 id="h0wmd7">记号与术语表（随时回来查）</h2>
+<blockquote><p>数学最大的门槛常常不是思想，而是<strong>符号</strong>。同一件事，不同的书用不同的写法；同一个符号，不同的分支又有不同的意思。
+这一页把整门课会用到的记号集中起来，<strong>用一句话说清它"读什么、什么意思、第一次出现在哪"</strong>。</p>
+<p>用法：读某个单元卡住时，先在这里查符号，再回去读。不要试图背下来。</p>
+</blockquote>
+<hr>
+<h3 id="h248lja2">1. 逻辑与集合</h3>
+<table><thead><tr><th>记号</th><th>读法</th><th>意思</th><th>首次出现</th></tr></thead><tbody><tr><td>$p,q,r$</td><td>"p、q、r"</td><td>命题（能判断真假的句子）</td><td>u01</td></tr><tr><td>$\neg p$</td><td>"非 p"</td><td>否定</td><td>u01</td></tr><tr><td>$p\land q$</td><td>"p 且 q"</td><td>合取：两者都真</td><td>u01</td></tr><tr><td>$p\lor q$</td><td>"p 或 q"</td><td>析取：至少一个真（<strong>可兼或</strong>）</td><td>u01</td></tr><tr><td>$p\to q$</td><td>"p 蕴含 q" / "若 p 则 q"</td><td>只有"p 真 q 假"时为假</td><td>u01</td></tr><tr><td>$p\leftrightarrow q$</td><td>"p 当且仅当 q"</td><td>同真同假</td><td>u01</td></tr><tr><td>$\forall x$</td><td>"对所有 x"</td><td>全称量词</td><td>u01</td></tr><tr><td>$\exists x$</td><td>"存在 x"</td><td>存在量词</td><td>u01</td></tr><tr><td>$\exists! x$</td><td>"存在唯一的 x"</td><td>存在且唯一</td><td>u01</td></tr><tr><td>$x\in A$</td><td>"x 属于 A"</td><td>元素关系</td><td>u02</td></tr><tr><td>$A\subseteq B$</td><td>"A 包含于 B"</td><td>子集</td><td>u02</td></tr><tr><td>$A\cup B,\ A\cap B,\ A\setminus B,\ A^c$</td><td>并、交、差、补</td><td>集合运算</td><td>u02</td></tr><tr><td>$\varnothing$</td><td>"空集"</td><td>不含任何元素的集合</td><td>u02</td></tr><tr><td>$\mathcal{P}(A)$</td><td>"A 的幂集"</td><td>所有子集构成的集合</td><td>u02</td></tr><tr><td>$A\times B$</td><td>"A 叉乘 B"</td><td>笛卡尔积（有序对）</td><td>u02</td></tr><tr><td>$f:A\to B$</td><td>"f 从 A 到 B"</td><td>映射；A 定义域，B 陪域</td><td>u02</td></tr><tr><td>$f^{-1}$</td><td>"f 逆"</td><td>逆映射（<strong>不是倒数</strong>）</td><td>u02</td></tr><tr><td>$\mathbb{N},\mathbb{Z},\mathbb{Q},\mathbb{R},\mathbb{C}$</td><td>自然数、整数、有理数、实数、复数</td><td>常用数集</td><td>u02</td></tr><tr><td>$&lt;/td&gt;&lt;td&gt;A&lt;/td&gt;&lt;td&gt;$</td><td>"A 的基数"</td></tr><tr><td>$\aleph_0$</td><td>"阿列夫零"</td><td>可数无限集合的基数</td><td>u02</td></tr></tbody></table>
+<h3 id="h1960g03m">2. 极限与分析</h3>
+<table><thead><tr><th>记号</th><th>读法</th><th>意思</th><th>首次出现</th></tr></thead><tbody><tr><td>$\lim_{x\to a}f(x)=L$</td><td>"x 趋于 a 时 f 的极限"</td><td>无限接近的严格化</td><td>u03</td></tr><tr><td>$\lim_{x\to a^+}$</td><td>"右极限"</td><td>从右侧趋近</td><td>u03</td></tr><tr><td>$\varepsilon,\delta$</td><td>"艾普西龙、德尔塔"</td><td>误差容忍度、邻域半径</td><td>u03</td></tr><tr><td>$a_n\to L$</td><td>"数列 a_n 趋于 L"</td><td>收敛</td><td>u03</td></tr><tr><td>$o(g)$</td><td>"小 o"</td><td>比 g 高阶的无穷小</td><td>u03</td></tr><tr><td>$O(g)$</td><td>"大 O"</td><td>与 g 同阶或更低阶（有界）</td><td>u03</td></tr><tr><td>$f\sim g$</td><td>"f 等价于 g"</td><td>$f/g\to1$</td><td>u03</td></tr><tr><td>$f'(x),\ \dfrac{\mathrm{d}f}{\mathrm{d}x}$</td><td>"f 的导数"</td><td>变化率 / 斜率</td><td>u04</td></tr><tr><td>$\dot{x},\ddot{x}$</td><td>"x 点、x 双点"</td><td>对<strong>时间</strong>的一阶、二阶导数</td><td>u04</td></tr><tr><td>$\dfrac{\partial f}{\partial x}$</td><td>"f 对 x 的偏导"</td><td>多元函数沿一个方向的变化率</td><td>u04 提及</td></tr><tr><td>$f^{(n)}$</td><td>"f 的 n 阶导"</td><td>高阶导数</td><td>u04</td></tr><tr><td>$\int_a^b f(x)\,\mathrm{d}x$</td><td>"从 a 到 b 的积分"</td><td>定积分 / 有向面积</td><td>u05</td></tr><tr><td>$\int f(x)\,\mathrm{d}x$</td><td>"f 的不定积分"</td><td>原函数族</td><td>u05</td></tr><tr><td>$\sum_{n=1}^{\infty}a_n$</td><td>"级数"</td><td>无穷项求和</td><td>u06</td></tr><tr><td>$n!$</td><td>"n 的阶乘"</td><td>$1\cdot2\cdots n$</td><td>u06</td></tr><tr><td>$e$</td><td>"自然常数"</td><td>$(1+1/n)^n$ 的极限，约 2.71828</td><td>u06</td></tr><tr><td>$i$</td><td>"虚数单位"</td><td>$i^2=-1$</td><td>u06</td></tr></tbody></table>
+<h3 id="h35156rce">3. 线性代数</h3>
+<table><thead><tr><th>记号</th><th>读法</th><th>意思</th><th>首次出现</th></tr></thead><tbody><tr><td>$\mathbf{v},\mathbf{x}$</td><td>"向量 v"</td><td>粗体表示向量</td><td>u07</td></tr><tr><td>$\mathbb{R}^n$</td><td>"R n"</td><td>n 维实向量空间</td><td>u07</td></tr><tr><td>$\langle\mathbf{u},\mathbf{v}\rangle$</td><td>"u 与 v 的内积"</td><td>$\sum u_iv_i$</td><td>u07</td></tr><tr><td>$\&lt;/td&gt;&lt;td&gt;\mathbf{v}\&lt;/td&gt;&lt;td&gt;$</td><td>"v 的范数"</td></tr><tr><td>$A^{\mathsf{T}}$</td><td>"A 转置"</td><td>行列互换</td><td>u07</td></tr><tr><td>$A^{-1}$</td><td>"A 逆"</td><td>逆矩阵（要求可逆）</td><td>u07</td></tr><tr><td>$\det A$</td><td>"A 的行列式"</td><td>体积伸缩因子（带符号）</td><td>u07</td></tr><tr><td>$\operatorname{rank}A$</td><td>"A 的秩"</td><td>列空间的维数</td><td>u07</td></tr><tr><td>$\ker A$</td><td>"A 的核" / 零空间</td><td>被映到零的向量集合</td><td>u07</td></tr><tr><td>$\operatorname{col}A,\operatorname{row}A$</td><td>"列空间、行空间"</td><td>列/行张成的子空间</td><td>u07</td></tr><tr><td>$I$</td><td>"单位矩阵"</td><td>对角为 1，其余为 0</td><td>u07</td></tr><tr><td>$\operatorname{span}\{\mathbf{v}_i\}$</td><td>"张成"</td><td>所有线性组合的集合</td><td>u07</td></tr><tr><td>$W^\perp$</td><td>"W 的正交补"</td><td>与 W 中所有向量都正交的向量</td><td>u07</td></tr><tr><td>$\lambda$</td><td>"拉姆达"</td><td>特征值</td><td>u08</td></tr><tr><td>$P^{\mathsf{T}}AP=\Lambda$</td><td>"相似 / 对角化"</td><td>换基把矩阵变成对角</td><td>u08</td></tr><tr><td>$U\Sigma V^{\mathsf{T}}$</td><td>"SVD"</td><td>奇异值分解</td><td>u08</td></tr><tr><td>$\kappa(A)$</td><td>"条件数"</td><td>输入误差被放大的倍数</td><td>u08</td></tr></tbody></table>
+<h3 id="h5026cdfl">4. 概率与统计</h3>
+<table><thead><tr><th>记号</th><th>读法</th><th>意思</th><th>首次出现</th></tr></thead><tbody><tr><td>$P(A)$</td><td>"A 的概率"</td><td>事件发生的可能性</td><td>u09</td></tr><tr><td>$P(A\mid B)$</td><td>"给定 B 时 A 的条件概率"</td><td>$P(A\cap B)/P(B)$</td><td>u09</td></tr><tr><td>$E[X]$</td><td>"X 的期望"</td><td>平均值</td><td>u10</td></tr><tr><td>$\operatorname{Var}(X)$</td><td>"X 的方差"</td><td>波动大小的平方</td><td>u10</td></tr><tr><td>$\sigma,\sigma^2$</td><td>"标准差、方差"</td><td>方差的平方根</td><td>u10</td></tr><tr><td>$X\sim\mathcal{N}(\mu,\sigma^2)$</td><td>"X 服从正态分布"</td><td>高斯分布</td><td>u10</td></tr><tr><td>$\mathcal{L}\{f\}(s)$</td><td>"f 的拉普拉斯变换"</td><td>把时间函数变成 s 的函数</td><td>u13</td></tr><tr><td>$\hat{x}$</td><td>"x hat"</td><td>估计值</td><td>u11</td></tr><tr><td>$\arg\min$</td><td>"使…最小的参数"</td><td>最优化记号</td><td>u11</td></tr></tbody></table>
+<h3 id="h58763p5h">5. 工程里常见符号的"数学翻译"</h3>
+<table><thead><tr><th>工程写法</th><th>数学含义</th><th>提醒</th></tr></thead><tbody><tr><td><code>uint16_t x</code></td><td>$x\in\{0,1,\dots,65535\}$</td><td>类型 = 集合</td></tr><tr><td><code>float x</code></td><td>IEEE 754 单精度数的集合</td><td><strong>不是</strong> $\mathbb{R}$；只有约 $2^{32}$ 个元素，不满足结合律</td></tr><tr><td><code>x = y</code></td><td>赋值（把 y 的值写进 x）</td><td><strong>不是</strong>数学的等号！</td></tr><tr><td><code>a / b</code></td><td>除法，要求 $b\ne0$</td><td>除以零在数学里没有定义，在浮点里是 <code>inf</code>/<code>NaN</code></td></tr><tr><td><code>x % n</code></td><td>模运算 $x\bmod n$</td><td>负数取模各语言不同，是 bug 温床</td></tr><tr><td><code>if (p) q</code></td><td>$p\to q$</td><td>但代码只检查"这一次"，数学检查"所有情形"</td></tr><tr><td><code>assert(p)</code></td><td>断言 $p$ 恒真</td><td>这是"不变式"的工程形态</td></tr><tr><td><code>for</code> 循环的不变式</td><td>数学归纳法</td><td>初始化 = 基础，保持 = 步骤</td></tr><tr><td>标定表</td><td>一个映射 $f:A\to B$</td><td>先问：单射吗？满射吗？</td></tr><tr><td>查表 + 线性插值</td><td>用切线近似函数（局部线性化）</td><td>见 u04 的泰勒展开</td></tr><tr><td>滤波 / 去噪</td><td>投影（把信号投到"光滑"子空间）</td><td>见 u07 的投影</td></tr><tr><td>PID</td><td>误差的比例、积分、微分组合</td><td>三项分别对应 u04 与 u05</td></tr><tr><td>CAN 报文周期抖动</td><td>一个随机序列</td><td>见 u09 与 u03</td></tr></tbody></table>
+<hr>
+<h3 id="h7111lqtv">6. 最容易混的三组记号</h3>
+<ol><li><strong>$f^{-1}$ 与 $1/f$</strong>：前者是逆映射（反函数），后者是倒数。$\sin^{-1}x$ 在数学里是 $\arcsin x$，<strong>不是</strong> $1/\sin x$。（有些计算器用 $\sin^{-1}$ 表示 $\arcsin$，但 $\sin^2 x$ 又表示 $(\sin x)^2$——这是历史上留下的不一致，见到时先看上下文。）<li><strong>$A^{\mathsf{T}}$ 与 $A^{-1}$</strong>：转置只是翻一下，逆是"撤销动作"。正交矩阵满足 $A^{\mathsf{T}}=A^{-1}$，所以这两者<strong>恰好相等</strong>——但只在正交矩阵上。<li><strong>$\to$ 的三种用法</strong>：$p\to q$（蕴含）、$x\to a$（趋近）、$f:A\to B$（映射）。三者形式上都是箭头，意义完全不同。读的时候靠上下文；写的时候尽量写全（$x\to a$ 而不是只写 $\to$）。</li></ol>
+<hr>
+<h3 id="h7637mi4z">7. 单位与量纲（做题时最容易丢分的地方）</h3>
+<table><thead><tr><th>量</th><th>常用单位</th><th>换算</th></tr></thead><tbody><tr><td>速度</td><td>m/s, km/h</td><td>$1\ \text{m/s}=3.6\ \text{km/h}$</td></tr><tr><td>加速度</td><td>m/s², g</td><td>$1g\approx9.81\ \text{m/s}^2$</td></tr><tr><td>力</td><td>N</td><td>$1\ \text{N}=1\ \text{kg}\cdot\text{m/s}^2$</td></tr><tr><td>能量</td><td>J, kWh</td><td>$1\ \text{kWh}=3.6\times10^6\ \text{J}$</td></tr><tr><td>功率</td><td>W, kW</td><td>$1\ \text{kW}=1000\ \text{W}$</td></tr><tr><td>频率</td><td>Hz, kHz, MHz</td><td>$1\ \text{MHz}=10^6\ \text{Hz}$</td></tr><tr><td>角度</td><td>rad, °</td><td>$\pi\ \text{rad}=180^\circ$</td></tr><tr><td>时间</td><td>s, ms, µs</td><td>$1\ \text{ms}=10^{-3}\ \text{s}$，$1\ \mu\text{s}=10^{-6}\ \text{s}$</td></tr></tbody></table>
+<p><strong>做题时的硬规则</strong>：先把所有量换算成国际单位制（m, s, kg, A, K, mol, cd），算完再换回工程单位。<strong>单位不一致是工程计算里最常见的错误来源，而且它不报错，只给错答案。</strong></p>
+
+</div>
+
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

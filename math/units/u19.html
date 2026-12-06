@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>卡尔曼滤波：不确定性的最优合成 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u19" data-root="../">
+
+<p class="kicker">专题 · 从数学到车 · 第 19 单元</p>
+<h1>卡尔曼滤波：不确定性的最优合成</h1>
+<p class="lede">同一时刻，轮速传感器说车速 100.0 km/h，GPS 说 99.2 km/h。两个数都不太准，而你必须给出<strong>一个</strong>数。这一单元要回答的不是"信谁"，而是一个更硬的问题：<em>能不能算出一个比它们都准的数？</em>——答案是能，而且那个公式你其实已经会了，它就是一个加权平均。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">状态、观测与不确定性：估计不是测量</a></li>
+    <li><a href="#s2">一维：先把两把尺子合成一把</a></li>
+    <li><a href="#s3">啊哈：卡尔曼增益就是这个加权公式</a></li>
+    <li><a href="#s4">预测—校正：五个公式，一条一条读</a></li>
+    <li><a href="#s5">为什么这是"最优"的</a></li>
+    <li><a href="#s6">协方差矩阵的几何：一个正在收缩的椭圆</a></li>
+    <li><a href="#s7">它会坏：发散、调参与非线性</a></li>
+    <li><a href="#s8">车上三处：组合导航、坡度、雷达跟踪</a></li>
+    <li><a href="#s9">LAB：五十步，看清 $K$ 的收敛</a></li>
+    <li><a href="#s10">习题</a></li>
+    <li><a href="#s11">自测与速查</a></li>
+  </ol>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一次普通的对不上</div>
+  <p>定速巡航在 100 km/h，轮速传感器（由四个轮子的转速换算）报 <strong>100.0 km/h</strong>，标称精度 ±2%。同一帧 GPS 报 <strong>99.2 km/h</strong>，标称精度 ±0.5 m/s（≈±1.8 km/h），但只有 10 Hz，进隧道会丢星，而且速度是从多普勒频移算的，短时很准、长时有偏。</p>
+  <p>三个问题依次压过来：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>该信谁？</strong>两个精度数字看起来都不小，直接取平均（99.6）有没有道理？</li>
+    <li>如果轮速的误差主要来自<strong>轮胎半径磨小了 1%</strong>（缓变偏差），而 GPS 的误差是<strong>白噪声</strong>（每帧独立），答案会变吗？</li>
+    <li>如果下一帧 GPS 没来，我们还能不能给出一个"比 100.0 更可信"的数？</li>
+  </ol>
+  <p>第一问的答案是一个加权平均：<strong>谁的不确定度小，谁的权重大</strong>。第二问的答案更重要：<strong>两种误差的时间行为不一样，所以它们各自能提供的信息不一样</strong>——这正是卡尔曼滤波要建模的东西。第三问的答案是：能，因为"车在动"这件事本身也是信息。</p>
+  <p>三个问题合起来，就是这一单元的全部内容。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>状态、观测与不确定性：估计不是测量</h2>
+
+<p>先把一件最容易被跳过的事说清：<strong>传感器的读数不是状态</strong>。真实车速是一个物理量，传感器给你的只是这个物理量的一次"带噪声的投影"。投影之后还剩多少信息，取决于两件事：传感器有多准（噪声），以及我们本来就知道多少（先验）。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 状态、观测与噪声 <em>STATE / MEASUREMENT / NOISE</em></div>
+  <p><strong>状态</strong>（state）$\mathbf{x}_k\in\mathbb{R}^n$ 是描述系统在 $k$ 时刻"到底处于什么情况"的一组数。车上常见的状态是位置、速度、航向角、横摆角速度、坡度。它是<strong>不可直接看见</strong>的：你能测到的是它的某个函数。</p>
+  <p><strong>状态方程</strong>（process model）说状态怎么随时间走：</p>
+  <script type="text/x-tex" data-display="1">\mathbf{x}_k=A\mathbf{x}_{k-1}+B\mathbf{u}_{k-1}+\mathbf{w}_{k-1},\qquad \mathbf{w}\sim\mathcal{N}(\mathbf{0},Q).</script>
+  <p><strong>观测方程</strong>（measurement model）说传感器看见的是什么：</p>
+  <script type="text/x-tex" data-display="1">\mathbf{z}_k=H\mathbf{x}_k+\mathbf{v}_k,\qquad \mathbf{v}\sim\mathcal{N}(\mathbf{0},R).</script>
+  <p><strong>过程噪声</strong> $\mathbf{w}$ 描述"模型有多不像话"：路面起伏、风、驾驶员的操作、我们没建模的动态，全部塞进这个高斯里。<strong>观测噪声</strong> $\mathbf{v}$ 描述"传感器有多不准"。两者都假设是零均值高斯，而且<strong>互相独立</strong>。</p>
+</div>
+
+<p>逐项读一遍这些符号，每个都给一个车上的具体含义，后面不再重复：</p>
+
+<table>
+  <thead><tr><th style="width:13%">符号</th><th style="width:27%">数学身份</th><th>物理上是什么</th></tr></thead>
+  <tbody>
+    <tr><td>$\mathbf{x}$</td><td>$n$ 维状态向量</td><td>你想知道但看不见的东西：位置、速度、坡度</td></tr>
+    <tr><td>$A$</td><td>$n\times n$ 状态转移矩阵</td><td>"过一步，状态按什么规律变"：匀速时位置 $+=v\Delta t$</td></tr>
+    <tr><td>$B\mathbf{u}$</td><td>$n$ 维控制输入</td><td>你已经知道的、确定的作用：IMU 测到的加速度乘 $\Delta t$ 就是速度增量</td></tr>
+    <tr><td>$\mathbf{w},\,Q$</td><td>零均值高斯，协方差 $Q$</td><td>模型没算到的东西。$Q$ 大 = 承认"我的模型不太靠得住"</td></tr>
+    <tr><td>$\mathbf{z}$</td><td>$m$ 维观测向量</td><td>传感器读数：轮速、GPS 位置、雷达距离</td></tr>
+    <tr><td>$H$</td><td>$m\times n$ 观测矩阵</td><td>"把状态翻译成传感器能看见的量"。测位置就取第一行 $[1\ 0]$</td></tr>
+    <tr><td>$\mathbf{v},\,R$</td><td>零均值高斯，协方差 $R$</td><td>传感器的白噪声。$R$ 大 = 这个传感器不太准</td></tr>
+  </tbody>
+</table>
+
+<h3>为什么偏偏是高斯</h3>
+
+<p>三个理由，一个比一个结实。</p>
+
+<p><strong>第一，它是"只知道两件事"时最诚实的分布。</strong>如果你只愿意承诺"误差平均是零、方差是这个数"，那么在所有满足这两条的分布里，高斯的信息熵最大——也就是说，它<strong>额外假设得最少</strong>。用别的分布，你就偷偷塞进了自己并不知道的信息。</p>
+
+<p><strong>第二，它只有两个参数。</strong>一个高斯的全部内容就是 $(\mu,\sigma^2)$ 两个数；$n$ 维就是 $(\boldsymbol{\mu},P)$，一个向量加一个矩阵。这让"信念"可以被存进内存、可以被递推——这是卡尔曼滤波能在 1 kHz 的 ECU 上跑起来的前提。</p>
+
+<p><strong>第三，也是决定性的：高斯族在两种运算下是封闭的。</strong></p>
+
+<ul>
+  <li><strong>线性变换</strong>：$\mathbf{x}\sim\mathcal{N}(\boldsymbol{\mu},P)$，则 $A\mathbf{x}+\mathbf{b}\sim\mathcal{N}(A\boldsymbol{\mu}+\mathbf{b},\,APA^{\mathsf{T}})$。高斯乘一个矩阵还是高斯。</li>
+  <li><strong>条件化</strong>：两个联合高斯的变量，已知一个之后另一个的条件分布<strong>仍是高斯</strong>（u09 会证明）。</li>
+</ul>
+
+<p>卡尔曼滤波一辈子只做这两件事：预测是线性变换，校正是条件化。既然两件事都把高斯映成高斯，那么"信念"永远可以用两个参数表示——<strong>算法不会越算越复杂</strong>。这句话是整个单元的技术核心，第 5 节还会回来说它。</p>
+
+<h3>$P$ 是什么：一个会撒谎的自信度</h3>
+
+<p>协方差矩阵 $P$ 是这一单元的主角，值得单独说清。对误差 $\mathbf{e}=\mathbf{x}-\hat{\mathbf{x}}$，</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P=\mathbb{E}\big[\mathbf{e}\mathbf{e}^{\mathsf{T}}\big]
+=\begin{bmatrix}\operatorname{Var}(e_1) & \operatorname{Cov}(e_1,e_2)\\ \operatorname{Cov}(e_2,e_1) & \operatorname{Var}(e_2)\end{bmatrix}.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>对角元是各个分量的方差，非对角元是<strong>两个分量的误差是否一起动</strong>。它是一个实对称矩阵，而且在"没有哪个方向完全确定"的前提下是正定的——这正是 u08 第 6、7 节讲过的那类矩阵：<strong>实特征值、正交特征向量、几何上是一个椭圆</strong>。第 6 节我们会把这句话用到极致。</p>
+
+<p>但请先在脑子里钉一个警告：<strong>$P$ 不是误差，它是滤波器对误差的信念。</strong>模型对的时候，它们统计意义上一致；模型错的时候，$P$ 会安静地撒谎——它以为自己很准，其实早就偏了。第 7 节整节讲这件事。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个必须先拆掉的误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"估计就是滤波后的测量。"</strong>不是。估计是<strong>模型预测</strong>与<strong>观测</strong>按不确定度加权的产物。在两次观测之间，估计完全由模型推着走——那一段没有任何测量参与。</li>
+    <li><strong>"噪声是错误，应该被消掉。"</strong>噪声不是错误，是<strong>分布</strong>。你消不掉它，只能描述它、利用它。事实上卡尔曼滤波的全部威力来自"知道噪声有多大"：同样的两个读数，配不同的 $R$，会得到完全不同的融合结果。</li>
+    <li><strong>"$P$ 变小就说明估计变准了。"</strong>$P$ 变小只说明<strong>滤波器认为自己变准了</strong>。如果模型漏了一项系统性偏差，$P$ 照样会收缩到很小，而真实误差一点没降。这是实车上最危险的一种"看起来很好"。</li>
+  </ol>
+</div>
+
+<h2 id="s2"><span class="num">2</span>一维：先把两把尺子合成一把</h2>
+
+<p>现在把问题剥到最干净的形式。有一个未知的数 $x$（比如真实车速）。你有两个独立的估计 $\hat{x}_1,\hat{x}_2$，已知它们的误差是零均值、方差分别为 $\sigma_1^2,\sigma_2^2$ 的独立噪声。问：怎样组合，才能得到<strong>方差最小</strong>的估计？</p>
+
+<p>注意这里只允许<strong>线性</strong>组合。理由是实用的：线性组合不需要知道分布的形状，只要方差；而且它可递推。至于"线性组合够不够好"，第 5 节会给出答案：在高斯假设下，最好的估计恰好就是线性的。</p>
+
+<p>设 $\hat{x}=a\hat{x}_1+(1-a)\hat{x}_2$。系数之所以这样取，是为了保证<strong>无偏</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbb{E}[\hat{x}]=a\,\mathbb{E}[\hat{x}_1]+(1-a)\,\mathbb{E}[\hat{x}_2]=ax+(1-a)x=x.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>无论 $a$ 取什么，均值都对——这是线性组合的一个便宜之处，也是必须写成"权重和为 1"的原因。于是只剩一件事可优化：方差。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{Var}(\hat{x})=a^2\sigma_1^2+(1-a)^2\sigma_2^2
+=:f(a).</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>（交叉项没有出现，因为两个估计独立。）$f$ 是一个开口向上的抛物线，求导即可：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f'(a)=2a\sigma_1^2-2(1-a)\sigma_2^2=0
+\quad\Longrightarrow\quad
+a(\sigma_1^2+\sigma_2^2)=\sigma_2^2
+\quad\Longrightarrow\quad
+a=\frac{\sigma_2^2}{\sigma_1^2+\sigma_2^2}.</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>$f''=2(\sigma_1^2+\sigma_2^2)&gt;0$，所以这是唯一的极小点。代回去算最小方差（记 $S=\sigma_1^2+\sigma_2^2$）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(a)=\frac{\sigma_2^4}{S^2}\sigma_1^2+\frac{\sigma_1^4}{S^2}\sigma_2^2
+=\frac{\sigma_1^2\sigma_2^2(\sigma_2^2+\sigma_1^2)}{S^2}
+=\frac{\sigma_1^2\sigma_2^2}{\sigma_1^2+\sigma_2^2}.</script>
+<span class="tag">(5)</span>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · 一维最优合成 <em>OPTIMAL FUSION</em></div>
+  <p>设 $\hat{x}_1,\hat{x}_2$ 是 $x$ 的两个独立无偏估计，方差为 $\sigma_1^2,\sigma_2^2$。则在所有无偏线性组合中，方差最小的是</p>
+  <script type="text/x-tex" data-display="1">\hat{x}=\frac{\sigma_2^2\,\hat{x}_1+\sigma_1^2\,\hat{x}_2}{\sigma_1^2+\sigma_2^2},
+  \qquad
+  \operatorname{Var}(\hat{x})=\frac{\sigma_1^2\sigma_2^2}{\sigma_1^2+\sigma_2^2}.</script>
+  <p>权重与<strong>对方的方差</strong>成正比，与自己的方差成反比；等价的写法是<strong>精度（方差的倒数）相加</strong>：</p>
+  <script type="text/x-tex" data-display="1">\frac{1}{\sigma^2}=\frac{1}{\sigma_1^2}+\frac{1}{\sigma_2^2}.</script>
+  <div class="proof">
+    <p>取 $\hat{x}=a\hat{x}_1+(1-a)\hat{x}_2$，无偏性由式 (2) 对一切 $a$ 成立。方差为式 (3) 的抛物线，由式 (4) 得唯一极小点 $a=\sigma_2^2/S$，代入得式 (5)。$a$ 与 $1-a=\sigma_1^2/S$ 都非负，所以合成结果落在两个估计之间，是"内插"而不是"外推"。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>把定理里的三条信息翻成大白话：</p>
+
+<ul>
+  <li><strong>权重是"对方的不确定度"占的比例。</strong>你越不确定，对方的话语权越大。$\sigma_2$ 很小（第二个估计很准）时 $a\to0$，几乎全听第二个。</li>
+  <li><strong>合成方差比两者都小。</strong>由式 (5)，$\sigma^2=\sigma_1^2\cdot\frac{\sigma_2^2}{\sigma_1^2+\sigma_2^2}&lt;\sigma_1^2$，对 $\sigma_2^2$ 同理。两个都不准的估计，合起来比任何一个都准——这是"信息只能增加"的第一种具体形态。</li>
+  <li><strong>倒数形式的读法更漂亮。</strong>$1/\sigma^2$ 可以叫"精度"（precision）。定理说：<strong>融合就是把精度相加，然后再取倒数</strong>。这不是类比，是恒等式：</li>
+</ul>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{1}{\sigma^2}=\frac{\sigma_1^2+\sigma_2^2}{\sigma_1^2\sigma_2^2}
+=\frac{1}{\sigma_1^2}+\frac{1}{\sigma_2^2}.</script>
+<span class="tag">(6)</span>
+</div>
+
+<h3>用具体数字走一遍：$\sigma_1=2$、$\sigma_2=0.5$</h3>
+
+<p>回到开头的场景，但把它变成一维标准形式。设轮速给出的估计是 $\hat{x}_1=30.0$ m/s，标准差 $\sigma_1=2$ m/s（±2% 在 100 km/h 处的量级）；GPS 给出的估计是 $\hat{x}_2=31.5$ m/s，标准差 $\sigma_2=0.5$ m/s。</p>
+
+<table>
+  <thead><tr><th>量</th><th class="num">数值</th><th>怎么来的</th></tr></thead>
+  <tbody>
+    <tr><td>方差</td><td class="num">$\sigma_1^2=4,\ \sigma_2^2=0.25$</td><td>标准差平方</td></tr>
+    <tr><td>权重 $a$（给轮速）</td><td class="num">$0.25/4.25=0.0588$</td><td>$\sigma_2^2/S$</td></tr>
+    <tr><td>权重 $1-a$（给 GPS）</td><td class="num">$4/4.25=0.9412$</td><td>$\sigma_1^2/S$</td></tr>
+    <tr><td>合成估计</td><td class="num">$31.412$ m/s</td><td>$0.0588\times30.0+0.9412\times31.5$</td></tr>
+    <tr><td>合成方差</td><td class="num">$0.2353$</td><td>$4\times0.25/4.25$</td></tr>
+    <tr><td>合成标准差</td><td class="num">$0.485$ m/s</td><td>$\sqrt{0.2353}$</td></tr>
+  </tbody>
+</table>
+
+<p>读这张表要注意两件事。</p>
+
+<p><strong>第一，合成标准差 0.485 比 GPS 的 0.5 还小一点。</strong>只小 3%，看起来不起眼——但这 3% 是"白拿"的：我们没有增加任何传感器，只是把两个数按规矩合了起来。</p>
+
+<p><strong>第二，GPS 的权重 0.9412 高得离谱。</strong>轮速几乎被无视了（5.9%）。这合理吗？在这个设定下合理：$\sigma_1=2$ 对 $\sigma_2=0.5$，方差差 16 倍，权重自然一边倒。但如果轮速的误差是<strong>缓变偏差</strong>而不是白噪声，这个"一边倒"就会出事——因为偏差不会随平均而消失，它会把融合结果整体拉偏。这就是开头第二问的答案：<strong>误差的时间行为决定它该被怎么建模，而建模方式决定权重</strong>。补一句：$1/\sigma^2=0.25+4=4.25$，精度确实是相加的。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一节真正想让你记住的一句话</div>
+  <p><strong>"信谁"不是判断题，是配比题。</strong>只要你能给每个估计配上一个方差，"该信多少"就自动有了答案——公式是现成的，而且只有一个。</p>
+  <p>卡尔曼滤波接下来做的全部工作，就是<strong>每一帧重新算一遍这两个方差</strong>（预测让方差长大，观测让方差收缩），然后把上面这个加权公式再执行一遍。仅此而已。</p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>啊哈：卡尔曼增益就是这个加权公式</h2>
+
+<p>标准教材里的卡尔曼滤波长得不像加权平均。它长这样（一维）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat{x}^+=\hat{x}^-+K\,(z-\hat{x}^-),\qquad
+K=\frac{P}{P+R},\qquad
+P^+=(1-K)P.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>三个符号先说清：$\hat{x}^-$ 是<strong>预测</strong>（上一帧的估计经模型推到这一帧，还没看观测）；$z$ 是这一帧的<strong>观测</strong>；$\hat{x}^+$ 是<strong>校正后</strong>的估计。$P$ 是预测的方差，$R$ 是观测的方差，$K$ 叫<strong>卡尔曼增益</strong>（Kalman gain）。括号里那一项 $z-\hat{x}^-$ 有个名字，叫<strong>新息</strong>（innovation）："这条读数比我的预期大了多少"。</p>
+
+<p>式 (7) 的读法是"从预测出发，朝观测方向挪 $K$ 倍的距离"。$K=0$ 就完全不挪（只信预测），$K=1$ 就直接跳到观测上（只信观测）。</p>
+
+<p>现在做一件中学代数的事：把式 (7) 的第一式展开。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat{x}^+=\hat{x}^-+K(z-\hat{x}^-)=(1-K)\,\hat{x}^-+K\,z.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>停一下。右边是<strong>两个数的加权平均</strong>，权重是 $1-K$ 与 $K$，和为 1。这正是第 2 节的形状：$\hat{x}=a\hat{x}_1+(1-a)\hat{x}_2$，只是把 $\hat{x}_1$ 换成了预测 $\hat{x}^-$、$\hat{x}_2$ 换成了观测 $z$。于是只要令</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">1-K=\frac{R}{P+R}\ \Longleftrightarrow\ K=\frac{P}{P+R},</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>两个公式就<strong>逐字对上</strong>了：第 2 节的 $a=\sigma_2^2/(\sigma_1^2+\sigma_2^2)$ 里，把 $\sigma_1^2$ 换成 $P$（预测的方差）、$\sigma_2^2$ 换成 $R$（观测的方差），得到的正是"给预测的权重" $R/(P+R)=1-K$。而给观测的权重就是 $K=P/(P+R)$。</p>
+
+<p>再看方差。第 2 节说合成方差是 $\sigma_1^2\sigma_2^2/(\sigma_1^2+\sigma_2^2)$，换成 $P,R$ 就是 $PR/(P+R)$。而式 (7) 的第三式说 $P^+=(1-K)P$，代入 $K$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P^+=(1-K)P=\frac{R}{P+R}\cdot P=\frac{PR}{P+R}.\qquad\checkmark</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>完全一致。<strong>卡尔曼滤波没有引入任何新的融合规则。</strong>它只是把第 2 节的加权公式，用在了一对<strong>每一帧都在变的</strong> $\sigma_1^2,\sigma_2^2$ 上。</p>
+
+<p>而 $K=P/(P+R)$ 也不是天上掉下来的，它可以从"最小化 $P^+$"直接推出来。校正后的误差是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x-\hat{x}^+=(1-K)(x-\hat{x}^-)-K\,v,</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>（因为 $z=x+v$，且 $x-\hat{x}^-+K(z-\hat{x}^-)=(1-K)(x-\hat{x}^-)+Kv$ 取负号。）两边取方差，用预测误差与观测噪声独立：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P^+(K)=(1-K)^2P+K^2R.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>这是关于 $K$ 的抛物线，求导：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}P^+}{\mathrm{d}K}=-2(1-K)P+2KR=0
+\quad\Longrightarrow\quad
+K(P+R)=P
+\quad\Longrightarrow\quad
+K=\frac{P}{P+R}.</script>
+<span class="tag">(13)</span>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · 一维卡尔曼增益 <em>SCALAR KALMAN GAIN</em></div>
+  <p>设预测 $\hat{x}^-$ 的误差方差为 $P$，观测 $z=x+v$ 的噪声方差为 $R$，且两者独立。则使校正后方差最小的增益是</p>
+  <script type="text/x-tex" data-display="1">K=\frac{P}{P+R},\qquad P^+=\frac{PR}{P+R},\qquad \frac{1}{P^+}=\frac{1}{P}+\frac{1}{R}.</script>
+  <p>它与第 2 节的最优加权公式是同一个东西：$K$ 就是"给观测的权重"，$1-K$ 是"给预测的权重"。</p>
+  <div class="proof">
+    <p>由式 (12)，$P^+(K)=(1-K)^2P+K^2R$ 是开口向上的抛物线（二次项系数 $P+R&gt;0$），由式 (13) 得唯一极小点 $K=P/(P+R)$。代入：</p>
+    <script type="text/x-tex" data-display="1">P^+=\Big(\frac{R}{P+R}\Big)^2P+\Big(\frac{P}{P+R}\Big)^2R
+    =\frac{PR(R+P)}{(P+R)^2}=\frac{PR}{P+R}.</script>
+    <p>倒数形式由 $\dfrac{P+R}{PR}=\dfrac1R+\dfrac1P$ 直接得到。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>把第 2 节的数字代进式 (7) 看看三个公式是否真的对齐：$P=4$、$R=0.25$、$\hat{x}^-=30.0$、$z=31.5$。于是 $K=4/4.25=0.9412$，新息 $=1.5$，修正量 $=0.9412\times1.5=1.4118$，$\hat{x}^+=31.4118$，$P^+=0.9412$ 的补 $0.0588$ 乘 $4$ 得 $0.2353$。与第 2 节表格里的每一个数字都对得上——<strong>因为它们本来就是同一组数</strong>。</p>
+
+<h3>把这一次融合画出来</h3>
+
+<p>校正到底对"信念的形状"做了什么？下面这张图是最直白的回答：预测是一个宽钟形，观测是另一个钟形，后验是它们<strong>相乘</strong>之后再归一化的结果——一个<strong>更窄、更高</strong>的钟形，位置落在两者之间。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[26.5,34.5], "y":[0,0.66], "w":580, "h":360, "grid":1, "legend":0,
+  "xlabel":"车速 (m/s)", "ylabel":"概率密度",
+  "title":"校正 = 两个高斯相乘：预测 × 观测 = 后验（更窄更高）",
+  "series":[
+    {"fn":"0.3989*exp(-(x-30)^2/2)", "color":"indigo", "width":2.2},
+    {"fn":"0.3989*exp(-(x-31.5)^2/2)", "color":"gold", "width":2.2},
+    {"fn":"0.5642*exp(-(x-30.75)^2/1)", "color":"crimson", "width":2.8},
+    {"arrow":[30,0.04,31.5,0.04], "color":"muted", "width":1.2},
+    {"points":[[30,0]], "mark":"dot", "color":"indigo", "size":3},
+    {"points":[[31.5,0]], "mark":"dot", "color":"gold", "size":3},
+    {"points":[[30.75,0]], "mark":"dot", "color":"crimson", "size":3},
+    {"text":[26.6,0.62,"后验  N(30.75, 0.5)  σ=0.707"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[26.6,0.555,"观测  N(31.5, 1)  σ=1"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[26.6,0.49,"预测  N(30, 1)  σ=1"], "color":"indigo", "size":10.5, "anchor":"start"},
+    {"text":[30.8,0.095,"新息 = 1.5 m"], "color":"muted", "size":10, "anchor":"start"},
+    {"text":[32.55,0.47,"后验 = 预测 × 观测"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[32.55,0.42,"再归一化"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>怎么读。</strong>两条宽曲线（$\sigma=1$）的峰分别在 30 与 31.5。红色是它们的乘积：峰值在 $30.75=(\hat{x}^-+z)/2$——这正是 $K=0.5$ 时的加权平均——而标准差是 $\sqrt{0.5}=0.707$，<strong>比两条都窄 29%</strong>。</p>
+    <p>这里特意取 $P=R=1$，好让"变窄"看得见。若换成第 2 节那组 $P=4$、$R=0.25$，后验几乎完全贴在观测上（$\sigma=0.485$ 对 $0.5$，只窄 3%），肉眼分不出来。</p>
+    <p><strong>这本身是一个重要结论：融合的收益最大时，是两方精度相当的时候。</strong>一方远准于另一方，融合只是"跟着准的那个走"，收益接近零。这就是为什么"多装一个差不多的传感器"往往不如"把已有的两个都标定好"。</p>
+  </div>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>啊哈：最复杂的公式，一维就是一个加权平均</div>
+  <p>卡尔曼滤波在工程界名声很响，公式一写一大片，矩阵、转置、求逆，看起来像另一个物种。但把它压到一维、压到"一个状态一个观测"，它剩下来的东西是：</p>
+  <script type="text/x-tex" data-display="1">\hat{x}^+=\frac{R}{P+R}\,\hat{x}^-+\frac{P}{P+R}\,z.</script>
+  <p>这是一个<strong>加权平均</strong>。权重由两个方差决定：谁的不确定度大，谁就少说话。第 2 节我们从"最小方差"推出了它；第 5 节我们会从"两个高斯相乘"再推出一次；而工程代码里跑的是式 (7) 的增量形式。三种外表，一个东西。</p>
+  <p>所以"卡尔曼滤波"这个名字所指的，不是一条新公式，而是<strong>一个循环</strong>：用模型把方差推大一点，用观测把方差压小一点，然后按当前的方差比例做一次加权平均。循环里的每一步都是中学数学。</p>
+</div>
+
+<h3>$K$ 到底是什么比例</h3>
+
+<p>还有一层更普遍的读法，2 维也成立，值得单独拿出来。把 $K$ 写成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">K=\frac{\operatorname{Cov}(x,z)}{\operatorname{Var}(z)}
+=\frac{P}{P+R}.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>为什么？因为 $\operatorname{Cov}(x,z)=\operatorname{Cov}(x,x+v)=P$（噪声独立），而 $\operatorname{Var}(z)=P+R$。所以 <strong>$K$ 是一个回归系数</strong>：用 $z$ 去预测 $x$ 时，最小二乘的斜率就是 $\operatorname{Cov}(x,z)/\operatorname{Var}(z)$。2 维时这句话原封不动地升级成矩阵：$K=P H^{\mathsf{T}}(HPH^{\mathsf{T}}+R)^{-1}$，即"状态与新息的互协方差"乘"新息方差的逆"。</p>
+
+<p>这是本单元第一个统一的伏笔：<strong>卡尔曼滤波的增益，和你在 u11 会见到的最小二乘斜率，是同一个公式</strong>。区别只在于一个是逐帧递推的，一个是把全部数据攒起来一次算完。</p>
+
+<h3>四个极端情形，用来校准直觉</h3>
+
+<table>
+  <thead><tr><th style="width:20%">情形</th><th style="width:16%">$K$</th><th>行为与解释</th></tr></thead>
+  <tbody>
+    <tr><td>$R\to0$（传感器完美）</td><td>$\to1$</td><td>完全信观测，$P^+\to0$。滤波器变成"直接抄读数"</td></tr>
+    <tr><td>$R\to\infty$（传感器很烂）</td><td>$\to0$</td><td>完全信预测，观测被忽略。$P^+\to P$，校正等于没做</td></tr>
+    <tr><td>$P\to\infty$（初始一无所知）</td><td>$\to1$</td><td>第一帧几乎全信观测——这正是"冷启动"该有的行为</td></tr>
+    <tr><td>$P\to0$（模型非常可信）</td><td>$\to0$</td><td>观测几乎无法撼动预测。危险：模型错了也进不来</td></tr>
+  </tbody>
+</table>
+
+<p>下面这张图把 $K$ 对 $R/P$ 的依赖画了出来。它只有一条曲线，而这条曲线是整个滤波器的"性格旋钮"：<strong>横轴往右走，滤波器越来越固执；往左走，越来越轻信。</strong></p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,6], "y":[-0.08,1.18], "w":560, "h":380, "grid":1, "legend":0,
+  "xlabel":"R / P  （观测方差 / 预测方差）", "ylabel":"K", "title":"K = 1 / (1 + R/P)：一条曲线定下滤波器的性格",
+  "series":[
+    {"rect":[0,0,0.5,1.18], "color":"teal", "opacity":0.08},
+    {"rect":[1.5,0,6,1.18], "color":"gold", "opacity":0.08},
+    {"fn":"1/(1+x)", "color":"indigo", "width":2.8},
+    {"seg":[[0.0625,0],[0.0625,0.9412]], "color":"crimson", "dash":1, "width":1.1},
+    {"seg":[[4,0],[4,0.2]], "color":"crimson", "dash":1, "width":1.1},
+    {"points":[[0.0625,0.9412]], "mark":"dot", "color":"crimson", "size":5},
+    {"points":[[4,0.2]], "mark":"dot", "color":"crimson", "size":5},
+    {"text":[0.18,1.09,"更信观测（K → 1）"], "color":"teal", "size":11, "anchor":"start"},
+    {"text":[2.05,0.55,"更信预测（K → 0）"], "color":"gold", "size":11, "anchor":"start"},
+    {"text":[0.28,0.86,"σ_P=2, σ_R=0.5 → K=0.94"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[2.3,0.26,"R/P = 4 → K = 0.20"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[5.15,0.62,"K = P/(P+R)"], "color":"indigo", "size":11.5, "anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>怎么读：</strong>横轴是 $R/P$，即"观测比预测差多少倍"。$R/P=1$ 时 $K=0.5$，两者五五开；$R/P=0.25$ 时 $K=0.8$；$R/P=4$ 时 $K=0.2$。</p>
+    <p>左侧阴影区（$R/P&lt;0.5$）里 $K&gt;0.67$，滤波器基本在跟着传感器走，响应快、但传感器一抖它就抖。右侧阴影区（$R/P&gt;1.5$）里 $K&lt;0.4$，滤波器基本在跟着模型走，曲线平滑、但对真实的变化反应慢。</p>
+    <p><strong>注意这条曲线没有"好"的位置。</strong>它只是把 $P$ 与 $R$ 的比例翻译成增益。你想让它更"跟手"，唯一的正当办法是承认"模型可能不准"（增大 $Q$，间接增大 $P$），而不是直接把 $K$ 调到 0.8。</p>
+  </div>
+</div>
+
+<h2 id="s4"><span class="num">4</span>预测—校正：五个公式，一条一条读</h2>
+
+<p>一维讲完，回到 $n$ 维。所有的结构原封不动，只是"数"变成"向量和矩阵"，"除法"变成"矩阵求逆"。整个算法是一个循环，每一帧做两件事：<strong>先按模型预测，再按观测校正</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 卡尔曼滤波（离散、线性、高斯） <em>KALMAN FILTER</em></div>
+  <p><strong>预测</strong>（把上一帧的后验推成这一帧的先验）：</p>
+  <script type="text/x-tex" data-display="1">\begin{aligned}
+  \hat{\mathbf{x}}_{k|k-1} &= A\hat{\mathbf{x}}_{k-1|k-1}+B\mathbf{u}_{k-1}\\
+  P_{k|k-1} &= AP_{k-1|k-1}A^{\mathsf{T}}+Q
+  \end{aligned}</script>
+  <p><strong>校正</strong>（用这一帧的观测修正）：</p>
+  <script type="text/x-tex" data-display="1">\begin{aligned}
+  K_k &= P_{k|k-1}H^{\mathsf{T}}\big(HP_{k|k-1}H^{\mathsf{T}}+R\big)^{-1}\\
+  \hat{\mathbf{x}}_{k|k} &= \hat{\mathbf{x}}_{k|k-1}+K_k\big(\mathbf{z}_k-H\hat{\mathbf{x}}_{k|k-1}\big)\\
+  P_{k|k} &= \big(I-K_kH\big)P_{k|k-1}
+  \end{aligned}</script>
+  <p>初始条件：$\hat{\mathbf{x}}_{0|0}$ 与 $P_{0|0}$ 由你给（通常是一个粗猜 + 一个大方差）。</p>
+</div>
+
+<p>下标 $k|k-1$ 读作"用 $k-1$ 时刻及以前的全部信息，对 $k$ 时刻做出的估计"——竖线右边是"用了哪些数据"。$k|k$ 就是"用上了 $k$ 时刻的观测之后"。这个记号有点笨，但它是唯一能区分"预测"与"校正"的写法。</p>
+
+<h3>预测的两条：让它走，并让它变糊涂</h3>
+
+<p><strong>第一条，均值跟着模型走。</strong>$\hat{\mathbf{x}}_{k|k-1}=A\hat{\mathbf{x}}_{k-1|k-1}+B\mathbf{u}_{k-1}$。这句话没有任何统计内容，纯粹是"状态转移"。匀速模型里它就是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{bmatrix}p_k\\ v_k\end{bmatrix}
+=\begin{bmatrix}1 & \Delta t\\ 0 & 1\end{bmatrix}\begin{bmatrix}p_{k-1}\\ v_{k-1}\end{bmatrix}
+\quad\Longrightarrow\quad p_k=p_{k-1}+v_{k-1}\Delta t,\ \ v_k=v_{k-1}.</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>这就是你在里程计里手写的那两行。<strong>这一条不是卡尔曼滤波，是物理。</strong>滤波器的贡献在下一条。</p>
+
+<p><strong>第二条，协方差被拉伸后再加宽。</strong>$P_{k|k-1}=AP_{k-1|k-1}A^{\mathsf{T}}+Q$。这里有两件事同时发生，值得分开看：</p>
+
+<ul>
+  <li>$APA^{\mathsf{T}}$ 是<strong>"不确定椭圆跟着系统一起变形"</strong>。u08 讲过：$A$ 把单位圆映成椭圆，长短轴由奇异值决定。协方差椭圆的变形完全同理——如果你只知道位置、不知道速度，那么"位置会往下游走多远"取决于速度的不确定度，于是位置方差会随着时间被"乘"出来。这就是为什么 $A$ 里那个 $\Delta t$ 会把位置的不确定度越推越大。</li>
+  <li>$+Q$ 是<strong>"承认模型本身也不准"</strong>。哪怕状态完全已知，下一步也会被路面、风、驾驶员搞乱。$Q$ 是这份"糊涂"的定价。</li>
+</ul>
+
+<p>一句话：<strong>预测步永远让 $P$ 变大</strong>（在正定意义下），因为"不看观测、只靠推"只会让人更不确定。这个单调性很重要：它保证了滤波器不会算着算着自己觉得无所不知。</p>
+
+<h3>校正的三条：算一个比例，然后按比例挪</h3>
+
+<p>先定义<strong>新息</strong>（innovation）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\boldsymbol{\nu}_k=\mathbf{z}_k-H\hat{\mathbf{x}}_{k|k-1}.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>它的物理含义极直白：<strong>"传感器看见的" 减去 "我预期它会看见的"</strong>。如果我的预测完美、传感器完美，它恒等于零。它的协方差是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S_k=HP_{k|k-1}H^{\mathsf{T}}+R.</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>这是"新息应该有多大"的度量：预测的不确定度被 $H$ 投到观测空间，再加上传感器自己的噪声。$S$ 小，说明这个新息"格外可疑"——它大得不像正常波动。</p>
+
+<p>于是增益就是一个比值：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">K_k=\underbrace{P_{k|k-1}H^{\mathsf{T}}}_{\text{状态与新息的互协方差}}\ \underbrace{S_k^{-1}}_{\text{新息方差的逆}}.</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>这正是式 (14) 的矩阵版：<strong>协方差除以方差</strong>。所以 $K_k$ 的每一行每一列都有明确含义：$K$ 的第 $i$ 行第 $j$ 列回答"第 $j$ 个观测的新息，应该有多少比例加到第 $i$ 个状态上"。</p>
+
+<p>然后是两条更新。<strong>均值</strong>：$\hat{\mathbf{x}}_{k|k}=\hat{\mathbf{x}}_{k|k-1}+K_k\boldsymbol{\nu}_k$——按比例把预测朝观测挪。<strong>协方差</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P_{k|k}=\big(I-K_kH\big)P_{k|k-1}=P_{k|k-1}-K_kS_kK_k^{\mathsf{T}}.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>后一个等号值得看一眼：$K S K^{\mathsf{T}}$ 是一个半正定矩阵（$S$ 正定），所以 $P_{k|k}\le P_{k|k-1}$。<strong>校正步永远让 $P$ 变小</strong>，与"预测让 $P$ 变大"正好相反。一维时它就是 $P^+=(1-K)P$。</p>
+
+<h3>一维数值走一遍（把五个公式都用上）</h3>
+
+<p>设 $\hat{x}^-=30.0$、$P=4$、$R=0.25$、观测 $z=31.5$。全部是标量，$H=1$，$A=1$（预测已经在 $P$ 里了）。</p>
+
+<table>
+  <thead><tr><th style="width:30%">步骤</th><th class="num">计算</th><th class="num">结果</th></tr></thead>
+  <tbody>
+    <tr><td>新息 $\nu=z-\hat{x}^-$</td><td class="num">$31.5-30.0$</td><td class="num">$1.500$</td></tr>
+    <tr><td>新息方差 $S=P+R$</td><td class="num">$4+0.25$</td><td class="num">$4.250$</td></tr>
+    <tr><td>增益 $K=P/S$</td><td class="num">$4/4.25$</td><td class="num">$0.9412$</td></tr>
+    <tr><td>修正量 $K\nu$</td><td class="num">$0.9412\times1.5$</td><td class="num">$1.4118$</td></tr>
+    <tr><td>后验 $\hat{x}^+$</td><td class="num">$30.0+1.4118$</td><td class="num">$31.4118$</td></tr>
+    <tr><td>后验方差 $P^+=(1-K)P$</td><td class="num">$0.0588\times4$</td><td class="num">$0.2353$</td></tr>
+  </tbody>
+</table>
+
+<p>注意新息方差 $S=4.25$ 比观测方差 $R=0.25$ 大了 17 倍。这告诉我们：<strong>这一帧的新息之所以能有 1.5 这么大，主要是因为我的预测本来就很不确定</strong>，而不是因为传感器坏了。$S$ 的作用就在这儿——它把"新息大"归因到"该归因的地方"。</p>
+
+<h3>二维时那点反直觉：没测速度，速度却也变准了</h3>
+
+<p>用第 6 节的模型（状态是位置与速度，只测位置），跑到稳态时增益是 $K=(0.239,\ 0.065)^{\mathsf{T}}$。第一分量 0.239 说的是"位置新息有 24% 加到位置上"，第二分量 0.065 说的是"<strong>同一个位置新息，还有 6.5% 加到速度上</strong>"。</p>
+
+<p>没有人测速度，速度却被修正了。为什么？因为 $P$ 的非对角元不为零：位置的高估与速度的高估是<strong>相关的</strong>。既然"位置偏高"这件事部分地由"速度偏高"造成，那么看到位置偏高，就可以合理地推断速度也偏高了。这就是相关性在估计里的作用，C 组第 2 题会把这件事算到底。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>关于 $P_{k|k}=(I-KH)P_{k|k-1}$ 与 Joseph 形式</div>
+  <p>式 (19) 在<strong>精确算术</strong>下是对的，而且最省算力。但它在浮点里有两个小毛病：$(I-KH)$ 可能不再是严格对称的，反复迭代后 $P$ 会慢慢丢掉对称性甚至正定性。工程实现里常改用等价的 <strong>Joseph 形式</strong>：</p>
+  <script type="text/x-tex" data-display="1">P_{k|k}=(I-KH)P_{k|k-1}(I-KH)^{\mathsf{T}}+KRK^{\mathsf{T}},</script>
+  <p>它在代数上与式 (19) 完全相等（展开后用 $K=PH^{\mathsf{T}}S^{-1}$ 化简即可），但结构上<strong>天然对称、天然半正定</strong>，因为它是一个"$LL^{\mathsf{T}}$ 加 $MM^{\mathsf{T}}$"的形状。代价是多两次矩阵乘法。到这里只需记住一句：<strong>公式对，不等于代码稳</strong>。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>为什么这是"最优"的</h2>
+
+<p>前面所有的推导都建立在"最小化方差"上。这只是一个准则，凭什么说它"最优"？这一节给三种不同的最优性，它们指向同一个公式。三种都看懂，你才算真的拥有了这个滤波器。</p>
+
+<h3>第一种：最小均方误差，答案是条件期望</h3>
+
+<p>估计的误差是 $x-\hat{x}$。一个自然的损失是它的平方，于是"最优"就是让 $\mathbb{E}[(x-\hat{x})^2]$ 最小。概率论里有一条干净的结论（u09、u10 会证）：在所有可测函数里，使这个期望最小的估计是<strong>条件期望</strong></p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat{x}_{\text{MMSE}}=\mathbb{E}[x\mid \mathbf{z}].</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>注意这个准则<strong>不要求高斯</strong>。它是普适的。问题在于条件期望一般是一个非线性函数，没法用几个参数存下来、也没法递推。卡尔曼滤波的贡献是：在高斯假设下，这个条件期望<strong>恰好是线性的</strong>，而且可以用 $(\hat{x},P)$ 两个量精确表示。</p>
+
+<h3>第二种：贝叶斯，两个高斯相乘</h3>
+
+<p>把信念写成概率密度。预测给出先验 $p^-(x)=\mathcal{N}(\hat{x}^-,P)$，观测给出似然 $p(z\mid x)=\mathcal{N}(x,R)$（把 $z$ 看成"以 $x$ 为均值、$R$ 为方差"的一次抽样）。贝叶斯公式说</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p(x\mid z)\ \propto\ \underbrace{p(z\mid x)}_{\text{观测}}\cdot\underbrace{p^-(x)}_{\text{预测}}
+\ \propto\ \exp\Big(-\frac{(x-\hat{x}^-)^2}{2P}-\frac{(z-x)^2}{2R}\Big).</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>现在只剩一件事：把指数上那两个二次式<strong>合并成一个</strong>。这是本单元唯一需要动笔的代数，值得完整写出来。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 两个高斯的乘积还是高斯 <em>GAUSSIAN PRODUCT</em></div>
+  <p>设 $P,R&gt;0$，记</p>
+  <script type="text/x-tex" data-display="1">\frac{1}{p}=\frac{1}{P}+\frac{1}{R},\qquad
+  m=p\Big(\frac{\hat{x}^-}{P}+\frac{z}{R}\Big)=\frac{R\hat{x}^-+Pz}{P+R}.</script>
+  <p>则对一切 $x$ 有恒等式</p>
+  <script type="text/x-tex" data-display="1">\frac{(x-\hat{x}^-)^2}{2P}+\frac{(z-x)^2}{2R}
+  =\frac{(x-m)^2}{2p}+\frac{(z-\hat{x}^-)^2}{2(P+R)}.</script>
+  <p>右边第二项不含 $x$，所以在对 $x$ 归一化时只是一个常数。于是后验仍是高斯：</p>
+  <script type="text/x-tex" data-display="1">p(x\mid z)=\mathcal{N}(m,\,p),\qquad p=\frac{PR}{P+R}.</script>
+  <div class="proof">
+    <p>比较两边的 $x^2$ 系数：左边是 $\dfrac{1}{2P}+\dfrac{1}{2R}$，右边是 $\dfrac{1}{2p}$，由 $1/p$ 的定义相等。</p>
+    <p>比较 $x$ 的系数：左边是 $-\dfrac{\hat{x}^-}{P}-\dfrac{z}{R}$，右边是 $-\dfrac{m}{p}$，由 $m$ 的定义相等。</p>
+    <p>于是两边作为 $x$ 的二次多项式，二次项与一次项都相同，只可能差一个常数。令 $x=m$ 定这个常数：左边在 $x=m$ 处的值是 $\dfrac{(m-\hat{x}^-)^2}{2P}+\dfrac{(z-m)^2}{2R}$，右边是 $0+\dfrac{(z-\hat{x}^-)^2}{2(P+R)}$。把 $m-\hat{x}^-=\dfrac{P(z-\hat{x}^-)}{P+R}$ 与 $z-m=\dfrac{R(z-\hat{x}^-)}{P+R}$ 代入：</p>
+    <script type="text/x-tex" data-display="1">\frac{P^2(z-\hat{x}^-)^2}{2P(P+R)^2}+\frac{R^2(z-\hat{x}^-)^2}{2R(P+R)^2}
+    =\frac{(P+R)(z-\hat{x}^-)^2}{2(P+R)^2}=\frac{(z-\hat{x}^-)^2}{2(P+R)}.</script>
+    <p>这正是右边在 $x=m$ 处的值。于是两边的差是一个在 $x=m$ 处为零的二次多项式，而它的二次项与一次项系数都是零，所以这个差恒为零——恒等式成立。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理一次给了三个结果，而且都是我们见过的：</p>
+
+<ul>
+  <li><strong>后验均值</strong> $m=\dfrac{R\hat{x}^-+Pz}{P+R}$：权重分别是 $R/(P+R)$ 与 $P/(P+R)$，正是式 (8) 的加权平均。</li>
+  <li><strong>后验方差</strong> $p=\dfrac{PR}{P+R}$：正是式 (10)，也就等于 $1/p=1/P+1/R$（精度相加）。</li>
+  <li><strong>后验是高斯</strong>：所以下一步还能用同样两个参数继续算。这就是第 1 节说的"封闭性"，现在它是一行代数。</li>
+</ul>
+
+<p>顺带还能读出<strong>归一化常数</strong>：它是 $\dfrac{1}{\sqrt{2\pi(P+R)}}\exp\Big(-\dfrac{(z-\hat{x}^-)^2}{2(P+R)}\Big)$，也就是"新息 $\nu=z-\hat{x}^-$ 服从 $\mathcal{N}(0,P+R)$"。这个量在工程上叫<strong>似然</strong>（likelihood），它是雷达/视觉跟踪里做"数据关联"和"门限"的依据——第 8 节会用到。</p>
+
+<h3>第三种：不假设高斯，它仍是最好的线性估计</h3>
+
+<p>如果噪声不是高斯，上面那条"后验是高斯的"就断了。但卡尔曼滤波仍然站得住，只是换一个更弱的头衔：在<strong>只允许线性、且要求无偏</strong>的估计里，它使方差最小。这叫 Gauss–Markov 定理（u11 讲最小二乘时会正式遇到），得到的估计叫 BLUE（best linear unbiased estimator）。</p>
+
+<p>所以准确的说法是：<strong>线性 + 高斯时它是最优的（MMSE）；只有线性时它是最优的线性估计（BLUE）。</strong>无论哪种，"卡尔曼滤波给出的解是某个优化问题的精确解"这句话都成立——它不是启发式，不是工程近似。</p>
+
+<h3>三种推导，一张表</h3>
+
+<table>
+  <thead><tr><th style="width:20%">路线</th><th style="width:30%">优化/假设</th><th>得到什么</th></tr></thead>
+  <tbody>
+    <tr><td>最小方差（第 2 节）</td><td>无偏线性组合，最小化 $a^2\sigma_1^2+(1-a)^2\sigma_2^2$</td><td>$a=\sigma_2^2/S$，方差 $\sigma_1^2\sigma_2^2/S$</td></tr>
+    <tr><td>最小方差（第 3 节）</td><td>无偏，最小化 $(1-K)^2P+K^2R$</td><td>$K=P/(P+R)$，$P^+=PR/(P+R)$</td></tr>
+    <tr><td>贝叶斯（本节）</td><td>后验 $\propto$ 先验 × 似然，配方</td><td>后验 $\mathcal{N}(m,p)$，$m,p$ 同上</td></tr>
+  </tbody>
+</table>
+
+<p>三条路，一组公式。这不是巧合，而是"在高斯世界里，最小方差、最大似然、条件期望三者重合"的必然。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：三个分支在同一点合流</div>
+  <p><strong>概率</strong>给的是条件化：$p(x\mid z)\propto p(z\mid x)p(x)$。这一步是纯粹的信念更新，跟线性代数毫无关系。</p>
+  <p><strong>线性代数</strong>给的是"协方差怎么变形"：$APA^{\mathsf{T}}$ 是椭圆的线性变换，$PH^{\mathsf{T}}S^{-1}$ 是投影加缩放，$P^{-1}$ 是精度的相加。第 6 节会看到，连"不确定性"这个词的形状都是椭圆。</p>
+  <p><strong>动力系统</strong>给的是时间：$\mathbf{x}_k=A\mathbf{x}_{k-1}+B\mathbf{u}$ 把"下一刻在哪"变成一次矩阵乘法，而递推结构让整件事可以一帧一帧地跑，不需要保存历史。</p>
+  <p>三者各自都只能回答一半问题：概率不知道怎么算得快，线性代数不知道时间往哪走，动力系统不知道"不确定"是什么。合在一起，它们给出一个<strong>每帧只做两次矩阵乘法、一次求逆</strong>的算法，而这个算法在数学上被证明是最优的。</p>
+  <p>而最美的一层是：合流之后的产物，在一维退化成一个加权平均。所有矩阵、转置、求逆，都只是为了让"加权平均"这句话在 $n$ 维、在有相关性、在随时间演化时仍然成立。<strong>复杂是外壳，加权平均是内核。</strong></p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>协方差矩阵的几何：一个正在收缩的椭圆</h2>
+
+<p>u08 花了整整两节讲对称正定矩阵和椭球。那时它们是"数学对象"；在这里，它们是<strong>不确定性的形状</strong>。这一节把两件事接上。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 协方差椭圆 <em>COVARIANCE ELLIPSE</em></div>
+  <p>设 $P$ 是 $2\times2$ 实对称正定矩阵，$P=Q\Lambda Q^{\mathsf{T}}$ 是它的谱分解（u08 谱定理），特征值 $\lambda_1\ge\lambda_2&gt;0$，对应的单位特征向量是 $\mathbf{q}_1,\mathbf{q}_2$。则"$1\sigma$ 等高线"</p>
+  <script type="text/x-tex" data-display="1">(\mathbf{x}-\hat{\mathbf{x}})^{\mathsf{T}}P^{-1}(\mathbf{x}-\hat{\mathbf{x}})=1</script>
+  <p>是一个椭圆，它的<strong>半轴方向是 $\mathbf{q}_1,\mathbf{q}_2$，半轴长度是 $\sqrt{\lambda_1},\sqrt{\lambda_2}$</strong>。把右端换成 $c^2$，半轴就乘 $c$——这就是 $2\sigma$、$3\sigma$ 椭圆。</p>
+  <div class="proof">
+    <p>令 $\mathbf{e}=\mathbf{x}-\hat{\mathbf{x}}$，并换到特征坐标 $\mathbf{y}=Q^{\mathsf{T}}\mathbf{e}$（正交变换，不改变形状，只旋转）。由 $P^{-1}=Q\Lambda^{-1}Q^{\mathsf{T}}$：</p>
+    <script type="text/x-tex" data-display="1">\mathbf{e}^{\mathsf{T}}P^{-1}\mathbf{e}=\mathbf{y}^{\mathsf{T}}\Lambda^{-1}\mathbf{y}
+    =\frac{y_1^2}{\lambda_1}+\frac{y_2^2}{\lambda_2}=1.</script>
+    <p>在 $\mathbf{y}$ 坐标里这是一个轴对齐的椭圆，半轴 $\sqrt{\lambda_1}$ 与 $\sqrt{\lambda_2}$。再转回原坐标（乘以 $Q$），方向变成 $\mathbf{q}_1,\mathbf{q}_2$，长度不变。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p><strong>这里有一个必须接住 u08 的地方，否则很容易记反。</strong>u08 第 7 节画的是二次型 $\mathbf{x}^{\mathsf{T}}A\mathbf{x}=1$ 的等高线，那时的结论是"半轴长 $=1/\sqrt{\lambda_i}$"。而这里画的 $\mathbf{e}^{\mathsf{T}}P^{-1}\mathbf{e}=1$，中间放的是 $P^{-1}$，所以半轴是 $1/\sqrt{\lambda_i(P^{-1})}=\sqrt{\lambda_i(P)}$。</p>
+
+<p>两个结论都对，而且不矛盾。<strong>不用背"到底是正还是反"，只要问一句：中间那个矩阵是谁？</strong>如果等高线写成 $\mathbf{x}^{\mathsf{T}}M\mathbf{x}=1$，半轴就是 $1/\sqrt{\lambda_i(M)}$。协方差椭圆的自然写法用 $P^{-1}$，所以半轴是 $\sqrt{\lambda_i(P)}$——这也符合直觉：<strong>方差越大，那个方向的轴越长</strong>。</p>
+
+<p>于是"不确定性下降"这句话有了一个可以看、可以量的形状：</p>
+
+<ul>
+  <li><strong>$P$ 变小 $\iff$ 椭圆收缩。</strong>预测步（$APA^{\mathsf{T}}+Q$）让椭圆变形并长大，校正步（$(I-KH)P$）让它缩小。</li>
+  <li><strong>椭圆的面积 $=\pi\sqrt{\lambda_1\lambda_2}=\pi\sqrt{\det P}$。</strong>这不就是 u08 那句"$\det$ 是面积伸缩因子"吗？在协方差的语言里，$\sqrt{\det P}$ 就是"总的不确定度"。u08 说 $\det(AB)=\det A\det B$ 对应"体积相乘"，这里则对应"不确定性相乘"。</li>
+  <li><strong>长轴指向最不确定的方向。</strong>这就是 u08 那个反比关系的另一面：不是"最陡的方向"，而是"最没把握的方向"。</li>
+</ul>
+
+<h3>把它画出来：五个时刻的椭圆</h3>
+
+<p>取一个二维匀速模型，状态是（位置 m，速度 m/s），采样周期 $\Delta t=0.5$ s：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\begin{bmatrix}1 & 0.5\\ 0 & 1\end{bmatrix},\quad
+Q=0.3^2\begin{bmatrix}\Delta t^4/4 & \Delta t^3/2\\ \Delta t^3/2 & \Delta t^2\end{bmatrix}
+=\begin{bmatrix}0.0014 & 0.0056\\ 0.0056 & 0.0225\end{bmatrix},\quad
+H=\begin{bmatrix}1 & 0\end{bmatrix},\quad R=4.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>这里 $Q$ 是按"加速度噪声 $\sigma_a=0.3$ m/s²"标准地推出来的（$Q$ 不是随便填的对角阵，它的非对角项来自"加速度同时改变速度与位置"这件事）。初始信念：位置 $\sigma=10$ m、速度 $\sigma=5$ m/s，即 $P_0=\operatorname{diag}(100,25)$。每一帧都有一次位置观测（$\sigma=2$ m）。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-11,11], "y":[-6.5,6.5], "w":520, "h":470, "grid":1, "legend":0,
+  "xlabel":"位置误差 (m)", "ylabel":"速度误差 (m/s)",
+  "title":"协方差椭圆在收缩：从 10.0×5.0 到 1.02×0.28",
+  "series":[
+    {"param":["10*cos(t)","5*sin(t)",0,6.2832], "color":"crimson", "width":2, "dash":1},
+    {"param":["4.8595*cos(t)*0.02296-1.9607*sin(t)*0.99974","4.8595*cos(t)*0.99974+1.9607*sin(t)*0.02296",0,6.2832], "color":"gold", "width":2},
+    {"param":["3.756*cos(t)*0.29368-1.3468*sin(t)*0.9559","3.756*cos(t)*0.9559+1.3468*sin(t)*0.29368",0,6.2832], "color":"orange", "width":2},
+    {"param":["-1.6434*cos(t)*0.85433+0.4828*sin(t)*0.51973","-1.6434*cos(t)*0.51973-0.4828*sin(t)*0.85433",0,6.2832], "color":"teal", "width":2.4},
+    {"param":["-1.0258*cos(t)*0.95971+0.2779*sin(t)*0.281","-1.0258*cos(t)*0.281-0.2779*sin(t)*0.95971",0,6.2832], "color":"indigo", "width":2.8},
+    {"arrow":[0,0,-0.99,-0.29], "color":"indigo", "width":2.2},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4.5},
+    {"text":[6.2,4.35,"k=0：10.0 × 5.0"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[2.35,4.45,"k=1：4.86 × 1.96"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[2.35,2.55,"k=2：3.76 × 1.35"], "color":"orange", "size":10.5, "anchor":"start"},
+    {"text":[2.2,1.2,"k=6：1.64 × 0.48"], "color":"teal", "size":10.5, "anchor":"start"},
+    {"text":[2.0,0.5,"k=20：1.03 × 0.28"], "color":"indigo", "size":10.5, "anchor":"start"},
+    {"text":[-10.6,-5.85,"原点 = 当前估计；每条曲线是一个 1σ 轮廓"], "color":"muted", "size":10, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>看三件事。</strong>① 椭圆在缩小：面积从 $\pi\cdot50$ 缩到 $\pi\cdot0.28$，只剩 <strong>0.56%</strong>。② 长轴在转：$k=0$ 时它竖着（我们最不知道的是<strong>速度</strong>，$\sigma_v=5$），到 $k=20$ 时长轴几乎横过来（最不知道的变成了<strong>位置</strong>，$\sigma_p\approx0.98$，而 $\sigma_v\approx0.39$）。③ 终态的长轴不是坐标轴方向，而是 $(0.96,\,0.28)$ 这个斜方向——它对应"位置与速度<strong>一起</strong>偏"的组合。</p>
+    <p>顺带读出两个稳态数字：$K=(0.239,\ 0.065)$，$S=5.26$。第一分量说明"位置新息有 24% 加到位置"，第二分量说明"同一个新息还有 6.5% 加到速度"——因为 $P$ 的非对角元 $0.262$ 不为零。</p>
+    <p>注意这张图是在<strong>误差坐标</strong>里画的（原点就是当前估计）。真实的状态空间画法里，椭圆是跟着估计值一起移动的，形状与这里完全一样。</p>
+  </div>
+</div>
+
+<p>图里那个"长轴从竖到横"的旋转，是本单元最值得盯住的现象。它说的是：<strong>观测不只减少不确定度，它还在改变不确定度的方向。</strong>一开始你几乎什么都不知道，只知道"速度大概在 15 到 25 之间"；位置观测一帧一帧地来，慢慢把速度也钉住了（通过相关性），于是椭圆被拧了将近 $70^\circ$：长轴从速度方向转到接近位置方向。换句话说，观测把一个"我完全不知道速度"的问题，改造成了一个"速度还行、位置还有一点点不确定"的问题——而后者恰好是下一帧预测能算得准的前提。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么不能只看对角元</div>
+  <p>假设某时刻 $P=\begin{bmatrix}4 & 3.9\\ 3.9 & 4\end{bmatrix}$。两个对角元都是 4，于是"$\sigma_p=\sigma_v=2$"似乎在说"两个方向各有 2 的不确定度"。但特征值是 $7.9$ 与 $0.1$，半轴是 $2.81$ 与 $0.32$：<strong>存在一个方向，不确定度只有 0.32</strong>（沿 $(1,-1)$，即"位置偏大同时速度偏小"），而另一个方向（沿 $(1,1)$）有 2.81。</p>
+  <p>如果你只报对角元，你就丢掉了"哪些误差会一起发生"这条信息，而这条信息正是滤波器能做"没测速度却修正速度"这件事的全部依据。矩阵不是一堆数的表格，它是一个<strong>有形状的东西</strong>——u08 已经教过你这件事，这里只是它最实用的一次出场。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>它会坏：发散、调参与非线性</h2>
+
+<p>卡尔曼滤波的推导干净得让人不设防。实车上它坏掉的方式很具体，而且大多不是数学错，是<strong>假设错</strong>。</p>
+
+<h3>坏法一：模型有偏差，而偏差不像噪声</h3>
+
+<p>回开头那个"轮胎半径磨小 1%"的例子。半径小 1%，轮速就恒定高估 1%：在 100 km/h 处是 <strong>+0.278 m/s 的恒定偏差</strong>。这不是零均值噪声，平均一万次也还是 $+0.278$。</p>
+
+<p>滤波器会怎么做？它把这点偏差当成噪声的一部分，用 $R$ 去覆盖。于是它算出的 $K$ 是"合理"的，$P$ 也照常收缩到很小——但它收敛到的那个点，是<strong>偏差之后的点</strong>。更糟的是，一旦 $P$ 变得很小，$K$ 也随之变小，新出现的观测再也拉不动它：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">K=\frac{P}{P+R}\ \longrightarrow\ 0\quad(P\to 0)
+\qquad\Longrightarrow\qquad \text{偏差一旦被"学会"，就再也改不掉.}</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>这种现象叫<strong>滤波发散</strong>（divergence）。注意它的表现极具欺骗性：$P$ 很小、估计很平滑、告警一个都不报。它不吵不闹，只是安静地错着。</p>
+
+<h3>怎么发现它：看新息</h3>
+
+<p>有一个几乎免费的体检指标：<strong>新息序列</strong> $\boldsymbol{\nu}_k=\mathbf{z}_k-H\hat{\mathbf{x}}_{k|k-1}$。理论告诉我们，如果模型与噪声设定都对，那么 $\{\boldsymbol{\nu}_k\}$ 应该是<strong>零均值、互不相关</strong>的白噪声，协方差正好是 $S_k$。于是：</p>
+
+<ul>
+  <li><strong>新息有非零均值</strong> $\Rightarrow$ 有未建模的偏差（传感器偏置、坡度、轮胎半径）。</li>
+  <li><strong>新息连续同号</strong> $\Rightarrow$ 模型跟不上真实动态（$Q$ 太小，或模型结构错了）。</li>
+  <li><strong>新息的实际幅度远大于 $S_k$</strong> $\Rightarrow$ $R$ 或 $Q$ 被低估了，滤波器过度自信。</li>
+  <li><strong>新息幅度远小于 $S_k$</strong> $\Rightarrow$ 噪声被高估，滤波器太保守（跟手性差）。</li>
+</ul>
+
+<p>"归一化新息平方" $\nu_k^2/S_k$ 的长期平均应该接近 1（一维情形），这叫<strong>一致性检验</strong>（consistency / NEES 检验）。它比看曲线靠得住得多——<strong>因为曲线好看和估计正确是两件事</strong>。</p>
+
+<h3>坏法二：调参调错了对象</h3>
+
+<p>$Q$ 与 $R$ 不是"性能参数"，它们是<strong>信念的声明</strong>。$Q$ 说"我有多不信模型"，$R$ 说"我有多不信传感器"。它们的<strong>比值</strong>决定增益，绝对值决定稳态方差。看一张固定的 $R=4$、扫 $Q$ 的表（全部是稳态解析值）：</p>
+
+<table>
+  <thead><tr><th class="num">$Q$</th><th class="num">稳态 $K$</th><th class="num">稳态 $\sigma^+$</th><th>行为</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0.01</td><td class="num">0.049</td><td class="num">0.442</td><td>极平滑、极稳，但真实值一变它要很久才跟上（"发木"）</td></tr>
+    <tr><td class="num">0.25</td><td class="num">0.221</td><td class="num">0.940</td><td>LAB 里的设定。平滑与跟手的中间地带</td></tr>
+    <tr><td class="num">1.00</td><td class="num">0.390</td><td class="num">1.250</td><td>开始明显跟着观测抖</td></tr>
+    <tr><td class="num">4.00</td><td class="num">0.618</td><td class="num">1.572</td><td>观测占主导，几乎"抄读数"</td></tr>
+    <tr><td class="num">16.0</td><td class="num">0.828</td><td class="num">1.820</td><td>退化成低通滤波，已经接近 $\sigma_R=2$ 本身</td></tr>
+  </tbody>
+</table>
+
+<p>这张表说明一件反直觉的事：<strong>$Q$ 越大，稳态精度越差。</strong>因为 $Q$ 大意味着"模型不可信"，滤波器于是更依赖观测，而观测的噪声是固定的——最终估计的方差就被观测的方差顶住了。$Q$ 不是"越大越好"或"越小越好"，它是一个<strong>权衡旋钮</strong>：往小调换取平滑，往大调换取跟手。第 9 节的 LAB 会让你亲手把这个权衡摸一遍。</p>
+
+<h3>坏法三：非线性世界里硬套线性公式</h3>
+
+<p>式 (15) 那个匀速模型在转弯、加速、上坡时就不成立了。真实的观测也常常是非线性的（雷达给的是距离与角度，不是 $x,y$）。标准的补丁是<strong>扩展卡尔曼滤波</strong>（extended Kalman filter, EKF）：在当前估计处把非线性函数线性化，用雅可比矩阵代替 $A$ 与 $H$——</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F_k=\frac{\partial f}{\partial \mathbf{x}}\Big|_{\hat{\mathbf{x}}_{k-1|k-1}},
+\qquad
+H_k=\frac{\partial h}{\partial \mathbf{x}}\Big|_{\hat{\mathbf{x}}_{k|k-1}}.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>这两个雅可比就是 u04 讲过的"用切线代替曲线"，只是升到了多维。EKF 保留了预测—校正的两步结构与全部五个公式，只把 $A,H$ 换成每帧重算的 $F_k,H_k$。代价是：线性化只在估计附近有效，误差大时会偏；而且协方差的传播变成近似，可能过度自信。更精细的做法（UKF、粒子滤波）改的是"怎么传播分布"，不改"预测—校正"这个骨架。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>四条工程纪律</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>先建模型，再调参数。</strong>模型漏了坡度、漏了轮胎半径、漏了传感器延迟，$Q$ 和 $R$ 怎么调都是在给错误的模型抛光。</li>
+    <li><strong>把偏差写成状态，不要塞进噪声。</strong>轮胎半径、加速度计偏置、安装角，这些缓变量应该扩展成状态（"增广状态"），让滤波器自己估——它们能被估出来，前提是它们在你的状态里。</li>
+    <li><strong>$P$ 要定期核对。</strong>用新息统计量检查 $P$ 是否名副其实。一个长期偏小的 $P$ 比一个偏大的 $P$ 危险得多：偏大只是迟钝，偏小是拒绝纠错。</li>
+    <li><strong>数值上留一手。</strong>用 Joseph 形式保对称正定；矩阵求逆用 Cholesky 而不是显式求逆；$S$ 接近奇异时（观测几乎无信息）要有保护，别让 $K$ 爆掉。</li>
+  </ol>
+</div>
+
+<h2 id="s8"><span class="num">8</span>车上三处：组合导航、坡度、雷达跟踪</h2>
+
+<p>现在把公式放下，看三个真实的、带数字的场景。它们的共同点是：<strong>没有任何一个传感器单独够用，而它们的缺点恰好互补。</strong></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 场景一：GPS + IMU 组合导航</div>
+  <p><strong>配置。</strong>IMU 100 Hz（每 10 ms 一帧），GPS 10 Hz（每 100 ms 一帧）。也就是说：<strong>中间 9 帧靠预测，第 10 帧用 GPS 校正</strong>。</p>
+  <p><strong>模型。</strong>位置单轴：$p_k=p_{k-1}+w$，$Q=(0.03\ \text{m})^2=9\times10^{-4}$（IMU 推算 10 ms 的位置增量误差约 3 cm），$R=(0.5\ \text{m})^2=0.25$（GPS 位置噪声）。初始信念 $\sigma=5$ m，即 $P_0=25$。</p>
+  <p><strong>算一遍 $K$ 的序列</strong>（每次 GPS 校正时的值）：</p>
+  <table style="margin:.5rem 0">
+    <thead><tr><th class="num">第几次校正</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th><th class="num">5</th><th class="num">10</th><th class="num">稳态</th></tr></thead>
+    <tbody>
+      <tr><td>$K$</td><td class="num">0.990</td><td class="num">0.498</td><td class="num">0.334</td><td class="num">0.253</td><td class="num">0.204</td><td class="num">0.110</td><td class="num">0.058</td></tr>
+      <tr><td>校正后 $\sigma$ (m)</td><td class="num">0.498</td><td class="num">0.353</td><td class="num">0.289</td><td class="num">0.251</td><td class="num">0.226</td><td class="num">0.166</td><td class="num">0.121</td></tr>
+    </tbody>
+  </table>
+  <p><strong>三处值得停一下。</strong></p>
+  <p>① 第一次 $K=0.990$：因为初始 $\sigma=5$ m 远大于 GPS 的 0.5 m，几乎全信 GPS。校正后 $P=0.2475$，已经<strong>比 $R=0.25$ 还小</strong>——一次观测就把"5 m 的无知"压到了 0.5 m 以下。</p>
+  <p>② 第二次 $K$ 立刻掉到 0.498：因为滤波器现在比 GPS 更准了，凭什么全听它。这个"掉下来"不是调参，是公式自己算出来的。</p>
+  <p>③ 稳态 $K=0.058$，看起来像"几乎不信任 GPS"。但这不是不信任，而是<strong>预测已经足够准</strong>：10 ms 的推算只引入 3 cm 的额外不确定度，所以每次校正只需挪 6%。稳态 $\sigma=0.121$ m——比 GPS 单独的 0.5 m 好了 4 倍，这个 4 倍就是"100 Hz 预测 + 10 Hz 校正"合起来赚到的。</p>
+  <p><strong>那 9 帧预测做了什么？</strong>让 $\sigma$ 从 0.121 m 长到 0.151 m（$P$ 每帧加 $9\times10^{-4}$，$9$ 帧加 $8.1\times10^{-3}$）。也就是说：没有 GPS 的那 90 ms 里，位置不确定度从 12 cm 慢慢涨到 15 cm，涨得很慢——这正是"IMU 高频 + GPS 低频"这个组合真正的价值：<strong>高频那一路负责"不漂太快"，低频那一路负责"把漂移钉回去"</strong>。</p>
+  <p>进隧道丢星 30 s 会怎样？30 s 是 3000 帧预测，$P$ 加 $3000\times9\times10^{-4}=2.7$ m²，$\sigma$ 从 0.121 m 涨到 1.65 m——位置不确定度每 10 ms 涨一点，30 s 后已经比 GPS 的 0.5 m 差了两倍多。这还没算 IMU 自身的偏置漂移（那已经不是白噪声，是随机游走，要另建状态）。<strong>滤波器不会"失效"，它只是诚实地把自己的不确定度放大</strong>——这才是工程上最想要的失败模式：出隧道之后，$P$ 很大，$K$ 自动变大，第一帧 GPS 就能把估计一把拉回来。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 场景二：轮速 + 纵向加速度计估车速与坡度</div>
+  <p><strong>为什么难。</strong>轮速传感器测的是轮子转速，换算成车速要乘轮胎半径；半径随胎压、磨损、载荷变，<strong>1% 的半径误差在 100 km/h 处就是 0.278 m/s 的恒定偏差</strong>。加速度计测的是 $a=\dot v+g\sin\theta+b$（$b$ 是安装偏置），要积分才能得速度，而积分会把偏置变成漂移：$0.05\ \text{m/s}^2$ 的偏置，20 s 就积出 <strong>1 m/s</strong> 的误差。</p>
+  <p><strong>互补在哪。</strong>轮速<strong>没有漂移</strong>（它测的是瞬时量），但有一个未知的乘性偏差；加速度计<strong>短期极准</strong>，但长期会漂。一个稳、一个快——这正是卡尔曼滤波最喜欢的组合。</p>
+  <p><strong>建模。</strong>状态取 $\mathbf{x}=(v,\ \theta)$。观测取两路：轮速给 $z_1=v$（$\sigma=0.3$ m/s），加速度计给 $z_2=g\sin\theta\approx g\theta$（$\sigma=0.05$ m/s²）。于是</p>
+  <script type="text/x-tex" data-display="1">H=\begin{bmatrix}1 & 0\\ 0 & 9.81\end{bmatrix},\quad
+  R=\begin{bmatrix}0.09 & 0\\ 0 & 0.0025\end{bmatrix},\quad
+  P^-=\begin{bmatrix}0.25 & 0\\ 0 & 10^{-4}\end{bmatrix}.</script>
+  <p>算一次增益（两个观测都是标量，$S$ 是对角阵，可以逐路算）：</p>
+  <ul style="margin:.3rem 0">
+    <li>速度：$K_v=\dfrac{0.25}{0.25+0.09}=0.735$。轮速的新息有 <strong>73.5%</strong> 加到速度上，校正后 $\sigma_v=\sqrt{0.25\times0.265}=0.257$ m/s。</li>
+    <li>坡度：$K_\theta=\dfrac{9.81\times10^{-4}}{9.81^2\times10^{-4}+0.0025}=0.081$。每 $1\ \text{m/s}^2$ 的加速度计新息，只把坡度改 $0.081$ rad。</li>
+  </ul>
+  <p><strong>这两个数看起来差 9 倍，但千万别直接比——它们不等于两路的信息量。</strong>把加速度计读数折算成坡度的单位（除以 $g$），它的等效噪声是 $0.05/9.81=0.0051$ rad $=0.29^\circ$；而先验是 $0.01$ rad $=0.57^\circ$。用等效单位算增益：$\dfrac{10^{-4}}{10^{-4}+0.0025/9.81^2}=\dfrac{10^{-4}}{1.26\times10^{-4}}=0.79$。<strong>同一个"信任比例"，在两个单位下看起来差 10 倍。</strong></p>
+  <p>所以正确的读法是：加速度计对坡度的权重其实很高（$0.79$），只是它的观测矩阵里那个 $9.81$ 把"每单位原始读数改多少状态"压小了。判断"更信谁"要看<strong>等效方差</strong>（$R/g^2=2.6\times10^{-5}$ 对先验 $10^{-4}$），不要看 $K$ 的数值大小。这是卡尔曼滤波里一个很容易踩的坑：<strong>$K$ 的大小取决于单位的选取，信息量不取决于。</strong></p>
+  <p><strong>落回工程。</strong>一次校正把坡度的标准差从 $0.57^\circ$ 压到 $0.26^\circ$（$P_\theta$ 从 $10^{-4}$ 到 $2.06\times10^{-5}$），于是滤波器很快就"学会"了当前坡度。但加速度计的偏置 $b$ 不会消失：它会让坡度估计稳定地偏 $\arcsin(b/g)\approx0.29^\circ$。这一项<strong>用平均消不掉</strong>——它只能作为状态估出来（把 $b$ 扩进状态向量，第 7 节纪律 2），或者靠"长时间平路"这类工况在线标定。</p>
+  <p><strong>这段的工程含义。</strong>坡度估计不能靠"加速度计减掉 $\dot v$"直接算——那个减法会把两路的噪声一起放大。正确做法是让滤波器融合：轮速把速度钉住（它没有漂移），加速度计把坡度钉住（它短期准），两个未知量各有一个"长期可靠"的约束。另外，如果坡度长时间不变，$P_\theta$ 会缩到很小，一旦真的上坡，$K_\theta$ 不会立刻变大——<strong>这正是"$Q_\theta$ 要给够"的地方</strong>：坡度是会变的，你得承认它变。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 场景三：雷达目标跟踪</div>
+  <p><strong>量测的几何。</strong>77 GHz 雷达给的是距离 $r$ 与方位角 $\varphi$：$\sigma_r=0.1$ m，$\sigma_\varphi=0.5^\circ=8.7\times10^{-3}$ rad。在 $r=80$ m 处，横向误差是</p>
+  <script type="text/x-tex" data-display="1">\sigma_{\text{cross}}\approx r\,\sigma_\varphi=80\times8.7\times10^{-3}=0.698\ \text{m}.</script>
+  <p>也就是说，同一个雷达在<strong>径向</strong>很准（10 cm），在<strong>横向</strong>差了 7 倍（70 cm）。转换到笛卡尔坐标后，$R$ 不是对角的：</p>
+  <script type="text/x-tex" data-display="1">R_{\text{cart}}=J\begin{bmatrix}\sigma_r^2 & 0\\ 0 & \sigma_\varphi^2\end{bmatrix}J^{\mathsf{T}}
+  =\begin{bmatrix}0.01 & 0\\ 0 & 0.487\end{bmatrix}\quad(\text{在 } \varphi=0 \text{ 处}),</script>
+  <p>它的特征方向就是"径向 / 横向"，长短轴比 7:1。这正是第 6 节那个椭圆，只不过这次它描述的是<strong>观测</strong>的不确定性，不是状态的。<strong>把 $R$ 建成各向异性的椭圆，比用一个各向同性的 $\sigma^2 I$ 准确得多</strong>——后者会让你在径向上过度保守、在横向上过度自信。</p>
+  <p><strong>预测如何帮忙做关联。</strong>目标以 20 m/s 行驶，帧间 0.1 s 走 2 m。要在下一帧里"认出还是同一个目标"，就得开一个门（gate）。</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>只用上一帧的量测做中心：</strong>门半径必须覆盖 2 m 的位移加上量测噪声，$2+3\times0.698\approx4.1$ m。这么大的门里通常还有别的目标、护栏、地面反射。</li>
+    <li><strong>用预测做中心：</strong>预测已经把 2 m 的位移算掉了，位置不确定度只剩 $\sigma\approx0.15$ m，门半径 $3\sqrt{0.15^2+0.698^2}\approx2.1$ m，<strong>缩小了一半</strong>。</li>
+  </ul>
+  <p>门小了，误关联就少了；误关联少了，航迹就不会被别的目标"拽跑"。所以"预测"在跟踪里的作用不只是"填补两帧之间的空白"，它<strong>直接提高了数据关联的正确率</strong>。这也是为什么跟踪器宁可要一个粗糙的预测，也不要没有预测。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>LAB：五十步，看清 $K$ 的收敛</h2>
+
+<p>下面这段代码把第 2、3 节的公式原样跑 50 步。模型最简单：真实速度恒为 30 m/s，状态转移 $A=1$（没有加速度），过程噪声 $\sigma_Q=0.5$ m/s，观测噪声 $\sigma_R=2$ m/s。然后换成 $\sigma_R=0.2$ 再跑一遍，看 <strong>增益、稳态方差、稳态误差</strong>三件事怎么变。</p>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▤</span>LAB · 一维卡尔曼滤波的收敛与权衡</div>
+<pre><code>import numpy as np
+
+def kf_1d(sigma_R, steps=50, sigma_Q=0.5, v_true=30.0, seed=7):
+    rng = np.random.default_rng(seed)
+    Q, R = sigma_Q**2, sigma_R**2
+    x, P = 0.0, 100.0          # 初始：猜 0 m/s，方差 100（sigma = 10）
+    Ks, errs = [], []
+    for k in range(steps):
+        # ---- 预测：状态不变，方差长大 ----
+        P = P + Q
+        # ---- 观测：真值 + 白噪声 ----
+        z = v_true + rng.normal(0.0, sigma_R)
+        # ---- 校正：按比例向观测挪 ----
+        K = P / (P + R)
+        x = x + K * (z - x)
+        P = (1 - K) * P
+        Ks.append(K)
+        errs.append(x - v_true)
+    return np.array(Ks), np.array(errs), P
+
+for sR in (2.0, 0.2):
+    Ks, errs, P = kf_1d(sR)
+    print(f"--- sigma_R = {sR} m/s ---")
+    print("K 前 5 步  :", [round(float(v), 4) for v in Ks[:5]])
+    print("K 最后 5 步:", [round(float(v), 4) for v in Ks[-5:]])
+    print(f"稳态 K = {Ks[-1]:.4f}   稳态 sigma = {P**0.5:.4f} m/s")
+    print(f"最后 10 步 RMSE = {np.sqrt(np.mean(errs[-10:]**2)):.4f} m/s")
+</code></pre>
+  <p><strong>预期输出</strong>（用固定种子，结果可复现）：</p>
+<pre><code>--- sigma_R = 2.0 m/s ---
+K 前 5 步  : [0.9616, 0.506, 0.3624, 0.2982, 0.2651]
+K 最后 5 步: [0.2207, 0.2207, 0.2207, 0.2207, 0.2207]
+稳态 K = 0.2207   稳态 sigma = 0.9396 m/s
+最后 10 步 RMSE = 0.3967 m/s
+--- sigma_R = 0.2 m/s ---
+K 前 5 步  : [0.9996, 0.8788, 0.877, 0.877, 0.877]
+K 最后 5 步: [0.877, 0.877, 0.877, 0.877, 0.877]
+稳态 K = 0.8770   稳态 sigma = 0.1873 m/s
+最后 10 步 RMSE = 0.1739 m/s
+</code></pre>
+  <p><strong>三个观察。</strong></p>
+  <p><strong>① 稳态 $K$ 与解析值完全一致。</strong>由 $P^-=P^++Q$ 与 $P^+=(1-K)P^-$、$K=P^-/(P^-+R)$ 解出 $P^+=\dfrac{-Q+\sqrt{Q^2+4QR}}{2}$。代 $Q=0.25,R=4$ 得 $P^+=0.8828$、$\sigma=0.9396$、$K=0.2207$——与打印值一字不差。$\sigma_R=0.2$ 时 $R=0.04$，得 $P^+=0.0351$、$\sigma=0.1873$、$K=0.8770$，也对上了。<strong>这说明循环里的四个标量公式没有算错任何一个符号。</strong></p>
+  <p><strong>② 观测准 10 倍，稳态 $\sigma$ 只好了 5 倍，而 $K$ 涨了 4 倍。</strong>$\sigma_R$ 从 2 降到 0.2，稳态 $\sigma$ 从 0.940 降到 0.187（好 5 倍），$K$ 从 0.221 涨到 0.877（涨 4 倍）。为什么不是 10 倍？因为<strong>瓶颈变成了 $Q$</strong>：模型每步都要塞进 0.5 m/s 的新噪声，这个噪声只能靠观测平均掉一部分。当 $Q\gg R$ 时，$\sqrt{Q^2+4QR}\approx Q+2R$，于是 $P^+\to R$——<strong>滤波器退化成"直接用观测"</strong>，$\sigma^+$ 逼近 $\sigma_R$ 本身（0.187 对 0.2）。反过来，当 $Q\ll R$ 时 $P^+\approx\sqrt{QR}$，平均才真正开始起作用（$Q=0.25,R=4$ 时 $\sqrt{QR}=1$，实际 0.883，很接近）。</p>
+  <p><strong>③ 收敛速度也取决于 $Q/R$。</strong>$\sigma_R=2$ 时 $K$ 要 20 步才稳下来（0.96 → 0.51 → 0.36 → … → 0.221），$\sigma_R=0.2$ 时第 3 步就到 0.877 了。原因在 $P$ 的"遗忘"速度：每次校正把 $P$ 压掉一个比例 $R/(P+R)$，每次预测又加回 $Q$，平衡点就是稳态。<strong>$Q/R$ 越大，平衡点离原点越远，收敛越快、也越抖。</strong></p>
+  <p><strong>改一行就能做的实验：</strong>把 <code>seed</code> 从 7 改成别的，看 RMSE 抖动多少（应该大致在 $\sigma^+$ 附近波动）；把 <code>steps</code> 改到 500，看 RMSE 是否真的收敛到 $\sigma^+=0.94$。如果 RMSE 长期显著大于 $\sigma^+$，说明模型（这里是"速度恒定"）错了——那就是第 7 节讲的发散。</p>
+</div>
+
+<p>把这段运行的前 24 步画出来，$K$ 的"从 0.96 掉到 0.22"就变成了看得见的东西：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,25], "y":[25.5,34], "w":580, "h":340, "grid":1, "legend":0,
+  "xlabel":"步 k", "ylabel":"速度 (m/s)",
+  "title":"LAB 的一次运行：空心圈是观测（σ=2），实线是估计",
+  "series":[
+    {"seg":[[0,30],[25,30]], "color":"muted", "dash":1, "width":1.2},
+    {"points":[[1,30.00],[2,30.60],[3,29.45],[4,28.22],[5,29.09],[6,28.02],[7,30.12],[8,32.68],[9,29.02],[10,28.76],[11,30.98],[12,30.71]],"mark":"open","color":"muted","size":4},
+    {"points":[[13,30.21],[14,28.14],[15,29.94],[16,31.39],[17,27.31],[18,29.09],[19,26.20],[20,27.42],[21,26.32],[22,29.53],[23,27.46],[24,30.54]],"mark":"open","color":"muted","size":4},
+    {"seg":[[1,28.85],[2,29.73]],"color":"indigo","width":2.2},
+    {"seg":[[2,29.73],[3,29.63]],"color":"indigo","width":2.2},
+    {"seg":[[3,29.63],[4,29.21]],"color":"indigo","width":2.2},
+    {"seg":[[4,29.21],[5,29.18]],"color":"indigo","width":2.2},
+    {"seg":[[5,29.18],[6,28.89]],"color":"indigo","width":2.2},
+    {"seg":[[6,28.89],[7,29.18]],"color":"indigo","width":2.2},
+    {"seg":[[7,29.18],[8,29.99]],"color":"indigo","width":2.2},
+    {"seg":[[8,29.99],[9,29.77]],"color":"indigo","width":2.2},
+    {"seg":[[9,29.77],[10,29.54]],"color":"indigo","width":2.2},
+    {"seg":[[10,29.54],[11,29.86]],"color":"indigo","width":2.2},
+    {"seg":[[11,29.86],[12,30.05]],"color":"indigo","width":2.2},
+    {"seg":[[12,30.05],[13,30.09]],"color":"indigo","width":2.2},
+    {"seg":[[13,30.09],[14,29.66]],"color":"indigo","width":2.2},
+    {"seg":[[14,29.66],[15,29.72]],"color":"indigo","width":2.2},
+    {"seg":[[15,29.72],[16,30.09]],"color":"indigo","width":2.2},
+    {"seg":[[16,30.09],[17,29.48]],"color":"indigo","width":2.2},
+    {"seg":[[17,29.48],[18,29.39]],"color":"indigo","width":2.2},
+    {"seg":[[18,29.39],[19,28.68]],"color":"indigo","width":2.2},
+    {"seg":[[19,28.68],[20,28.41]],"color":"indigo","width":2.2},
+    {"seg":[[20,28.41],[21,27.94]],"color":"indigo","width":2.2},
+    {"seg":[[21,27.94],[22,28.29]],"color":"indigo","width":2.2},
+    {"seg":[[22,28.29],[23,28.11]],"color":"indigo","width":2.2},
+    {"seg":[[23,28.11],[24,28.65]],"color":"indigo","width":2.2},
+    {"text":[1.2,30.35,"真值 30 m/s"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[9.4,33.35,"观测：σ=2 m/s，抖 ±2"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[16.6,31.35,"估计：第 1 步几乎跳到观测上，" ], "color":"indigo", "size":10.5, "anchor":"start"},
+    {"text":[16.6,30.95,"之后每步只挪 K≈0.22"], "color":"indigo", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">第 1 步估计从 0 直接跳到 28.85——因为初始方差 100 远大于 $R=4$，$K=0.96$，几乎全信观测。从第 5 步起 $K$ 降到 0.27 左右，曲线开始"变钝"：观测在第 8 步跳到 32.68、第 19 步掉到 26.20，估计只被拽动一点点。</p>
+    <p>这正是第 3 节那张图的右半段：$R/P$ 变大了，滤波器转向"信模型"。代价是这段里估计长期偏低（跑到第 24 步还在 28.6），因为 50 步内出现了几个偏低的观测量，而低增益让它"来不及"反应。</p>
+    <p><strong>结论：$K$ 的收敛不是"越收敛越好"，而是"收敛到什么位置"。</strong>位置由 $Q/R$ 决定，而 $Q/R$ 应该由你真实的模型质量决定，不该由曲线好不好看来决定。</p>
+  </div>
+</div>
+
+<h2 id="s10"><span class="num">10</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 两个独立估计：轮速给 $\hat{x}_1=30.0$（$\sigma_1=3$），GPS 给 $\hat{x}_2=31.5$（$\sigma_2=1$）。求最优权重、合成估计、合成方差与合成标准差。再用"精度相加"验算一遍。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$\sigma_1^2=9$、$\sigma_2^2=1$、$S=10$。给第一个的权重 $a=\sigma_2^2/S=0.1$，给第二个的权重 $0.9$。</p>
+      <script type="text/x-tex" data-display="1">\hat{x}=0.1\times30.0+0.9\times31.5=3.00+28.35=31.35.</script>
+      <p>合成方差 $=\sigma_1^2\sigma_2^2/S=9/10=0.9$，合成标准差 $=\sqrt{0.9}=0.9487$。</p>
+      <p>精度验算：$1/0.9=1.1111$，而 $1/9+1/1=0.1111+1=1.1111$ ✓。</p>
+      <p><strong>注意合成结果 31.35 更靠近 GPS 的 31.5</strong>，因为 GPS 的方差只有轮速的九分之一。但轮速仍拿到 10% 的权重——它不是被丢弃，而是"贡献了它那一份信息"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 预测 $\hat{x}^-=50$、$P=1$，观测 $z=54$、$R=3$。求 $K$、后验估计、后验方差，以及新息方差 $S$。再问：若希望 $K=0.75$，$R$ 应该取多少？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$S=P+R=4$，$K=P/S=1/4=0.25$。新息 $\nu=54-50=4$，修正量 $K\nu=1$，所以 $\hat{x}^+=51$。</p>
+      <p>$P^+=(1-K)P=0.75\times1=0.75$。验算：$PR/(P+R)=3/4=0.75$ ✓。</p>
+      <p>若 $K=0.75$：由 $K=P/(P+R)$ 解出 $R=P(1-K)/K=1\times0.25/0.75=0.333$。即观测方差要降到原来的九分之一，观测才有 75% 的话语权。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 二维一步校正。状态 $\mathbf{x}=(p,v)$，预测的协方差 $P=\begin{bmatrix}2 & 0.5\\ 0.5 & 0.5\end{bmatrix}$，预测均值 $\hat{\mathbf{x}}^-=(10,\ 20)$。只测位置：$H=[1\ 0]$，$R=0.5$，观测 $z=11$。求 $S$、$K$、$\hat{\mathbf{x}}^+$、$P^+$，并解释为什么速度也被改了。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$S=HPH^{\mathsf{T}}+R=P_{11}+R=2+0.5=2.5$。</p>
+      <p>$K=PH^{\mathsf{T}}S^{-1}=\dfrac{1}{2.5}\begin{bmatrix}2\\ 0.5\end{bmatrix}=\begin{bmatrix}0.8\\ 0.2\end{bmatrix}$。</p>
+      <p>新息 $\nu=z-H\hat{\mathbf{x}}^-=11-10=1$。于是</p>
+      <script type="text/x-tex" data-display="1">\hat{\mathbf{x}}^+=\begin{bmatrix}10\\ 20\end{bmatrix}+\begin{bmatrix}0.8\\ 0.2\end{bmatrix}\times1=\begin{bmatrix}10.8\\ 20.2\end{bmatrix}.</script>
+      <p>$P^+=(I-KH)P$，其中 $I-KH=\begin{bmatrix}0.2 & 0\\ -0.2 & 1\end{bmatrix}$，乘出来得 $P^+=\begin{bmatrix}0.4 & 0.1\\ 0.1 & 0.4\end{bmatrix}$。用 $P-KSK^{\mathsf{T}}$ 验算：$KSK^{\mathsf{T}}=2.5\begin{bmatrix}0.64 & 0.16\\ 0.16 & 0.04\end{bmatrix}=\begin{bmatrix}1.6 & 0.4\\ 0.4 & 0.1\end{bmatrix}$，相减同样得 $\begin{bmatrix}0.4 & 0.1\\ 0.1 & 0.4\end{bmatrix}$ ✓。</p>
+      <p><strong>为什么速度变了：</strong>$K$ 的第二分量 $0.2$ 不为零，而它来自 $P_{12}=0.5$——位置与速度的误差正相关。位置比预期大 1 m，这个事实在说"位置偏高"，也在部分地说"速度可能偏高"。所以速度被推高了 0.2 m/s。注意校正后 $P_{12}$ 从 0.5 降到 0.1：这次观测消耗掉了大部分相关信息。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 只用预测步的协方差传播（不给观测）。取 $A=\begin{bmatrix}1 & 1\\ 0 & 1\end{bmatrix}$、$Q=\begin{bmatrix}0.01 & 0\\ 0 & 0.01\end{bmatrix}$、$P_0=0$。求两步之后的 $P_{2|0}$，再用 $H=[1\ 0]$、$R=0.04$ 算这一步的 $K$ 与 $P^+$，并验证 $P^+=P-KSK^{\mathsf{T}}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$P_0=0$（初始完全已知）。一步：$P_1=APA^{\mathsf{T}}+Q=Q=\begin{bmatrix}0.01 & 0\\ 0 & 0.01\end{bmatrix}$。</p>
+      <p>两步：$AP_1=\begin{bmatrix}0.01 & 0.01\\ 0 & 0.01\end{bmatrix}$，再乘 $A^{\mathsf{T}}=\begin{bmatrix}1 & 0\\ 1 & 1\end{bmatrix}$ 得 $\begin{bmatrix}0.02 & 0.01\\ 0.01 & 0.01\end{bmatrix}$，加 $Q$：</p>
+      <script type="text/x-tex" data-display="1">P_{2|0}=\begin{bmatrix}0.03 & 0.01\\ 0.01 & 0.02\end{bmatrix}.</script>
+      <p>$S=0.03+0.04=0.07$，$K=\begin{bmatrix}0.03\\ 0.01\end{bmatrix}/0.07=\begin{bmatrix}0.4286\\ 0.1429\end{bmatrix}$。</p>
+      <script type="text/x-tex" data-display="1">P^+=(I-KH)P=\begin{bmatrix}0.017143 & 0.005714\\ 0.005714 & 0.018571\end{bmatrix}.</script>
+      <p>验算：$KSK^{\mathsf{T}}=0.07\begin{bmatrix}0.18367 & 0.06122\\ 0.06122 & 0.02041\end{bmatrix}=\begin{bmatrix}0.012857 & 0.004286\\ 0.004286 & 0.001429\end{bmatrix}$，$P$ 减去它正好是上面的矩阵 ✓。</p>
+      <p><strong>三个观察。</strong>① $P^+$ 仍对称、仍正定（特征值 $0.0121$ 与 $0.0236$），这不是巧合，是 $(I-KH)P$ 在理论上的性质。② 速度方差从 $0.02$ 降到 $0.0186$，只降了 7%，因为 $H$ 只管位置，对速度的"照顾"是通过 $P_{12}=0.01$ 间接来的。③ 若 $Q=0$ 且 $P_0=0$，则 $P$ 永远为零、$K$ 恒为零——<strong>模型完全可信时，滤波器对观测一言不发</strong>。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 为什么增大 $Q$ 会让滤波更"跟手"？用 $K=P^-/(P^-+R)$ 与稳态关系说明，并给出 $R=4$ 时 $Q=0.01$ 与 $Q=4$ 的两个稳态 $K$。再举一个"必须增大 $Q$"的车载场景。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>预测步把 $Q$ 直接加进 $P^-$：$P^-=P^++Q$。$Q$ 大 $\Rightarrow$ $P^-$ 大 $\Rightarrow$ $K=P^-/(P^-+R)$ 大 $\Rightarrow$ 每次校正挪得更多 $\Rightarrow$ 对真实变化反应更快（更跟手）。代价是观测噪声更多地进入估计（更抖），稳态方差更大。</p>
+      <p>稳态解：$P^+=\dfrac{-Q+\sqrt{Q^2+4QR}}{2}$。$R=4$、$Q=0.01$ 时 $P^+=0.195$、$K=0.0488$；$Q=4$ 时 $P^+=2.472$、$K=0.618$。<strong>$K$ 相差 12 倍。</strong></p>
+      <p>场景：一辆车在定速巡航时用 $Q$ 很小（模型准、平滑）；一旦进入跟车或弯道，驾驶员的加速度变化让"匀速模型"立刻失效，此时若不增大 $Q$，估计会滞后 0.5 s 以上，表现为巡航速度"追不上"前车。工程上的做法是根据工况切换 $Q$（或多模型 IMM），而不是全程用一个数。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明一维最优加权公式：设 $\hat{x}_1,\hat{x}_2$ 独立无偏，方差 $\sigma_1^2,\sigma_2^2$。证明在所有满足 $a+b=1$ 的线性组合 $a\hat{x}_1+b\hat{x}_2$ 中，方差最小者由 $a=\sigma_2^2/(\sigma_1^2+\sigma_2^2)$ 给出，并求出最小方差。要求给出<strong>两种</strong>证法（求导与配方），并说明唯一性。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>无偏性。</strong>$\mathbb{E}[a\hat{x}_1+b\hat{x}_2]=(a+b)x=x$ 对任意 $a+b=1$ 成立，所以约束只有 $a+b=1$，写成 $b=1-a$。</p>
+      <p><strong>证法一（求导）。</strong>令 $f(a)=a^2\sigma_1^2+(1-a)^2\sigma_2^2$（交叉项因独立而消失）。</p>
+      <script type="text/x-tex" data-display="1">f'(a)=2a\sigma_1^2-2(1-a)\sigma_2^2,\qquad f''(a)=2(\sigma_1^2+\sigma_2^2)>0.</script>
+      <p>$f''&gt;0$ 说明 $f$ 严格凸，所以驻点唯一且是全局极小点。令 $f'=0$：$a(\sigma_1^2+\sigma_2^2)=\sigma_2^2$，得 $a=\sigma_2^2/S$，$b=\sigma_1^2/S$。</p>
+      <p><strong>证法二（配方）。</strong></p>
+      <script type="text/x-tex" data-display="1">f(a)=Sa^2-2\sigma_2^2a+\sigma_2^2
+      =S\Big(a-\frac{\sigma_2^2}{S}\Big)^2+\sigma_2^2-\frac{\sigma_2^4}{S}
+      =S\Big(a-\frac{\sigma_2^2}{S}\Big)^2+\frac{\sigma_1^2\sigma_2^2}{S}.</script>
+      <p>第一项是"平方 × 正数"，恒非负，当且仅当 $a=\sigma_2^2/S$ 时为零。所以最小值就是第二项，且只在这一点取到——<strong>唯一性由配方的结构直接读出，不需要二阶导</strong>。</p>
+      <p><strong>最小方差。</strong>$\sigma^2=\dfrac{\sigma_1^2\sigma_2^2}{S}$，与式 (5) 一致。倒数形式 $\dfrac1{\sigma^2}=\dfrac1{\sigma_1^2}+\dfrac1{\sigma_2^2}$ 可由 $\dfrac{S}{\sigma_1^2\sigma_2^2}$ 直接拆开。</p>
+      <p><strong>两个必须点出的极端。</strong>① $\sigma_2\to0$（第二个估计精确）：$a\to0$，全部权重给第二个——这是应该的，但注意 $a$ 只是"趋于"零，只要 $\sigma_2&gt;0$，第一个估计就还有一点点权重。② $\sigma_1=\sigma_2$：$a=1/2$，等权平均，方差减小一半（$\sigma^2/2$），这正是"平均 $n$ 次把噪声降到 $1/\sqrt n$"的起点。</p>
+      <p><strong>与卡尔曼增益的等价。</strong>把 $\hat{x}_2$ 取成观测 $z$（方差 $R$）、$\hat{x}_1$ 取成预测 $\hat{x}^-$（方差 $P$），则给观测的权重 $b=\dfrac{P}{P+R}=K$，最小方差 $\dfrac{PR}{P+R}=P^+$。这就是式 (9)、(10)。所以本题证完，等于把 $K=P/(P+R)$ 也证完了。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用协方差椭圆解释"相关性如何帮助估计"。设状态是（位置，速度），预测协方差为 $P=\begin{bmatrix}4 & 3\\ 3 & 4\end{bmatrix}$，只测位置且 $R=1$。求校正前后的椭圆（半轴与方向），比较面积的缩小，并回答：<strong>为什么没有测速度，速度的方差却从 4 降到 2.2？</strong>再与"几乎不相关"的 $P=\begin{bmatrix}4 & 1\\ 1 & 4\end{bmatrix}$ 对比。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>校正前。</strong>$P$ 的特征值是 $7$ 与 $1$（$\operatorname{tr}=8$、$\det=7$），特征向量是 $(1,1)/\sqrt2$ 与 $(1,-1)/\sqrt2$。所以椭圆的两条半轴长 $\sqrt7=2.646$ 与 $\sqrt1=1$，长轴沿 $45^\circ$ 方向。面积 $\pi\sqrt{\det P}=\pi\sqrt7$。</p>
+      <p>读法：对角线说"位置、速度各有 $\sigma=2$"，但椭圆说"沿 $(1,1)$ 方向（两者一起偏）有 2.65 的不确定度，沿 $(1,-1)$ 方向（一个偏大一个偏小）只有 1"。这是一个<strong>又长又斜</strong>的椭圆。</p>
+      <p><strong>校正。</strong>$S=4+1=5$，$K=\begin{bmatrix}4\\ 3\end{bmatrix}/5=\begin{bmatrix}0.8\\ 0.6\end{bmatrix}$，</p>
+      <script type="text/x-tex" data-display="1">P^+=P-KSK^{\mathsf{T}}=\begin{bmatrix}4 & 3\\ 3 & 4\end{bmatrix}-5\begin{bmatrix}0.64 & 0.48\\ 0.48 & 0.36\end{bmatrix}
+      =\begin{bmatrix}0.8 & 0.6\\ 0.6 & 2.2\end{bmatrix}.</script>
+      <p>特征值 $\lambda=\dfrac{3\pm\sqrt{9-5.6}}{2}=2.422$ 与 $0.578$，半轴 $1.556$ 与 $0.760$。面积从 $\pi\sqrt7=\pi\cdot2.646$ 降到 $\pi\sqrt{1.4}=\pi\cdot1.183$，只剩 <strong>44.7%</strong>。</p>
+      <p><strong>关键的一步：为什么速度变准了。</strong>速度的方差从 4 降到 2.2，而观测方程 $H=[1\ 0]$ 里根本没有速度。原因在增益的第二分量 $K_2=0.6$：它等于 $P_{12}/S$，即"位置与速度的互协方差"除以"新息的方差"。这是一个<strong>回归系数</strong>，读法是：<strong>位置新息每大 1 m，速度估计就被推高 0.6 m/s</strong>。反过来说，"位置比预期偏大"这件事里，有相当一部分可以合理地归因于"速度偏高"——因为这两件错事在这个模型里是绑在一起发生的。</p>
+      <p>几何上的说法更漂亮：椭圆的<strong>长轴方向就是"位置与速度一起偏"的方向</strong>，而位置观测恰好能测出这个方向上的分量。一次观测把长轴从 2.646 压到 1.556，同时椭圆被迫<strong>转向</strong>——从 $45^\circ$ 转到约 $70^\circ$（新长轴沿 $(0.35,0.94)$），也就是转向"速度轴"，因为位置被钉住了、速度还没有。相关性强的那个方向被观测"吃掉"了，剩下的是一个更圆、更小的椭圆。</p>
+      <p><strong>与弱相关对比。</strong>取 $P=\begin{bmatrix}4 & 1\\ 1 & 4\end{bmatrix}$（相关系数 0.25）：$S=5$，$K=\begin{bmatrix}0.8\\ 0.2\end{bmatrix}$，</p>
+      <script type="text/x-tex" data-display="1">P^+=\begin{bmatrix}4 & 1\\ 1 & 4\end{bmatrix}-5\begin{bmatrix}0.64 & 0.16\\ 0.16 & 0.04\end{bmatrix}
+      =\begin{bmatrix}0.8 & 0.2\\ 0.2 & 3.8\end{bmatrix}.</script>
+      <p>速度方差只从 4 降到 3.8（降 5%），而强相关时为 2.2（降 45%）。<strong>同样的观测、同样的 $R$，只因为先验的相关性不同，对速度的帮助差了 9 倍。</strong></p>
+      <p><strong>工程含义。</strong>这句话可以直接用来设计传感器：想让位置观测"顺带"把速度也钉住，就要让位置与速度的误差<strong>真正相关</strong>——这在物理上通过动力学实现（速度偏差会累积成位置偏差），而不是靠数学技巧。反过来，如果 $P$ 的非对角元被人为清零（比如"为了简化"只保留对角阵），滤波器就会丢掉这份信息，速度只能靠直接测量或更长时间收敛。雷达的 $R_{\text{cart}}$ 是同一个道理：径向与横向误差的相关性、以及它与状态的相关性，决定了每一次观测到底能修什么。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s11"><span class="num">11</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">关于卡尔曼增益 $K$，下列说法正确的是？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$K$ 越大越好，工程上应调到接近 1 以充分信任观测</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$K$ 由 $P$ 与 $R$ 的比例决定；$K\to1$ 意味着几乎完全采信观测、放弃预测</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$K$ 是一个独立于噪声的性能参数，可以按响应速度自由设定</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$K$ 越小，稳态误差一定越小</button>
+  <div class="fb">B 正确。$K=P/(P+R)=1/(1+R/P)$，它是两个方差的比值，不是自由参数（C 错）。$K\to1$ 时滤波器等于"抄读数"，观测噪声全额进入估计，稳态方差趋近 $R$，所以 A 错。$K$ 小意味着更信模型，若模型有偏，误差会更大而不是更小，D 也错。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">把过程噪声方差 $Q$ 调大，会发生什么？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>稳态方差变小，因为滤波器更"灵活"了</button>
+  <button class="opt" data-k="B"><span class="key">B</span>没有任何影响，$Q$ 只作用于最初几步</button>
+  <button class="opt" data-k="C"><span class="key">C</span>稳态 $K$ 变大、跟踪更跟手，但估计更抖、稳态方差更大</button>
+  <button class="opt" data-k="D"><span class="key">D</span>稳态 $K$ 变小，滤波器更平滑</button>
+  <div class="fb">C 正确。$Q$ 直接加进 $P^-$，于是 $K=P^-/(P^-+R)$ 变大；但 $Q$ 大意味着"模型每步都引入更多不确定度"，稳态方差也随之变大。数值上（$R=4$）：$Q$ 从 0.01 增到 4，$K$ 从 0.049 增到 0.618，稳态 $\sigma$ 从 0.44 增到 1.57。A 把"跟手"错当成"更准"，这是最普遍的一个误解；$Q$ 不是性能参数，而是"我有多不信模型"的声明。</div>
+</div>
+
+<div class="quiz" data-answer="D">
+  <div class="q">"卡尔曼滤波要求线性 + 高斯，所以车上的非线性问题用不上它。"这个说法：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>正确，所以实车上只能退回 PID</button>
+  <button class="opt" data-k="B"><span class="key">B</span>正确，因为非线性系统没有协方差</button>
+  <button class="opt" data-k="C"><span class="key">C</span>错误，因为卡尔曼滤波对非线性系统也严格最优</button>
+  <button class="opt" data-k="D"><span class="key">D</span>错误，非线性时用 EKF／UKF，保留"预测—校正"与协方差传播的骨架</button>
+  <div class="fb">D 正确。线性高斯是"五个公式严格最优"的条件，不是"能用"的条件。EKF 用雅可比矩阵在每个工作点线性化（u04 的切线思想），UKF 用一组 sigma 点传播分布，两者都保留了预测步、校正步和 $P$ 的演化。C 也不对：EKF 只是近似，线性化误差大时会偏、会过度自信——这正是它需要工程保护（门限、$Q$ 自适应、一致性检验）的原因。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:30%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>一维最优合成</td><td>$\hat{x}=\dfrac{\sigma_2^2\hat{x}_1+\sigma_1^2\hat{x}_2}{\sigma_1^2+\sigma_2^2}$，$\sigma^2=\dfrac{\sigma_1^2\sigma_2^2}{\sigma_1^2+\sigma_2^2}$</td></tr>
+    <tr><td>精度相加</td><td>$\dfrac{1}{\sigma^2}=\dfrac{1}{\sigma_1^2}+\dfrac{1}{\sigma_2^2}$（信息只会增加）</td></tr>
+    <tr><td>预测（均值）</td><td>$\hat{\mathbf{x}}_{k|k-1}=A\hat{\mathbf{x}}_{k-1|k-1}+B\mathbf{u}_{k-1}$</td></tr>
+    <tr><td>预测（协方差）</td><td>$P_{k|k-1}=AP_{k-1|k-1}A^{\mathsf{T}}+Q$：椭圆随 $A$ 变形，再加宽</td></tr>
+    <tr><td>增益</td><td>$K_k=P_{k|k-1}H^{\mathsf{T}}\big(HP_{k|k-1}H^{\mathsf{T}}+R\big)^{-1}$；一维 $K=\dfrac{P}{P+R}$</td></tr>
+    <tr><td>校正（均值）</td><td>$\hat{\mathbf{x}}_{k|k}=\hat{\mathbf{x}}_{k|k-1}+K_k\big(\mathbf{z}_k-H\hat{\mathbf{x}}_{k|k-1}\big)$，括号里叫<strong>新息</strong></td></tr>
+    <tr><td>校正（协方差）</td><td>$P_{k|k}=(I-K_kH)P_{k|k-1}$；一维 $P^+=\dfrac{PR}{P+R}$</td></tr>
+    <tr><td>稳态（标量）</td><td>$P^+=\dfrac{-Q+\sqrt{Q^2+4QR}}{2}$；$Q\ll R$ 时 $P^+\approx\sqrt{QR}$，$Q\gg R$ 时 $P^+\to R$</td></tr>
+    <tr><td>调参直觉</td><td>$Q/R$ 决定 $K$：$Q\uparrow$ 更跟手更抖，$R\uparrow$ 更平滑更迟钝。<strong>先改模型，再动参数</strong></td></tr>
+    <tr><td>椭圆几何</td><td>半轴方向 = $P$ 的特征向量，半轴长 = $\sqrt{\lambda_i(P)}$，面积 $=\pi\sqrt{\det P}$</td></tr>
+    <tr><td>体检指标</td><td>新息应零均值、不相关、协方差为 $S$；有偏 $\Rightarrow$ 模型缺状态，幅度不符 $\Rightarrow$ $Q/R$ 错</td></tr>
+    <tr><td>数值实现</td><td>Joseph 形式保对称正定；用 Cholesky 解 $S$，不显式求逆</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>估计是"一个数字 + 一个方差"的配对。</strong>只给数字的估计是不完整的：没有方差，你无法判断下一帧该听谁的。$P$ 和 $\hat{x}$ 一样重要。</li>
+    <li><strong>卡尔曼滤波每一步只是一次加权平均。</strong>权重 $=$ 不确定度的倒数之比。矩阵、转置、求逆，都只是为了让这句话在 $n$ 维、有相关性、随时间变化时仍然成立。</li>
+    <li><strong>$Q$ 与 $R$ 不是旋钮，是声明。</strong>它们说的是"我有多信模型、多信传感器"。滤波器的失败几乎都从这句声明不诚实开始——而它坏起来不吵不闹，只是安静地错着。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">这一单元把 u01 到 u18 的工具一次性用在了同一个工程问题上：概率给了条件化，线性代数给了椭圆与投影，微分方程给了时间。但它们全都指向一个更朴素的东西——<strong>加权平均</strong>。</p>
+
+<p>两个方向可以继续走。<strong>往回看一步，是 u11 的最小二乘</strong>：那里我们把全部数据攒起来一次算完，解正规方程 $A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$，得到的正是 BLUE；而卡尔曼滤波是同一个最优解的<strong>递推实现</strong>——把"一次用完全部数据"换成"每来一帧用一次，并把信息压缩进 $(\hat{x},P)$"。这也解释了为什么滤波器的稳态增益等于某个回归系数：它们本来就是同一个投影。</p>
+
+<p><strong>往旁边看一步，是 u13 的频率视角。</strong>一个稳定的卡尔曼滤波器，对观测序列而言是一个<strong>线性时不变算子</strong>——一维稳态时它就是</p>
+
+<script type="text/x-tex" data-display="1">\hat{x}_k=(1-K)\hat{x}_{k-1}+Kz_k,</script>
+
+<p>一个一阶 IIR 低通，时间常数由 $K$ 决定。于是"$Q$ 调大更跟手"这句话在频域里有精确含义：<strong>截止频率变高，更多高频（噪声与真实机动）被放进来</strong>。u13 会给你看这条曲线的伯德图，那时你会发现：卡尔曼滤波在时域里算的是方差，在频域里调的其实是带宽——同一件事的两种坐标。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "由两个独立估计的方差，写出最优加权公式并算出合成方差",
+  "写出卡尔曼滤波的预测—校正五步，并解释每一步在做什么",
+  "说明 $K=P/(P+R)$ 与一维加权公式为什么是同一件事",
+  "用协方差椭圆的特征方向解释“不确定性往哪边大”",
+  "说清 $Q$ 与 $R$ 的调参含义：更信模型还是更信传感器",
+  "解释为什么模型不准时滤波会发散"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

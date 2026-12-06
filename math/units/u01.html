@@ -1,0 +1,749 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>逻辑、量词与证明 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u01" data-root="../">
+
+<p class="kicker">第一阶段 · 地基 · 第 1 单元</p>
+<h1>逻辑、量词与证明</h1>
+<p class="lede">如果一句话说"只要门打开，灯就会亮"，那么"门开着、灯没亮"说明了什么？——这个看似幼稚的问题，是全部数学证明技术的起点，也是你每天写需求、写诊断、写安全论证时真正在用的东西。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">命题与真值表：为什么"假推出真"是真的</a></li>
+    <li><a href="#s2">逻辑等价：换个说法，意义不变</a></li>
+    <li><a href="#s3">量词：$\forall$ 与 $\exists$ 的两个致命细节</a></li>
+    <li><a href="#s4">证明的五种武器</a></li>
+    <li><a href="#s5">反证法与一种错误证明的解剖</a></li>
+    <li><a href="#s6">归纳法与不变式：状态机的正确性</a></li>
+    <li><a href="#s7">工程现场：把需求写成可反驳的句子</a></li>
+    <li><a href="#s8">预演：$\varepsilon$-$\delta$ 只是一句量词</a></li>
+    <li><a href="#s9">习题</a></li>
+    <li><a href="#s10">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先给你一个真实的场景，本单元结束时你会用完全不同的方式看它。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 需求的一句话</div>
+  <p>某车型的车门控制需求里写着：</p>
+  <blockquote style="margin:.6rem 0">R-104：若驾驶员车门打开，则车内顶灯应点亮。</blockquote>
+  <p>测试工程师写了一个用例："打开驾驶员车门，观察顶灯"——通过了。但这个需求真的被验证了吗？如果顶灯在<em>门关着</em>的时候也亮，R-104 是否被违反？如果顶灯坏了（门开着、灯不亮），这是不是 R-104 的缺陷？如果一条"顶灯常亮"的缺陷和一条"门开灯不亮"的缺陷同时存在，测试能不能发现？</p>
+  <p>这三个问题的答案，分别取决于你怎样理解一个"若……则……"的句子。<strong>而绝大多数需求缺陷，都出在对这个句子结构的误读上。</strong></p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>命题与真值表：为什么"假推出真"是真的</h2>
+
+<h3>命题：能判断真假的一句话</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 命题 <em>PROPOSITION</em></div>
+  <p>一个<strong>命题</strong>是一句有确定真假的话。例如"7 是质数"（真）、"$2+2=5$"（假）都是命题；"请关上门"、"$x&gt;3$"、"这盏灯很亮"不是命题——前两句无法判断真假（第二句的真假依赖 $x$），第三句没有精确标准。</p>
+</div>
+
+<p>注意第三条："这盏灯很亮"不是命题，因为它没有可判定的标准。工程里这句话会变成"顶灯照度 $\ge 100\ \text{lx}$"——<strong>把模糊的断言变成可判定的命题，本身就是一种数学活动。</strong></p>
+
+<p>我们用一个字母表示命题，例如 $p$ 表示"车门打开"，$q$ 表示"顶灯点亮"。命题只有两个取值：真（T）或假（F）。这是全部逻辑的地基，简单到令人怀疑，但后面每一层都建在它上面。</p>
+
+<h3>五个联结词</h3>
+
+<p>由已知命题造新命题，有五种基本方式。前四种很好理解，第五种是全部困惑的来源：</p>
+
+<table>
+  <thead><tr><th style="width:26%">名称</th><th style="width:18%">符号</th><th>读法</th><th>为真的条件</th></tr></thead>
+  <tbody>
+    <tr><td>否定</td><td>$\neg p$</td><td>非 $p$</td><td>$p$ 为假时</td></tr>
+    <tr><td>合取</td><td>$p \land q$</td><td>$p$ 且 $q$</td><td>两者都真</td></tr>
+    <tr><td>析取</td><td>$p \lor q$</td><td>$p$ 或 $q$（可兼或）</td><td>至少一个真</td></tr>
+    <tr><td>蕴含</td><td>$p \to q$</td><td>若 $p$ 则 $q$</td><td><strong>只有 $p$ 真而 $q$ 假时为假</strong></td></tr>
+    <tr><td>等价</td><td>$p \leftrightarrow q$</td><td>$p$ 当且仅当 $q$</td><td>两者同真同假</td></tr>
+  </tbody>
+</table>
+
+<p>中文的"或"有歧义：请客时"你请我或我请你"通常指二选一（异或）。数学里的 $\lor$ 一律是<strong>可兼或</strong>：两者都真也算真。要表达"恰好一个"，得写成 $(p\lor q)\land\neg(p\land q)$。工程需求里写"或"时必须问一句：<em>能不能两个都成立？</em></p>
+
+<h3>核心谜题：为什么 $p$ 假时，$p\to q$ 反而为真</h3>
+
+<p>真值表是这样：</p>
+
+<table style="max-width:32rem">
+  <thead><tr><th class="num">$p$</th><th class="num">$q$</th><th class="num">$p\to q$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">T</td><td class="num">T</td><td class="num">T</td></tr>
+    <tr><td class="num">T</td><td class="num">F</td><td class="num" style="color:var(--crimson);font-weight:600">F</td></tr>
+    <tr><td class="num">F</td><td class="num">T</td><td class="num">T</td></tr>
+    <tr><td class="num">F</td><td class="num">F</td><td class="num">T</td></tr>
+  </tbody>
+</table>
+
+<p>第二行毫无争议：门开了、灯没亮，承诺被打破。有争议的是后两行：门<em>没开</em>的时候，无论灯亮不亮，为什么都算"若门开则灯亮"成立？</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>把蕴含读成一个承诺</div>
+  <p>想象一个只在特定条件下才行动的承诺："<strong>如果下雨，我就带伞。</strong>"评价这个承诺是否被遵守，你只需要问：<em>有没有出现"下雨而我却没带伞"的情况？</em></p>
+  <p>没下雨的那天，我带你去看电影也好、在家睡觉也好，都不能说明我违反了承诺——因为承诺生效的条件根本没出现。承诺是<strong>有条件的</strong>：它只在 $p$ 为真时对 $q$ 提出要求。当 $p$ 为假，承诺就"空转"了，而空转的承诺不算违约。</p>
+  <p>这就是为什么 $p\to q$ 的定义是"<strong>不是（$p$ 真且 $q$ 假）</strong>"，而不是任何更严格的东西。它不是"因为 $p$ 所以 $q$"的因果陈述，也不是"$p$ 和 $q$ 有关"的关联陈述。它只排除了一种情形。</p>
+</div>
+
+<p>这个视角立刻解决了开头测试用例的问题。R-104 只排除一种情形：<strong>门开着，灯不亮</strong>。所以：</p>
+
+<ul>
+  <li>门关着、灯亮着 → R-104 <em>没有</em>被违反（那是另一条需求的问题，比如"仅在门开时点亮"）。发现它需要写另一条需求："若车门关闭，则顶灯熄灭。"</li>
+  <li>门开着、灯不亮（因为灯坏了）→ R-104 被违反。但<strong>违反需求 ≠ 系统失效</strong>：可能顶灯本身不在这个需求的范围内。需求必须写清它的<strong>作用域</strong>（"在顶灯功能可用的前提下"），否则无法确定责任边界。</li>
+  <li>两条缺陷同时存在 → 可能互相掩盖。这正是"若……则……"在测试里的盲区：<strong>一条蕴含只考察一个方向</strong>。</li>
+</ul>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>最常见的三个误读</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>把蕴含读成因果。</strong>"若 $p$ 则 $q$"不保证 $p$ 会导致 $q$，它只保证 $p$ 真时 $q$ 不假。逻辑管"真假关系"，不管"物理机制"。</li>
+    <li><strong>把蕴含读成等价（双向）。</strong>"若门开则灯亮"推不出"若灯亮则门开"。这是工程里最贵的错误之一，后面单列一节。</li>
+    <li><strong>认为"假前提"没有意义。</strong>恰恰相反：安全检查最关心的就是"前提为假"的那些情形——因为它们永远不会触发，也就永远测不到。形式化验证的价值正在于此。</li>
+  </ol>
+</div>
+
+<h3>一个惊人的等式：蕴含是"或"的伪装</h3>
+
+<p>把 $p\to q$ 与 $\neg p \lor q$ 的真值并排：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num">$p$</th><th class="num">$q$</th><th class="num">$\neg p$</th><th class="num">$\neg p\lor q$</th><th class="num">$p\to q$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">T</td><td class="num">T</td><td class="num">F</td><td class="num">T</td><td class="num">T</td></tr>
+    <tr><td class="num">T</td><td class="num">F</td><td class="num">F</td><td class="num">F</td><td class="num">F</td></tr>
+    <tr><td class="num">F</td><td class="num">T</td><td class="num">T</td><td class="num">T</td><td class="num">T</td></tr>
+    <tr><td class="num">F</td><td class="num">F</td><td class="num">T</td><td class="num">T</td><td class="num">T</td></tr>
+  </tbody>
+</table>
+
+<p>后两列完全相同。于是我们得到一个恒等式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p\to q \;\equiv\; \neg p \;\lor\; q</script>
+<span class="tag">(1)</span>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>为什么这很美</div>
+  <p>因为"如果……那么……"是我们语言里最自然、也最容易引起歧义的句式，而 $\neg p\lor q$ 是一个<strong>没有方向、没有时间、没有因果</strong>的纯真值条件。这个等式说：所谓"蕴含"，其实只是"要么前提不成立，要么结论成立"这个平凡的析取。</p>
+  <p>它一次解释了三件令人不安的事：为什么假前提不违反蕴含（$\neg p$ 已经为真，整个析取为真）；为什么"若 $p$ 则 $q$"与"若 $\neg q$ 则 $\neg p$"等价（把 $\neg p\lor q$ 里的两项交换并整体否定两次即得）；为什么"若 $p$ 则 $q$"并<em>不</em>蕴含"若 $q$ 则 $p$"（$\neg p\lor q$ 与 $\neg q\lor p$ 是两回事）。</p>
+  <p>数学里很多"看起来棘手"的概念，追到底都是一个平凡的恒等式穿上了不同的外衣。<strong>看穿外衣，是数学美感最朴素的形式。</strong></p>
+</div>
+
+<p>后面我们会反复用这个等式，它有个名字：<strong>实质蕴含</strong>（material implication）。"实质"二字提醒你：它只关涉真值，不关涉内容。</p>
+
+<h2 id="s2"><span class="num">2</span>逻辑等价：换个说法，意义不变</h2>
+
+<p>两个命题如果真值表逐行相同，就称它们<strong>逻辑等价</strong>，记作 $\equiv$。等价是比 $=$ 更"强"的等号：它不要求两边是同一个对象，只要求它们在任何情况下真假一致。</p>
+
+<h3>四组必须刻进肌肉记忆的等价</h3>
+
+<table>
+  <thead><tr><th style="width:32%">恒等式</th><th style="width:22%">名字</th><th>一句话</th></tr></thead>
+  <tbody>
+    <tr><td>$\neg(\neg p)\equiv p$</td><td>双重否定</td><td>否定两次回来了</td></tr>
+    <tr><td>$\neg(p\land q)\equiv \neg p\lor \neg q$</td><td>De Morgan 律</td><td>「不是都成立」=「至少一个不成立」</td></tr>
+    <tr><td>$\neg(p\lor q)\equiv \neg p\land \neg q$</td><td>De Morgan 律</td><td>「不是至少一个成立」=「两个都不成立」</td></tr>
+    <tr><td>$p\to q\;\equiv\;\neg q\to\neg p$</td><td>逆否</td><td>「若门开则灯亮」=「若灯不亮则门没开」</td></tr>
+  </tbody>
+</table>
+
+<p>De Morgan 律的直觉值得多花一分钟：要反驳"两个都成立"，你不需要证明两个都不成立，只需要证明其中一个不成立——这就是否定会把 $\land$ 翻成 $\lor$ 的原因。<strong>否定是一台"翻转机器"：它把 $\land\leftrightarrow\lor$、$\forall\leftrightarrow\exists$、$\to$ 的箭头反向。</strong></p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>用一句话检验你懂没懂</div>
+  <p>「不是（开空调且关窗户）」等于什么？答：「或者没开空调，或者开了窗」。如果你第一反应是「关空调且开窗」，说明你的直觉还在用"否定整个句子 = 否定每个部分"——那正是 De Morgan 要纠正的。</p>
+</div>
+
+<h3>逆命题、否命题、逆否命题：只保留一个</h3>
+
+<p>对 $p\to q$ 做三种变形：</p>
+
+<table style="max-width:44rem">
+  <thead><tr><th>变形</th><th>形式</th><th>与原命题的关系</th><th>测 CAN 通道 A 与 B</th></tr></thead>
+  <tbody>
+    <tr><td>原命题</td><td>$p\to q$</td><td>—</td><td>若 A 失效，则 B 接管</td></tr>
+    <tr><td>逆命题</td><td>$q\to p$</td><td style="color:var(--crimson)">不等价</td><td>若 B 接管，则 A 失效</td></tr>
+    <tr><td>否命题</td><td>$\neg p\to\neg q$</td><td style="color:var(--crimson)">不等价</td><td>若 A 正常，则 B 不接管</td></tr>
+    <tr><td>逆否命题</td><td>$\neg q\to\neg p$</td><td style="color:var(--teal)">等价</td><td>若 B 未接管，则 A 未失效</td></tr>
+  </tbody>
+</table>
+
+<p>工程上为什么这件事值钱？因为<strong>原命题往往无法直接验证，而逆否命题可以</strong>。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 用可观测的量证明不可观测的断言</div>
+  <p>需求："若通道 A 失效，则通道 B 接管。"</p>
+  <p>"A 失效"是<strong>假设情形</strong>——你很难在量产车上真的把 A 弄坏来测（也不该这么做）。但逆否命题说：<strong>"若观察不到 B 接管，则可断言 A 没有失效。"</strong> 于是你可以反过来测：在 A 正常的所有工况下，B 都不应该接管。如果 B 接管了，那就说明存在某个时刻 A 被认为失效了——你抓到了一个矛盾，而这个矛盾<em>在原命题下看不见</em>。</p>
+  <p>这就是为什么安全分析的很多论证写成逆否形式：它把"证明会发生"换成"证明不该发生的没有发生"，而后者通常是可观测、可测试、可形式化检查的。</p>
+</div>
+
+<h3>一个必须警惕的混淆：$p\to q$ 与 $p\leftrightarrow q$</h3>
+
+<p>软件需求里最贵的错误之一，是用"若"写了本该"当且仅当"的东西。看这个例子：</p>
+
+<blockquote>"当车速超过 30 km/h 时，车门自动上锁。"</blockquote>
+
+<p>这句话的字面逻辑是 $\text{车速}&gt;30 \to \text{上锁}$。它没有说车速降回 20 km/h 时会怎样——按字面，锁可以一直保持，也可以解锁，都不算违反需求。而如果设计意图是"超过 30 锁、低于 30 解锁"，需求就必须写成<strong>双向</strong>的：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(\text{车速}>30)\to\text{上锁}\quad\land\quad(\text{车速}\le 30)\to\text{解锁}</script>
+</div>
+
+<p>或者用一个分段函数式的写法把两个方向都钉死。请看下面的对比：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,50], "y":[0,1.6], "w":520, "h":260, "grid":0,
+  "xlabel":"车速 km/h", "ylabel":"锁止", "title":"单向需求 vs 双向需求",
+  "series":[
+    {"fn":"x>30?1:0", "color":"indigo", "label":"若 >30 则上锁（允许滞后）"},
+    {"fn":"x>30?1:0", "color":"crimson", "dash":1, "label":"字面上允许的另一条曲线"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读这张图：</strong>单条蕴含只规定了阈值以上的一段，阈值以下留白。虚线是同样满足该需求的另一种行为——比如车速降到 20 仍不上锁。</p>
+    <p>这不是钻牛角尖。测试用例若只覆盖"加速到 35，检查上锁"，两条曲线都能通过；而用户会在"减速后再开门"的瞬间发现差异。</p>
+  </div>
+</div>
+
+<p>顺带指出一个更强的工具：<strong>"当且仅当"是唯一能把行为完全钉死的联结词</strong>。每当你写"若……则……"，都该问一句：另一半方向我是不是也需要？如果不需要，是<em>故意</em>留白，还是忘了写？</p>
+
+<h2 id="s3"><span class="num">3</span>量词：$\forall$ 与 $\exists$ 的两个致命细节</h2>
+
+<p>有了联结词，我们只能谈论"这个车门"、"这盏灯"。要谈论<strong>一整类对象</strong>，需要量词。这是从"个例"跨到"定理"的那一步，也是全部数学与全部需求规范共用的语法。</p>
+
+<h3>三个量词</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 量词 <em>QUANTIFIERS</em></div>
+  <p>设 $P(x)$ 是一个关于对象 $x$ 的断言（谓词）。</p>
+  <ul style="margin:.4rem 0">
+    <li>$\forall x\in S,\ P(x)$：对 $S$ 中的<strong>每一个</strong> $x$，$P(x)$ 都成立。</li>
+    <li>$\exists x\in S,\ P(x)$：$S$ 中<strong>至少存在一个</strong> $x$ 使 $P(x)$ 成立。</li>
+    <li>$\exists! x\in S,\ P(x)$：$S$ 中<strong>恰好存在一个</strong> $x$ 使 $P(x)$ 成立（存在且唯一）。</li>
+  </ul>
+</div>
+
+<p>要证明 $\forall$，你必须对<em>任意</em>取定的 $x$ 论证——不能挑一个方便的。要证明 $\exists$，你只需要<strong>造出一个</strong>——构造性证明的全部力量在此。要<em>反驳</em> $\forall$，一个反例就够；要<em>反驳</em> $\exists$，你得证明<strong>每一个</strong>都不行（这通常难得多）。这种"证明与反驳的不对称"，是数学里一个反复出现的母题。</p>
+
+<h3>细节一：否定的翻转</h3>
+
+<p>量词的否定遵循与 De Morgan 完全相同的翻转律：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\neg\big(\forall x\in S,\ P(x)\big)\;\equiv\;\exists x\in S,\ \neg P(x)\qquad
+\neg\big(\exists x\in S,\ P(x)\big)\;\equiv\;\forall x\in S,\ \neg P(x)</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>用大白话："<strong>不是所有</strong>都行" = "<strong>存在一个</strong>不行"；"<strong>不存在</strong>可行的" = "<strong>所有</strong>都不行"。这两句话你在评审会上天天说，但写进需求文档时经常写错。</p>
+
+<h3>细节二：顺序就是一切</h3>
+
+<p>这是量词里最反直觉、也最值钱的一点。看这两句话：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\forall x\,\exists y,\ P(x,y)\qquad\text{vs.}\qquad \exists y\,\forall x,\ P(x,y)</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>它们看起来只交换了两个符号的位置，意思却天差地别。用传感器冗余来说：</p>
+
+<table>
+  <thead><tr><th style="width:26%">逻辑式</th><th>自然语言</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td>$\forall x\,\exists y,\ P(x,y)$</td><td>对每一个 $x$，都存在某个 $y$ 使 $P$ 成立</td><td>每一个传感器都<strong>各自</strong>有一个备份——可以各不相同</td></tr>
+    <tr><td>$\exists y\,\forall x,\ P(x,y)$</td><td>存在一个 $y$，对所有 $x$ 都使 $P$ 成立</td><td>存在<strong>一个通用的</strong>备份 $y$，能顶替所有传感器</td></tr>
+  </tbody>
+</table>
+
+<p>第二句蕴含第一句（取到那个万能的 $y$ 就得到了每个 $x$ 的 $y$），但第一句推不出第二句。看一个两传感器、两个备份的模型：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.2,3.2], "y":[-0.2,2.8], "w":460, "h":300, "grid":0, "axis":0,
+  "title":"P(x,y)：传感器 x 可由备份 y 顶替",
+  "series":[
+    {"seg":[[0.5,0.5],[1.5,1.5]], "color":"muted", "dash":1},
+    {"seg":[[0.5,1.5],[1.5,0.5]], "color":"muted", "dash":1},
+    {"points":[[0.5,0.5]],"mark":"dot","color":"teal","size":7},
+    {"points":[[0.5,1.5]],"mark":"dot","color":"teal","size":7},
+    {"points":[[1.5,0.5]],"mark":"open","color":"indigo","size":7},
+    {"points":[[1.5,1.5]],"mark":"open","color":"indigo","size":7},
+    {"text":[0.5,-0.35,"x = 传感器 1"],"color":"muted","size":10.5},
+    {"text":[1.5,-0.35,"x = 传感器 2"],"color":"muted","size":10.5},
+    {"text":[-0.12,0.5,"y = 备份 1"],"color":"muted","size":10.5,"anchor":"end"},
+    {"text":[-0.12,1.5,"y = 备份 2"],"color":"muted","size":10.5,"anchor":"end"},
+    {"text":[0.72,0.55,"✓"],"color":"teal","size":12},
+    {"text":[0.72,1.55,"✓"],"color":"teal","size":12},
+    {"text":[1.62,0.55,"✗"],"color":"crimson","size":12},
+    {"text":[1.62,1.55,"✗"],"color":"crimson","size":12}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">每个 $x$（两行）都各自有一个 $\checkmark$ ⇒ $\forall x\exists y$ 成立。但<strong>没有哪一列</strong>全是 $\checkmark$ ⇒ $\exists y\forall x$ 不成立。</p>
+    <p>这就是"分别有冗余"与"有统一冗余"的区别。写成需求时区别是："每个 ECU 应有一个独立的 Watchdog" vs "应有一个 Watchdog 监控所有 ECU"——后者是单点，前者是分布式。</p>
+  </div>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>这是全单元最重要的一句话</div>
+  <p><strong>$\forall\exists$ 与 $\exists\forall$ 的差别，就是"预防机制"与"兜底机制"的差别。</strong></p>
+  <p>"对每一种失效模式，都存在一个检测机制"（$\forall\exists$，你可以为每种失效设计专门的检测）与"存在一个检测机制，能覆盖所有失效模式"（$\exists\forall$，一个万能检测器）在安全论证里是完全不同的强度。ISO 26262 的很多争论，本质上是双方在说不同的量词顺序却不自知。</p>
+</div>
+
+<h3>量词与蕴含的组合：唯一让人彻底晕掉的地方</h3>
+
+<p>"所有会飞的动物都是鸟"（假，蝙蝠会飞）。它的形式是 $\forall x\,(\text{会飞}(x)\to\text{鸟}(x))$。注意：<strong>量词后面跟蕴含，而不是合取</strong>。如果写成 $\forall x\,(\text{会飞}(x)\land\text{鸟}(x))$，意思变成"所有动物都会飞且都是鸟"——显然错。</p>
+
+<p>反过来，"存在一个会飞且是鸟的动物"是 $\exists x\,(\text{会飞}(x)\land\text{鸟}(x))$：存在量词后面跟<strong>合取</strong>。如果用蕴含写成 $\exists x\,(\text{会飞}(x)\to\text{鸟}(x))$，它几乎总能成立（随便找一个不会飞的动物，蕴含为真），这句话就失去了内容。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>口诀（但请理解它，别只背）</div>
+  <p>$\forall$ 配 $\to$，$\exists$ 配 $\land$。原因很朴素：$\forall$ 要排除"不是鸟的会飞动物"，所以用蕴含给每个对象加一道"若非此则免检"的栅栏；$\exists$ 要挑出一个具体对象，所以用合取把它的属性同时钉住。</p>
+</div>
+
+<h3>嵌套量词的翻译练习</h3>
+
+<p>来看一句你将来一定会写的需求：</p>
+
+<blockquote>"对每一帧输入，控制器都要在下一帧到来前输出一个合法结果。"</blockquote>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\forall\, \text{帧} f,\ \exists\, \text{输出} u,\ \big(\text{合法}(u)\ \land\ \text{时刻}(u)<\text{时刻}(f+1)\big)</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>它的否定是什么？按翻转律，$\neg\forall\exists = \exists\forall\neg$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\exists\, \text{帧} f,\ \forall\, \text{输出} u,\ \big(\neg\text{合法}(u)\ \lor\ \text{时刻}(u)\ge\text{时刻}(f+1)\big)</script>
+</div>
+
+<p>用大白话："<strong>存在某一帧，它的所有输出要么不合法，要么来晚了。</strong>"这就是你要造的那个反例。注意否定把 $\land$ 翻成 $\lor$、$\exists$ 翻成 $\forall$、$&lt;$ 翻成 $\ge$——<strong>否定是一台同时翻转四个开关的机器</strong>。写对手否命题，你就知道测试要构造什么了。</p>
+
+<h2 id="s4"><span class="num">4</span>证明的五种武器</h2>
+
+<p>数学与工程最不一样的地方，是数学要求<strong>对所有情形</strong>都成立，而工程通常只要求"在我们关心的情形下"。证明就是把"对所有情形"变成一串无可辩驳的步骤的技术。它只有五种基本招式，剩下的都是组合。</p>
+
+<h3>武器一：直接证明（direct proof）</h3>
+
+<p>要证 $p\to q$：<strong>假设 $p$ 成立，推出 $q$ 成立。</strong></p>
+
+<div class="theorem">
+  <div class="head">命题 <em>EXAMPLE</em></div>
+  <p>若 $n$ 是奇数，则 $n^2$ 是奇数。</p>
+  <div class="proof">
+    <p>设 $n$ 是奇数。由定义，存在整数 $k$ 使 $n=2k+1$。则</p>
+    <script type="text/x-tex" data-display="1">n^2=(2k+1)^2=4k^2+4k+1=2(2k^2+2k)+1.</script>
+    <p>括号里是一个整数（记作 $m=2k^2+2k$），于是 $n^2=2m+1$ 是奇数。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p><strong>看这个证明的骨架</strong>：它做了一件事——把"奇数"这个性质翻译成代数形式 $2k+1$，然后做代数变形，再把结果翻译回"奇数"的形式 $2m+1$。<em>整本数学书里 80% 的证明，都是"翻译成形式—操作—翻译回语义"这三步。</em></p>
+
+<h3>武器二：逆否证明（proof by contrapositive）</h3>
+
+<p>要证 $p\to q$，改证 $\neg q\to\neg p$。由第 2 节，这是等价的。</p>
+
+<div class="theorem">
+  <div class="head">命题 <em>EXAMPLE</em></div>
+  <p>若 $n^2$ 是偶数，则 $n$ 是偶数。</p>
+  <div class="proof">
+    <p>改证逆否命题：若 $n$ 是奇数，则 $n^2$ 是奇数——这正是上面的命题。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>为什么不直接证？因为从"$n^2$ 是偶数"出发，你得开平方、或者讨论 $n$ 的奇偶性——那等于先假设了结论。而反过来从 $n=2k+1$ 出发，平方展开是机械的。<strong>逆否证明的用处，是把一个"从结论反推"的难题，变成一个"从假设正推"的易题。</strong></p>
+
+<h3>武器三：反证法（proof by contradiction）</h3>
+
+<p>要证 $P$：<strong>假设 $\neg P$，推出矛盾</strong>（推出 $q\land\neg q$，或推出与已知事实矛盾的东西）。矛盾说明 $\neg P$ 不成立，故 $P$ 成立。</p>
+
+<h3>武器四：构造性证明（constructive proof）</h3>
+
+<p>要证 $\exists x, P(x)$：<strong>把那个 $x$ 造出来</strong>，并验证它满足 $P$。构造性证明在计算数学里尤其重要——它不仅证明存在，还给了你算法。</p>
+
+<div class="theorem">
+  <div class="head">命题 <em>EXAMPLE</em></div>
+  <p>存在正整数 $a,b$ 使 $a^2+b^2=25$。</p>
+  <div class="proof">
+    <p>取 $a=3,\ b=4$，则 $3^2+4^2=9+16=25$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>太简单？把它和下面这句对比："存在一个算法，对任意输入都在 $O(n\log n)$ 内完成排序。"——证明它的方式是写出快速排序并分析复杂度。<strong>构造性证明就是"给出实现"。</strong>工程出身的你，对这类证明应该感到亲切：它和"给出一个能跑的方案 + 复杂度分析"是同一件事。</p>
+
+<h3>武器五：数学归纳法（mathematical induction）</h3>
+
+<p>单独一节讲，因为它是所有离散对象（序列、递推、状态机、树、算法）的通用工具。</p>
+
+<h2 id="s5"><span class="num">5</span>反证法与一种错误证明的解剖</h2>
+
+<h3>经典：$\sqrt{2}$ 是无理数</h3>
+
+<div class="theorem">
+  <div class="head">定理 <em>THEOREM</em></div>
+  <p>$\sqrt{2}$ 不能写成两个整数之比。</p>
+  <div class="proof">
+    <p>反设 $\sqrt{2}=\dfrac{p}{q}$，其中 $p,q$ 是正整数且<strong>已约到最简</strong>（互素，没有公因子）。两边平方：</p>
+    <script type="text/x-tex" data-display="1">2q^2=p^2.</script>
+    <p>右边是偶数，故 $p^2$ 是偶数，由上一节的逆否命题，$p$ 是偶数。设 $p=2r$，代回：$2q^2=4r^2$，即 $q^2=2r^2$。于是 $q^2$ 是偶数，同理 $q$ 是偶数。</p>
+    <p>现在 $p,q$ 都是偶数，有公因子 $2$——这与"已约到最简"矛盾。故假设不成立，$\sqrt{2}$ 是无理数。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪</div>
+  <p>这个证明没有计算任何东西。它只做了一件事：<strong>把"最简分数"这个约定变成一个可以被矛盾击中的靶子。</strong>反证法的力量来自"把否定当作假设，然后看它能走多远"——而这里的否定（可以写成最简分数）自带一个有限的资源（公共因子），被迫无限下降时必然爆炸。</p>
+  <p>这种"无限下降"（infinite descent）是费马最爱的技巧，也是后面证明 $\sqrt{p}$ 无理、证明素数无穷多的通用套路。<strong>它美在：你不需要理解 $\sqrt2$ 是什么，只需要理解"最简"这个词的含义。</strong></p>
+</div>
+
+<h3>反证法用错会怎样：一个著名的错误证明</h3>
+
+<p>看这句"证明"：</p>
+
+<blockquote>"要证 $1=2$。设 $a=b$。则 $a^2=ab$，两边减 $b^2$：$a^2-b^2=ab-b^2$，即 $(a-b)(a+b)=b(a-b)$。两边约去 $(a-b)$，得 $a+b=b$。代入 $a=b$，得 $2b=b$，即 $2=1$。矛盾——所以原假设不成立，$1\ne 2$。$\blacksquare$"</blockquote>
+
+<p>这个"证明"错在哪？错在<strong>约去 $(a-b)$</strong>——而 $a=b$ 意味着 $a-b=0$，除以零是非法的。但这个例子真正想展示的是另一件事：<strong>从错误的前提可以推出任何结论。</strong>这就是逻辑里的一条铁律：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{假}\;\to\;\text{任何命题}\quad\text{都为真}</script>
+</div>
+
+<p>这条"铁律"常被叫作 <em>ex falso quodlibet</em>（从假推出一切）。它有个重要推论：<strong>一旦你的证明里出现一个错误步骤，后续所有推理的"正确性"都失去意义。</strong>这也是为什么数学证明要逐行检查——不是不信任直觉，而是错误会像除以零一样悄悄传播。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>反证法的三种常见误用</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>反证了别的命题。</strong>想证 $P\to Q$，反设 $P\land\neg Q$ 推出矛盾——这是对的。但很多人反设成 $\neg P$，然后推出矛盾，这只能证明 $P$，不能证明 $P\to Q$。</li>
+    <li><strong>把"没找到反例"当成"矛盾"。</strong>"我试了 100 个数都成立"不是矛盾，只是证据。</li>
+    <li><strong>循环论证。</strong>用结论去证结论，或者用与结论等价的命题当已知。这是最隐蔽的一种——它读起来完全像正常证明。</li>
+  </ol>
+</div>
+
+<h2 id="s6"><span class="num">6</span>归纳法与不变式：状态机的正确性</h2>
+
+<h3>归纳法的两条腿</h3>
+
+<div class="theorem">
+  <div class="head">原理 · 数学归纳法 <em>INDUCTION</em></div>
+  <p>设 $P(n)$ 是关于正整数 $n$ 的断言。若</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>基础情形</strong>：$P(1)$ 成立；</li>
+    <li><strong>归纳步骤</strong>：对任意 $k\ge 1$，若 $P(k)$ 成立，则 $P(k+1)$ 成立；</li>
+  </ol>
+  <p>则对所有正整数 $n$，$P(n)$ 成立。</p>
+</div>
+
+<p>为什么它有效？因为 1 成立、由 1 得 2、由 2 得 3……像多米诺骨牌，第一块倒下，且每块都能推倒下一块，那么所有牌都会倒。严格的根据是自然数的<strong>良序性</strong>：任何非空的正整数集合都有最小元。若存在使 $P$ 不成立的 $n$，取最小的那个 $n_0$，则 $n_0\ne 1$（基础情形），于是 $n_0-1$ 使 $P$ 成立（$n_0$ 最小），由归纳步骤推出 $P(n_0)$ 成立——矛盾。</p>
+
+<h3>例题：高斯求和</h3>
+
+<div class="theorem">
+  <div class="head">命题 <em>EXAMPLE</em></div>
+  <p>对一切正整数 $n$，$\displaystyle\sum_{k=1}^{n}k=\frac{n(n+1)}{2}$。</p>
+  <div class="proof">
+    <p><strong>基础</strong>：$n=1$ 时，左边 $=1$，右边 $=\frac{1\cdot 2}{2}=1$，成立。</p>
+    <p><strong>步骤</strong>：假设对某个 $n$ 成立，即 $\sum_{k=1}^{n}k=\frac{n(n+1)}{2}$。则</p>
+    <script type="text/x-tex" data-display="1">\sum_{k=1}^{n+1}k=\frac{n(n+1)}{2}+(n+1)=\frac{n(n+1)+2(n+1)}{2}=\frac{(n+1)(n+2)}{2},</script>
+    <p>这正是 $n+1$ 时的右端。由归纳原理，对一切 $n$ 成立。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>注意归纳步骤里最关键的动作：<strong>把 $n+1$ 的和拆成"前 $n$ 项的和"加上"第 $n+1$ 项"</strong>，然后对前 $n$ 项用归纳假设。这是所有归纳证明的固定套路——<em>把新问题化归成旧问题</em>。</p>
+
+<h3>一眼看穿求和：一个小图</h3>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,5], "y":[0,5], "w":380, "h":330, "grid":0, "axis":0,
+  "title":"1+2+3+4 = 4×5/2",
+  "series":[
+    {"rect":[0,0,1,1],"color":"indigo","opacity":0.22},
+    {"rect":[0,0,2,1],"color":"teal","opacity":0.18},
+    {"rect":[0,0,3,2],"color":"gold","opacity":0.16},
+    {"rect":[0,0,4,3],"color":"crimson","opacity":0.13},
+    {"seg":[[0,0],[4,4]],"color":"ink","dash":1,"width":1.2},
+    {"text":[2,-0.35,"宽 = 4"],"color":"muted","size":11},
+    {"text":[-0.3,2,"高 = 3"],"color":"muted","size":11,"anchor":"end"},
+    {"text":[3.2,2.6,"对角线"],"color":"ink","size":10.5,"anchor":"middle","italic":1}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">把 $1+2+3+4$ 看成阶梯形面积：它就是 $4\times 5$ 矩形的一半（对角线两侧对称）。</p>
+    <p>这给出了公式的几何证明，也提醒你：<strong>归纳给出严格性，图像给出理解。</strong>两者不冲突，且互相校验——如果一张图推出来的公式和归纳证不出来，通常图错了。</p>
+  </div>
+</div>
+
+<h3>归纳法最容易犯的错：不变量不够强</h3>
+
+<p>看这个著名错误：</p>
+
+<blockquote>"证明：所有马颜色相同。基础 $n=1$ 显然。假设 $n$ 匹马颜色相同，对 $n+1$ 匹马，去掉最后一匹，前 $n$ 匹同色；去掉第一匹，后 $n$ 匹同色。两者重叠 $n-1$ 匹，故全部同色。"</blockquote>
+
+<p>错在 $n=1\to n=2$ 这一步：两个子集（第一匹、最后一匹）<strong>没有重叠</strong>，"重叠部分"是空的，无法传递。归纳步骤在 $n=1$ 时失效，而基础情形 $n=1$ 单独成立并不够。<strong>教训：归纳步骤必须对<em>所有</em> $n\ge$ 基础情形成立。</strong></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 用不变式证明状态机</div>
+  <p>考虑一个简化的 DTC 状态机（诊断故障码），状态集为</p>
+  <script type="text/x-tex" data-display="1">\{\text{未决 pending},\ \text{已确认 confirmed},\ \text{已清除 cleared}\}</script>
+  <p>迁移规则：<code>pending → confirmed</code>（故障连续出现 N 次）；<code>confirmed → cleared</code>（执行 Clear 服务）；<code>cleared → pending</code>（故障再次出现）。</p>
+  <p><strong>想证明的性质：</strong>"警告灯点亮" 蕴含 "至少有一个 DTC 处于 confirmed"。形式化为</p>
+  <script type="text/x-tex" data-display="1">\text{灯亮}\;\to\;\exists d\in \text{DTC},\ \text{状态}(d)=\text{confirmed}.</script>
+  <p><strong>归纳不变式</strong>：设 $I$ 为"灯亮 ⟺ 存在 confirmed 的 DTC"。初始状态：无 confirmed、灯灭，$I$ 成立（两边都假，等价成立）。每条迁移保持 $I$：</p>
+  <ul style="margin:.4rem 0">
+    <li>pending → confirmed：若此前无 confirmed 且灯灭，现在出现 confirmed，灯必须同时点亮——迁移规则里必须写明"置灯"，否则 $I$ 被破坏，这就是一个需求缺口。</li>
+    <li>confirmed → cleared：若这是最后一个 confirmed，灯必须熄灭。</li>
+    <li>cleared → pending：不影响 confirmed 集合，灯不变。</li>
+  </ul>
+  <p><strong>这个练习的价值不在证明，在它逼你把"灯什么时候亮"从口头约定变成每条迁移上的义务。</strong>真实项目里，这类不变式遗漏是"灯常亮"或"灯该亮不亮"缺陷的主要来源。</p>
+</div>
+
+<h3>强归纳法与良序性</h3>
+
+<p>有时 $P(k+1)$ 不能只由 $P(k)$ 推出，而需要 $P(1),\dots,P(k)$ 全部。这就是<strong>强归纳法</strong>：假设对所有 $j\le k$ 成立，推出 $P(k+1)$。它与普通归纳法等价（只是把"对所有 $j\le k$ 成立"整体作为归纳假设）。</p>
+
+<p>强归纳法的典型用途：证明每个大于 1 的整数都能分解为素数之积（算术基本定理）。若 $n$ 是素数则显然；若 $n=ab$ 且 $a,b&lt;n$，由强归纳假设 $a,b$ 都能分解，合起来就是 $n$ 的分解。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>归纳法与"算法正确性"</div>
+  <p>你在代码评审里做的"这个循环不变量成立吗"，就是归纳法。循环的<strong>初始化</strong>对应基础情形，<strong>每次迭代保持</strong>对应归纳步骤，<strong>退出条件</strong>对应结论。所以归纳法不是数学家的玩具，它是你脑子里那个"这循环真的对吗"的声音的形式化版本。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>工程现场：把需求写成可反驳的句子</h2>
+
+<p>现在把全部工具用一遍。假设你接到一条需求：</p>
+
+<blockquote>R-207：当车速超过 30 km/h 时，车门应自动上锁；当车速低于 25 km/h 时，车门应自动解锁。</blockquote>
+
+<h3>第一步：形式化</h3>
+
+<p>设 $v$ 为车速（km/h），$L$ 为"车门锁止"。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\forall t,\ \big(v(t)>30 \to L(t)\big)\ \land\ \big(v(t)<25 \to \neg L(t)\big)</script>
+<span class="tag">(5)</span>
+</div>
+
+<h3>第二步：写出否定（也就是"什么算违反"）</h3>
+
+<p>对整句取否定，翻转每个量词与联结词：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\exists t,\ \big(v(t)>30 \land \neg L(t)\big)\ \lor\ \big(v(t)<25 \land L(t)\big)</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>读出来："<strong>存在某一时刻，或者车速已超 30 但门没锁，或者车速已低于 25 但门还锁着。</strong>" 这直接就是两个测试用例。你甚至不用想"怎么测"，否定式已经把用例写好了。</p>
+
+<h3>第三步：注意 25 与 30 之间的空白</h3>
+
+<p>在 $25\le v\le 30$ 的区间，需求<strong>什么都没说</strong>。这不是缺陷，是<strong>回差（hysteresis）</strong>：故意留出的缓冲带，防止在 30 附近抖动时反复上锁/解锁。它必须被显式地写出来，否则测试会把它当成"行为未定义"报缺陷，或者实现者会自己发明行为。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>一个可靠的需求模板</div>
+  <p>把每条需求写成三层，几乎不会漏：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>触发条件</strong>（前提 $p$）——精确到量纲、采样、时间窗。</li>
+    <li><strong>义务</strong>（结论 $q$）——可观测的量，给出容差。</li>
+    <li><strong>作用域与例外</strong>（$\neg p$ 时的行为、故障时的行为、回差区间）——这一层最常被省略，也最常出问题。</li>
+  </ol>
+  <p>写完再用第 2 步的否定法检查：<em>否定式读起来像一个合理的测试用例吗？</em>如果否定式荒谬（比如"存在一个时刻什么都没发生"），说明原需求写错了。</p>
+</div>
+
+<h3>第四步：安全目标的逻辑结构</h3>
+
+<p>ISO 26262 里的安全目标（safety goal）常写成"应避免非预期的加速"。把它形式化，会得到类似：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\forall t,\ \neg\big(\text{驱动扭矩}(t)>\text{驾驶员请求}(t)+\Delta\big)\ \lor\ \text{故障已被隔离}(t)</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>读作："任何时刻，要么扭矩没有超出请求太多，要么这个异常已经被识别并隔离。"注意这里用的是 $\lor$：安全目标很少要求"永远不发生"，而要求"发生了也已被处理"——<strong>这是一种"或"的结构，而不是"且"</strong>。把它写成"且"，就会得到一个物理上不可实现的目标。</p>
+
+<p>而"故障已被隔离"本身又是一个 $\exists$ 命题：存在某个检测机制发现了它。于是整个安全论证是一棵量词嵌套的树。<strong>读不懂量词，就读不懂安全论证的强度。</strong></p>
+
+<h2 id="s8"><span class="num">8</span>预演：$\varepsilon$-$\delta$ 只是一句量词</h2>
+
+<p>你当年学微积分最痛苦的地方，多半是极限的严格定义：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lim_{x\to a}f(x)=L \quad\overset{\text{def}}{\iff}\quad
+\forall \varepsilon>0,\ \exists \delta>0,\ \forall x,\ \big(0<|x-a|<\delta \to |f(x)-L|<\varepsilon\big)</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>现在再看它，你应该能逐字读出来：<strong>"对任给的误差 $\varepsilon$，都存在一个邻域半径 $\delta$，使得对所有的 $x$，只要 $x$ 在 $a$ 的 $\delta$-邻域内（且不等于 $a$），$f(x)$ 就落在 $L$ 的 $\varepsilon$-邻域内。"</strong></p>
+
+<p>这不是一个新概念，这是一个<strong>三重量词嵌套 + 一个蕴含</strong>的句子。它难，是因为人的直觉习惯"一个东西等于一个值"，而不习惯"一个值在对所有误差要求下都能被逼近"。但句法你已经会了。</p>
+
+<p>更关键的是，这个定义告诉你<strong>证明的算法</strong>：给定 $\varepsilon$，你去找 $\delta$。找法通常是把 $|f(x)-L|$ 放缩成 $\delta$ 的倍数，然后令 $\delta=\varepsilon/\text{那个倍数}$。比如证 $\lim_{x\to 3}(2x+1)=7$：</p>
+
+<script type="text/x-tex" data-display="1">|(2x+1)-7|=|2x-6|=2|x-3|.</script>
+
+<p>看到 $2|x-3|$ 了吗？只要令 $\delta=\varepsilon/2$，则当 $0&lt;|x-3|&lt;\delta$ 时，$|f(x)-7|&lt;2\delta=\varepsilon$。证明完毕。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>现在你能看见它的美了</div>
+  <p>这个定义之所以被称为"数学分析的第一次严格化"，是因为它把"无限接近"这个无法操作的短语，翻译成了一个<strong>可以操作的博弈</strong>：挑战者报 $\varepsilon$，应战者给 $\delta$。函数连续，意思就是你<em>永远能应战</em>。</p>
+  <p>它不是变复杂了，而是把一个含糊的直觉<strong>变成了一个可以逐字检查、可以写进机器的句子</strong>。第 3 单元我们会正式打这场博弈，那时你已经有了本单元的量词肌肉。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 写出下列命题的否定，并尽量用自然语言表述：
+    <br>（1）$\forall x\in\mathbb{R},\ x^2\ge 0$；
+    <br>（2）$\exists x\in\mathbb{R},\ x^2=2$；
+    <br>（3）"对每个 ECU，都存在一个故障检测机制。"
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$\exists x\in\mathbb{R},\ x^2&lt;0$：存在一个实数的平方小于零。（假，所以原命题真。）</p>
+      <p>（2）$\forall x\in\mathbb{R},\ x^2\ne 2$：所有实数的平方都不等于 2。（假，因为 $\sqrt2$ 的平方是 2。）</p>
+      <p>（3）$\exists$ 一个 ECU，不存在任何故障检测机制——即"存在一个 ECU 完全没有被检测覆盖"。注意 $\exists$ 与 $\forall$ 同时翻转，而"存在一个检测机制"内部也翻了。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 判断真假并说明理由：设 $p$ 为假、$q$ 为假，则 $p\to q$ 的真值是？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>真。因为 $p\to q\equiv\neg p\lor q$，而 $\neg p$ 为真，析取为真。直觉上，前提未发生，承诺未被违反。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 证明：若 $n$ 是整数且 $n^2$ 能被 3 整除，则 $n$ 能被 3 整除。（提示：用逆否命题，讨论 $n=3k+1$ 与 $n=3k+2$。）
+    <details><summary>提示与解答</summary><div class="body">
+      <p>改证逆否：若 $n$ 不能被 3 整除，则 $n^2$ 不能被 3 整除。</p>
+      <p>若 $n=3k+1$，则 $n^2=9k^2+6k+1=3(3k^2+2k)+1$，余 1；</p>
+      <p>若 $n=3k+2$，则 $n^2=9k^2+12k+4=3(3k^2+4k+1)+1$，余 1。</p>
+      <p>两种情况都不能被 3 整除。逆否命题得证，原命题成立。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用归纳法证明：对一切 $n\ge 1$，$1+3+5+\cdots+(2n-1)=n^2$。并用一张图说明这个恒等式的几何意义。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>基础：$n=1$ 时左边 $=1$，右边 $=1$。</p>
+      <p>步骤：设 $1+3+\cdots+(2n-1)=n^2$，则加下一项 $2n+1$ 得 $n^2+2n+1=(n+1)^2$。得证。</p>
+      <p>几何意义：把 $n^2$ 个点排成 $n\times n$ 方阵，从 $n^2$ 扩到 $(n+1)^2$ 需要补上"右边一列 $n+1$ 个 + 上边一行 $n$ 个" $=2n+1$ 个点。奇数列正好是每次加一圈。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 把"每一个传感器读数，都存在一个时间窗口，使得窗口内的读数方差小于阈值"形式化，并写出它的否定。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>形式化：$\forall s\in\text{传感器},\ \exists W\in\text{窗口}(s),\ \operatorname{Var}(W)&lt;\tau$。</p>
+      <p>否定：$\exists s\in\text{传感器},\ \forall W\in\text{窗口}(s),\ \operatorname{Var}(W)\ge\tau$。</p>
+      <p>读作："存在一个传感器，它的每一个时间窗口方差都超标。"注意 $\exists$ 与 $\forall$ 同时翻转，$\exists W$ 变成 $\forall W$，"$&lt;$"翻成"$\ge$"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 考虑第 6 节的 DTC 状态机。若需求写成"灯亮当且仅当存在 confirmed DTC"，请指出下列迁移中哪一条会破坏不变式，并给出补丁：<br>
+    （i）pending → confirmed；（ii）confirmed → cleared；（iii）cleared → pending；（iv）任意状态 → cleared（执行 Clear 服务）。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（iv）是危险的一条：它可能一次性清掉所有 DTC，包括唯一的 confirmed。若迁移规则没有"同步熄灭灯"，则灯亮但仍无 confirmed，$I$ 被破坏。</p>
+      <p>补丁：为每条迁移显式定义灯的更新规则，或把灯的状态定义为 $f(\text{DTC 状态})$ 的纯函数——后者更强：<strong>让灯不可独立变化，从结构上消除不一致</strong>。这正是"把不变式编码进类型/结构"的思路，第 2 单元会再遇到。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 构造一个命题，使得 $\forall x\exists y\,P(x,y)$ 为真但 $\exists y\forall x\,P(x,y)$ 为假。再用一个汽车工程中的例子说明这两者的差别为什么重要。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>取 $x,y\in\{1,2\}$，$P(x,y)$ 表示 $x+y=3$。则对每个 $x$ 都有 $y=3-x$；但不存在一个 $y$ 同时对 $x=1$ 与 $x=2$ 都使和为 3。</p>
+      <p>工程例子：$x$ 是失效模式、$y$ 是检测机制。"每种失效模式都有检测机制"（$\forall\exists$）允许每个模式配专门的检测；"存在一个检测机制覆盖所有模式"（$\exists\forall$）是单点设计。前者的检测覆盖率可以做到 100%，后者的单点失效会导致全部失效模式同时失去覆盖——这直接决定了安全架构的选择（分布式 vs 集中式）。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s10"><span class="num">10</span>自测与速查</h2>
+
+<div class="quiz" data-answer="C">
+  <div class="q">「所有会飞的动物都是鸟」的否定是？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>所有会飞的动物都不是鸟</button>
+  <button class="opt" data-k="B"><span class="key">B</span>所有鸟都会飞</button>
+  <button class="opt" data-k="C"><span class="key">C</span>存在一种会飞的动物，它不是鸟</button>
+  <button class="opt" data-k="D"><span class="key">D</span>存在一种鸟，它不会飞</button>
+  <div class="fb">原句是 $\forall x(\text{会飞}\to\text{鸟})$。否定 = $\exists x(\text{会飞}\land\neg\text{鸟})$，即"存在会飞的非鸟"。C 对。A 把 $\neg$ 加在了结论上而非整体；B 是逆命题；D 是关于"鸟"的另一个命题。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">"若车门打开，则顶灯点亮"与下列哪句等价？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>若顶灯点亮，则车门打开</button>
+  <button class="opt" data-k="B"><span class="key">B</span>若顶灯未点亮，则车门没有打开</button>
+  <button class="opt" data-k="C"><span class="key">C</span>若车门未打开，则顶灯未点亮</button>
+  <button class="opt" data-k="D"><span class="key">D</span>车门打开且顶灯点亮</button>
+  <div class="fb">只有逆否命题与原命题等价：$\neg q\to\neg p$。B 正确。A 是逆命题（不等价），C 是否命题（不等价），D 是合取（完全不同的强度）。</div>
+</div>
+
+<div class="quiz" data-answer="A">
+  <div class="q">需求是「对每一帧，都存在一个合法的输出」。如果在评审中要证明它<b>没有被满足</b>，你需要构造什么？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>找到某一帧，它的所有输出都不合法</button>
+  <button class="opt" data-k="B"><span class="key">B</span>找到某一帧，它的某个输出不合法</button>
+  <button class="opt" data-k="C"><span class="key">C</span>找到每一帧中的某一个不合法输出</button>
+  <button class="opt" data-k="D"><span class="key">D</span>找到所有帧，它们的输出全部不合法</button>
+  <div class="fb">需求是 $\forall f\,\exists u\,\text{合法}(u)$。否定为 $\exists f\,\forall u\,\neg\text{合法}(u)$："存在一帧，所有输出都不合法"。关键是 $\exists$ 翻成 $\forall$ 后，原来的"存在合法输出"变成"所有输出都不合法"——比 B 强得多。B 只说明这一帧缺了一个合法输出，但也许还有别的合法输出；只有"全部不合法"才构成反例。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:30%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>蕴含的定义</td><td>$p\to q\equiv\neg p\lor q$；仅当 $p$ 真 $q$ 假时为假</td></tr>
+    <tr><td>逆否</td><td>$p\to q\equiv\neg q\to\neg p$（逆命题、否命题都不等价）</td></tr>
+    <tr><td>De Morgan</td><td>$\neg(p\land q)\equiv\neg p\lor\neg q$；$\neg(p\lor q)\equiv\neg p\land\neg q$</td></tr>
+    <tr><td>量词否定</td><td>$\neg\forall\equiv\exists\neg$；$\neg\exists\equiv\forall\neg$</td></tr>
+    <tr><td>量词配联结词</td><td>$\forall$ 配 $\to$；$\exists$ 配 $\land$</td></tr>
+    <tr><td>量词顺序</td><td>$\exists y\forall x\Rightarrow\forall x\exists y$，反之不成立</td></tr>
+    <tr><td>证明五法</td><td>直接、逆否、反证、构造、归纳</td></tr>
+    <tr><td>归纳两腿</td><td>基础情形 + 归纳步骤（步骤必须对所有 $n\ge$ 基础成立）</td></tr>
+    <tr><td>反证法姿势</td><td>证 $P\to Q$ 时反设 $P\land\neg Q$（不是只反设 $\neg P$）</td></tr>
+    <tr><td>极限定义</td><td>$\forall\varepsilon\exists\delta\forall x(0&lt;|x-a|&lt;\delta\to|f(x)-L|&lt;\varepsilon)$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>蕴含不是因果，它只排除一种情形。</strong>写成"若……则……"时，永远问一句：另一半方向我需不需要写？</li>
+    <li><strong>否定是一台翻转机器。</strong>它同时翻转 $\land/\lor$、$\forall/\exists$、$\to$ 的方向、以及不等号。用它来生成测试用例。</li>
+    <li><strong>量词顺序决定强度。</strong>$\forall\exists$ 是分布式设计，$\exists\forall$ 是单点设计。安全论证的争论，多半是这里没对齐。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们把这些"关于对象的话"升级成"对象的集合"。你会看到：函数不是一条曲线，而是两个集合之间的一种<strong>配对方式</strong>；而"两个集合一样大"这件事，可以在不数数的情况下被证明——康托用这个想法，一次证明了实数比自然数"多"，也为整个现代数学打开了门。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "判断一句话是不是命题，并能把它翻译成 $\\land,\\lor,\\neg,\\to,\\leftrightarrow$ 的组合",
+  "解释为什么「假前提」不违反蕴含，并说出蕴含的等价形式 $\\neg p\\lor q$",
+  "写出任意一个量词句的否定（翻转 $\\forall/\\exists$ 与 $\\land/\\lor$）",
+  "说清 $\\forall x\\exists y$ 与 $\\exists y\\forall x$ 的区别，并举一个工程例子",
+  "用直接、逆否、反证、构造、归纳五种方法各写一个完整证明",
+  "把一个自然语言需求形式化，并由它的否定直接写出测试用例"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

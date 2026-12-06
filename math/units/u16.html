@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>信息论与编码 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u16" data-root="../">
+
+<p class="kicker">第二阶段 · 离散与信息 · 第 16 单元</p>
+<h1>信息论与编码</h1>
+<p class="lede">一条 CAN 报文最多 8 个字节，64 位数据。你的车每秒发几千条这样的帧，四十年没人觉得不够。可另一端，一台 1280×720 的相机一秒钟产生 2.2 亿位——是整条 500 kbit/s 总线的 440 倍。同一根线上，64 位既「够用」又「远远不够」。这不是工程口味问题：一条消息里到底有多少信息，是可以精确算出来的。算出来之后，你会得到三个数——它们分别回答「该压多紧」「该留多少位校验」「这条线最多能传多快」。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">64 位里到底有多少信息</a></li>
+    <li><a href="#s2">自信息：意外的价格</a></li>
+    <li><a href="#s3">熵：把平均意外算成一个数</a></li>
+    <li><a href="#s4">联合熵、条件熵、互信息</a></li>
+    <li><a href="#s5">信道容量：噪声给每条线定额度</a></li>
+    <li><a href="#s6">压缩的极限：为什么熵是下界</a></li>
+    <li><a href="#s7">霍夫曼编码：把概率变成比特</a></li>
+    <li><a href="#s8">检错：从奇偶校验到 CRC</a></li>
+    <li><a href="#s9">纠错：汉明码与伴随式</a></li>
+    <li><a href="#s10">一个量，三个问题</a></li>
+    <li><a href="#s11">工程现场：把信息论装到车上</a></li>
+    <li><a href="#s12">LAB：霍夫曼与 CRC-8</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>64 位里到底有多少信息</h2>
+
+<p>先把这条 8 字节的报文拆开看。以某车型的 <code>0x0C0</code> 帧为例，它装着六个信号：车速、发动机转速、油门开度、水温、档位、方向盘转角。按工程上约定的分辨率，每个信号需要的码字数是：</p>
+
+<table>
+  <thead><tr><th style="width:30%">信号</th><th style="width:22%">范围与分辨率</th><th class="num" style="width:16%">码字数</th><th class="num">最少位数</th></tr></thead>
+  <tbody>
+    <tr><td>车速</td><td>0–240 km/h，0.5</td><td class="num">481</td><td class="num">8.91</td></tr>
+    <tr><td>发动机转速</td><td>0–8000 r/min，1</td><td class="num">8 001</td><td class="num">12.97</td></tr>
+    <tr><td>油门开度</td><td>0–100%，0.4</td><td class="num">251</td><td class="num">7.97</td></tr>
+    <tr><td>水温</td><td>−40–150 °C，1</td><td class="num">191</td><td class="num">7.58</td></tr>
+    <tr><td>档位</td><td>P/R/N/D/1/2/3/4</td><td class="num">8</td><td class="num">3.00</td></tr>
+    <tr><td>方向盘转角</td><td>−780–780°，0.1</td><td class="num">15 601</td><td class="num">13.93</td></tr>
+    <tr style="font-weight:600"><td colspan="3">合计</td><td class="num">54.35 → 55</td></tr>
+  </tbody>
+</table>
+
+<p>六个信号，按各自的工程分辨率，一共需要 54.35 位；进位取整是 55 位。八个字节给了 64 位。于是有 <strong>9 位是空的</strong>——它们通常被填成 0，或者留给「预留位」。</p>
+
+<p>这个 9 位是「浪费」吗？看你怎么问。如果按<strong>最坏情况</strong>问（每个信号都可能取到量程里的任意一个值），那么 55 位是必须的，64 位刚好够，冗余 14%。但如果按<strong>实际情况</strong>问，答案完全不同：车速九成的时间在 0–120 km/h 之间，转速九成的时间在 800–3000 r/min，档位几乎永远是 D。真实数据集中在少数值上，平均每条报文携带的信息可能只有三十几位。<strong>同一帧的「信息量」有两个答案，差了将近一倍。</strong></p>
+
+<p>这不是文字游戏，它决定了三件工程上的事：</p>
+
+<ul>
+  <li><strong>该压多紧</strong>：如果平均只用到三十几位，那 8 字节的定长帧就浪费了一半带宽。可是 CAN 不允许变长——这就要看「压缩极限」到底是什么（第 6 节）。</li>
+  <li><strong>该留多少校验位</strong>：CAN 用 15 位 CRC 保护这 111 位的帧。15 位不是拍脑袋定的，它对应一个明确的保护能力——能发现 5 位以内的任意随机错误（第 8 节）。</li>
+  <li><strong>这条线最多能传多快</strong>：500 kbit/s 是波特率，不是「每秒能可靠地传多少信息」。后者才是容量（第 5 节）。</li>
+</ul>
+
+<p>而这一切的起点是一个更朴素的问题：<strong>「一条消息携带多少信息」这句话，能不能变成一个数？</strong></p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>信息不是「比特的个数」，是<strong>不确定性的减少量</strong>。一个 8 位字段如果永远只取 3 个等可能的值，它携带的不是 8 比特，而是 $\log_2 3=1.58$ 比特。一个每天报一次的故障码，单次发生携带 6.64 比特，但平均下来只值 0.08 比特——因为它几乎总是不发生。</p>
+  <p>一旦你接受「信息 = 不确定性的减少」，三个看起来无关的问题就会自动排到同一条线上：<strong>能压到多小（熵）、能传多可靠（容量）、要留多少冗余（编码）</strong>。它们的答案里出现的是同一个符号 $H$。</p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>自信息：意外的价格</h2>
+
+<p>从最简单的情形开始：一个只会产生两种结果的源，比如「这个驾驶循环里 DTC 会不会报」。设报的概率是 $p$，不报是 $1-p$。我们要给「报」这个事件配一个数 $I(p)$，叫<strong>自信息</strong>（self-information），要求它满足三条：</p>
+
+<ol>
+  <li><strong>越罕见，信息越大。</strong>$p$ 越小，$I(p)$ 越大；$p=1$ 时 $I=0$（一件必然发生的事，发生了也没告诉你任何东西）。</li>
+  <li><strong>独立事件的信息可加。</strong>如果两件事独立，联合概率是 $p_1p_2$，那么「两件都发生」的信息应当等于各自信息之和：$I(p_1p_2)=I(p_1)+I(p_2)$。</li>
+  <li><strong>连续。</strong>$I(p)$ 对 $p$ 连续，不出现跳变。</li>
+</ol>
+
+<p>第二条是关键。它说的是：<strong>概率相乘的地方，信息要相加</strong>。什么样的函数能把乘法变成加法？只有对数。这就是自信息必须带 $\log$ 的全部理由——不是为了好看，是为了让「独立」这件事在信息上可加。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 自信息 <em>SELF-INFORMATION</em></div>
+  <p>一个概率为 $p&gt;0$ 的事件，其<strong>自信息</strong>定义为</p>
+  <script type="text/x-tex" data-display="1">I(p)=-\log_2 p\quad(\text{bit}).</script>
+  <p>取以 2 为底时单位叫<strong>比特</strong>（bit）；取自然对数时单位叫奈特（nat），取以 10 为底时叫哈特利（hartley）。本单元一律用比特，因为比特是数字系统里唯一天然的单位。</p>
+</div>
+
+<p>为什么对数就唯一？做一个最小的推导，它只用一条中学知识加一点函数方程。设 $f(x)=I(2^{-x})$，由可加性</p>
+
+<script type="text/x-tex" data-display="1">f(x+y)=I(2^{-(x+y)})=I(2^{-x}\cdot 2^{-y})=I(2^{-x})+I(2^{-y})=f(x)+f(y).</script>
+
+<p>满足 $f(x+y)=f(x)+f(y)$ 的连续函数只有线性函数 $f(x)=cx$。再由「$p=1/2$ 时规定为 1 比特」这条约定定出 $c=1$，于是 $I(p)=-\log_2 p$。整个推导里没有用到任何概率论的深东西，只有「独立 = 相乘」这一条。<strong>信息之所以是对数，是因为独立事件的概率是乘法，而我们希望信息是加法。</strong></p>
+
+<p>把常用概率对应的自信息列出来，这几个数值得记住，因为整章都会反复出现：</p>
+
+<table>
+  <thead><tr><th style="width:34%">事件概率 $p$</th><th class="num" style="width:20%">自信息（bit）</th><th>读起来像</th></tr></thead>
+  <tbody>
+    <tr><td>$1/2$</td><td class="num">1</td><td>抛一次公平硬币，正好</td></tr>
+    <tr><td>$1/4$</td><td class="num">2</td><td>连抛两次都猜中</td></tr>
+    <tr><td>$0.99$</td><td class="num">0.0145</td><td>「没报码」几乎不告诉你任何事</td></tr>
+    <tr><td>$0.01$</td><td class="num">6.64</td><td>一个 1% 的罕见故障码，报出来很「响」</td></tr>
+    <tr><td>$10^{-6}$</td><td class="num">19.93</td><td>百万分之一，约 20 比特</td></tr>
+    <tr><td>$1/13\,983\,816$</td><td class="num">23.74</td><td>双色球头奖，约 24 比特</td></tr>
+  </tbody>
+</table>
+
+<p>第三行和第四行值得并排看。$p=0.99$ 的事件发生了，只给你 0.0145 比特；$p=0.01$ 的事件发生了，给你 6.64 比特。两者的概率只差 99 倍，信息量却差 458 倍——<strong>因为信息量看的是概率的对数，不是概率本身</strong>。这条性质会在第 12 节的 LAB 里以字符频率的形式再出现一次。</p>
+
+<p>回到 CAN。一个 8 位字段，如果 256 个码字等可能，它的自信息就是 8 比特。但工程上的字段从来不是等可能的：</p>
+
+<ul>
+  <li><strong>常值字段</strong>（比如某个软件版本号、某个固定配置位）：永远取同一个值，每次出现的信息是 $-\log_2 1=0$ 比特。它仍然有用（它确认了版本），但它不携带信息。这两件事在信息论里是分开的。</li>
+  <li><strong>实际只取三个值的字段</strong>（比如档位字段有 8 个码字，但车上只出现 P、R、D 三种）：信息量是 $\log_2 3=1.58$ 比特，不是 8。</li>
+  <li><strong>近似高斯的物理量</strong>（转速、扭矩）：值集中在中段，边缘很少出现。8 位的字段，实际平均信息可能只有 5–6 比特。</li>
+</ul>
+
+<p>所以第一件要建立的直觉是：<strong>字段的宽度是「容量」，不是「信息量」。</strong>一个 8 位字段最多能装 8 比特，但实际装了多少比特取决于它的概率分布。下一节把「平均装了多少」写成公式。</p>
+
+<h2 id="s3"><span class="num">3</span>熵：把平均意外算成一个数</h2>
+
+<p>自信息是「一次」的量。工程上我们关心的是「长期平均」：一条报文、一个信号、一段日志，平均每次携带多少信息？把自信息对概率取期望，得到的就是<strong>熵</strong>（entropy）。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 熵 <em>ENTROPY</em></div>
+  <p>设离散随机变量 $X$ 取值于 $\{x_1,\dots,x_n\}$，概率 $p_i=\Pr(X=x_i)$。$X$ 的<strong>熵</strong>为</p>
+  <script type="text/x-tex" data-display="1">H(X)=-\sum_{i=1}^{n}p_i\log_2 p_i=\operatorname{E}\big[-\log_2 p(X)\big].</script>
+  <p>约定 $0\log 0=0$（因为 $\lim_{p\to0}p\log p=0$）。单位是 bit/符号。它是「平均每个符号携带多少信息」，也是「观测之前，$X$ 有多少不确定性」。</p>
+</div>
+
+<p>熵同时是三个东西，这个三重身份是本单元的主线，第 10 节会正式收口：</p>
+
+<ol>
+  <li><strong>不确定性的度量</strong>：观测前你不知道 $X$ 是什么，熵是你「平均还需要多少比特才能确定它」。</li>
+  <li><strong>压缩的极限</strong>：无失真编码平均每个符号至少要用 $H$ 比特（第 6 节）。</li>
+  <li><strong>信道容量的原料</strong>：可靠传输的上限是互信息的最大值，而互信息由熵拼出来（第 5 节）。</li>
+</ol>
+
+<p>先算几个数。一个六符号源，概率是 $1/2,\,1/4,\,1/8,\,1/16,\,1/32,\,1/32$（这种「都是 2 的幂」的分布叫二进分布）：</p>
+
+<script type="text/x-tex" data-display="1">H=\tfrac12\cdot1+\tfrac14\cdot2+\tfrac18\cdot3+\tfrac1{16}\cdot4+\tfrac1{32}\cdot5+\tfrac1{32}\cdot5=1.9375\ \text{bit}.</script>
+
+<p>注意这里每一项 $p_i\log_2(1/p_i)$ 恰好等于「概率 × 该符号的位数」。如果每个符号用 $l_i=\log_2(1/p_i)$ 位来编码，平均长度就是 $H$。这个观察不是巧合，它是第 6 节编码定理的种子：<strong>熵就是「按概率分配码长」时能达到的平均长度</strong>。</p>
+
+<p>再算一个最常用的：只有两个结果、其中一个概率为 $p$ 的源，它的熵叫<strong>二元熵函数</strong>（binary entropy function）：</p>
+
+<script type="text/x-tex" data-display="1">H_b(p)=-p\log_2 p-(1-p)\log_2(1-p),\qquad 0\le p\le1.</script>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,1], "y":[0,1.12], "w":580, "h":350, "grid":1, "pad":{"l":56,"r":20,"t":26,"b":38},
+  "xlabel":"p", "ylabel":"H (bit)", "title":"二元熵函数：p = 0.5 时最不确定，也只有 1 比特", "legend":0,
+  "series":[
+    {"fn":"(x*ln(x)+(1-x)*ln(1-x))/(-ln(2))", "color":"indigo", "width":2.4},
+    {"seg":[[0.5,0],[0.5,1]], "color":"muted", "dash":1},
+    {"seg":[[0,1],[0.5,1]], "color":"muted", "dash":1},
+    {"points":[[0.5,1]], "mark":"dot", "size":4.5, "color":"crimson"},
+    {"points":[[0.1,0.469],[0.01,0.0808]], "mark":"open", "size":4, "color":"gold"},
+    {"text":[0.5,1.08,"H(0.5) = 1"], "color":"crimson"},
+    {"text":[0.155,0.56,"H(0.1) = 0.469"], "color":"gold", "anchor":"start", "dx":4},
+    {"text":[0.10,0.20,"H(0.01) = 0.081"], "color":"gold", "anchor":"start", "dx":4},
+    {"text":[0.70,0.62,"曲线在这里最平"], "color":"muted"},
+    {"text":[0.10,0.93,"在 0 附近斜率无穷大"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+
+<p>这张图有四件事值得记：</p>
+
+<ul>
+  <li><strong>最大值 1，在 $p=1/2$ 处。</strong>一个二值量最多只能携带 1 比特，不管你怎么编码。这是「公平硬币是信息量最大的二值事件」的精确说法。</li>
+  <li><strong>两端为 0。</strong>必然事件（$p=0$ 或 $1$）的熵是 0——结果完全确定，观测它不减少任何不确定性。</li>
+  <li><strong>对称。</strong>$H_b(p)=H_b(1-p)$。知道「报码」和知道「不报码」携带的信息一样多，因为知道其中一个就确定了另一个。</li>
+  <li><strong>在 0 附近斜率无穷大。</strong>这一点最反直觉：$H_b(0.1)=0.469$，$H_b(0.01)=0.0808$，$H_b(0.001)=0.0114$。概率降 10 倍，平均信息降得比 10 倍还多。所以<strong>极罕见的告警，平均信息量接近于零</strong>——尽管它每次发生都很「响」（6.64 比特）。</li>
+</ul>
+
+<p>最后这一条正好解释了第 2 节那个看似矛盾的现象。DTC 的先验是 1%：单次报码的自信息 6.64 比特，但把「报」和「不报」加权平均，熵只有 $H_b(0.01)=0.0808$ 比特。因为 99% 的时间里它不报，而不报这件事几乎不带来信息。<strong>自信息说「这一次有多意外」，熵说「长期平均有多少意外」。工程预算要用后者，告警设计要看前者。</strong></p>
+
+<h3>熵的三条性质，每条都有用</h3>
+
+<p><strong>(a) 非负，且上界是 $\log_2 n$。</strong>对 $n$ 个取值的源，$0\le H(X)\le\log_2 n$，等号在均匀分布时取到。证明只用一条不等式：$\ln x\le x-1$（当且仅当 $x=1$ 取等号）。设 $q_i=1/n$：</p>
+
+<script type="text/x-tex" data-display="1">\log_2 n-H(X)=D(p\,\|\,u)=\frac{1}{\ln2}\sum_i p_i\ln\frac{p_i}{1/n}\ \ge\ \frac{1}{\ln2}\sum_i p_i\Big(1-\frac{1/n}{p_i}\Big)=\frac{1}{\ln2}\Big(\sum_i p_i-\sum_i\frac1n\Big)=0.</script>
+
+<p>最后一步用了 $\ln x\ge1-1/x$（当且仅当 $x=1$ 取等号），并把 $\sum_i\frac1n=1$ 代进去。所以「均匀分布熵最大」不是一句感觉，它是一条可以两行写完的不等式：<strong>$H$ 与 $\log_2 n$ 的差，正好是分布 $p$ 与均匀分布之间的相对熵</strong>。它的工程含义很直接：一个 8 位字段最多 8 比特；要想真的用满 8 比特，256 个码字必须等可能。</p>
+
+<p><strong>(b) 可加性（链式法则）。</strong>$H(X,Y)=H(X)+H(Y\mid X)$，且 $H(X,Y)\le H(X)+H(Y)$，等号当且仅当独立。下节展开。</p>
+
+<p><strong>(c) 凹性。</strong>$H$ 是概率向量的凹函数：混合两个分布，熵不会低于两个熵的加权平均。这条性质保证了「混合模型的不确定性最大」这个直觉，也是最大熵原理能做成优化问题的前提。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>最大熵原理：不知道的时候，选最「均匀」的那个</div>
+  <p>如果只知道「$X$ 有 $n$ 个取值」，别的什么都不知道，那唯一不偏不倚的选择是均匀分布——因为它在所有满足约束的分布里熵最大，也就是「假设最少」。这就是<strong>最大熵原理</strong>（maximum entropy principle）。</p>
+  <p>加一条约束，答案就变一个形状：只知道均值，最大熵分布是指数分布（离散情形是几何分布）；只知道均值和方差，最大熵分布是<strong>正态分布</strong>。也就是说，u10 里那个「为什么正态无处不在」，有一半答案在这里：<em>正态分布是在给定均值和方差时最不武断的分布</em>。这不是生物学定律，是一个变分问题的解。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>联合熵、条件熵、互信息</h2>
+
+<p>现在有两个随机变量：$X$ 是「真实的物理量」，$Y$ 是「你收到的报文」。它们一起的熵、单独条件下的熵、以及「$Y$ 到底告诉了你多少关于 $X$ 的事」，是三个不同的量。这一节把它们定义清楚，因为它们直接决定第 5 节的容量。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 联合熵、条件熵、互信息 <em>JOINT / CONDITIONAL / MUTUAL</em></div>
+  <p><strong>联合熵</strong>：把 $(X,Y)$ 当成一个随机变量，</p>
+  <script type="text/x-tex" data-display="1">H(X,Y)=-\sum_{x}\sum_{y}p(x,y)\log_2 p(x,y).</script>
+  <p><strong>条件熵</strong>：已知 $Y$ 之后 $X$ 还剩多少不确定性，</p>
+  <script type="text/x-tex" data-display="1">H(X\mid Y)=-\sum_{x}\sum_{y}p(x,y)\log_2 p(x\mid y)=H(X,Y)-H(Y).</script>
+  <p><strong>互信息</strong>：知道 $Y$ 减少了多少关于 $X$ 的不确定性，</p>
+  <script type="text/x-tex" data-display="1">I(X;Y)=H(X)-H(X\mid Y)=H(X)+H(Y)-H(X,Y).</script>
+</div>
+
+<p>链式法则 $H(X,Y)=H(X)+H(Y\mid X)$ 的证明只有一行：把 $p(x,y)=p(x)p(y\mid x)$ 代进去，对数拆成两项，两个求和各自归一。</p>
+
+<script type="text/x-tex" data-display="1">\begin{aligned}
+H(X,Y)&=-\sum_{x,y}p(x,y)\log_2\big[p(x)p(y\mid x)\big]\\
+&=-\sum_{x}p(x)\log_2 p(x)\;-\;\sum_{x,y}p(x,y)\log_2 p(y\mid x)\\
+&=H(X)+H(Y\mid X).
+\end{aligned}</script>
+
+<p>这个式子的读法是「先确定 $X$，再确定 $Y$」：总的不确定性 = 先解决 $X$ 的成本 + 已知 $X$ 后解决 $Y$ 的剩余成本。因为「先 $Y$ 后 $X$」也一样，所以立刻得到<b>互信息的对称性</b> $I(X;Y)=I(Y;X)$——「$Y$ 告诉你多少 $X$」与「$X$ 告诉你多少 $Y$」是同一个数。这一条在工程上很实用：你既可以问「这个报文能让我多了解车速多少」，也可以问「车速能解释报文里多少内容」，两个问题的答案一样。</p>
+
+<p>另外，由 $H(X\mid Y)\ge0$ 得 $I(X;Y)\le H(X)$，且 $I(X;Y)\ge0$（证明用 $\ln x\le x-1$，与熵的上界同款）。等号成立当且仅当 $X$ 与 $Y$ <strong>独立</strong>——独立的两个量，互相一点信息都不给。于是「互信息 = 0」成了独立性的一个定量版本，比 u09 里那个「$\Pr(A\cap B)=\Pr(A)\Pr(B)$」更好用，因为它是一个<strong>数</strong>，可以直接比较大小。</p>
+
+<h3>把它算在那个 DTC 上</h3>
+
+<p>用 u09 开场那组数字：先验 1%、灵敏度 99%、特异度 98%。把「真坏」记作 $X=1$，「报码」记作 $Y=1$，联合分布是四个格子：</p>
+
+<table style="max-width:34rem">
+  <thead><tr><th style="width:30%">$p(x,y)$</th><th class="num">$Y=1$（报码）</th><th class="num">$Y=0$（不报）</th></tr></thead>
+  <tbody>
+    <tr><td>$X=1$（真坏）</td><td class="num">0.0099</td><td class="num">0.0001</td></tr>
+    <tr><td>$X=0$（健康）</td><td class="num">0.0198</td><td class="num">0.9702</td></tr>
+  </tbody>
+</table>
+
+<p>逐项算：$H(X)=H_b(0.01)=0.0808$；报码的边缘概率是 $0.0297$，所以 $H(Y)=H_b(0.0297)=0.1929$；联合熵 $H(X,Y)=0.2216$。于是</p>
+
+<script type="text/x-tex" data-display="1">I(X;Y)=0.0808+0.1929-0.2216=0.0520\ \text{bit},\qquad H(X\mid Y)=0.0808-0.0520=0.0287\ \text{bit}.</script>
+
+<p><strong>一次报码，平均只值 0.052 比特。</strong>这个数字小得让人不舒服，但它完全正确，而且能拆开验算：</p>
+
+<script type="text/x-tex" data-display="1">H(X\mid Y)=0.0297\times H_b(1/3)+0.9703\times H_b(0.000103)=0.0297\times0.9183+0.9703\times0.0015=0.0287.</script>
+
+<p>报码的时候，后验是 1/3，剩余不确定性 0.918 比特；不报的时候，后验只有万分之一，剩余不确定性 0.0015 比特。但「报码」只占 3% 的时间，所以加权平均下来只剩 0.029 比特——已经没什么可减的了。</p>
+
+<p>换个角度看同一件事：对<strong>那一台真坏的车</strong>，报码携带 $-\log_2 0.99=0.0145$ 比特（因为灵敏度 99%，报码几乎是必然的）；对<strong>随机一辆车</strong>，报码携带 0.052 比特。两个数都不大，因为「真坏」本身太罕见，整件事的不确定性上限只有 0.0808 比特。<strong>诊断的信息论上限，是由先验锁死的。</strong>这也从另一个角度解释了 u09 那个 33%：不是仪器不好，是这件事本来就没有多少信息可给。</p>
+
+<h3>一个更工程化的算法：链路把 3 位变成了 2.53 位</h3>
+
+<p>现在换一个更典型的场景：一个 3 位的字段（8 个值等可能，$H=3$ 比特），经过一条误码率 $p$ 的链路。这是<strong>二元对称信道</strong>（binary symmetric channel，BSC）：每一位以概率 $p$ 翻转，且各位独立。收到 $Y$ 之后，关于 $X$ 还剩多少不确定性？</p>
+
+<p>因为 $X$ 均匀、信道对称，收到任何 $Y$ 值的后验都是「以 $1-p$ 猜对、以 $p$ 猜错」的两点分布，所以 $H(X\mid Y)=H_b(p)$，与收到什么无关。于是</p>
+
+<script type="text/x-tex" data-display="1">I(X;Y)=3-H_b(p)\quad\text{bit}.</script>
+
+<p>代入两个数：$p=0.01$ 时 $I=3-0.0808=2.919$；$p=0.1$ 时 $I=3-0.469=2.531$。<strong>10% 的误码率，吃掉了 0.47 比特，也就是 3 位里的大约半个位。</strong>这个换算比「误码率 10%」这句话有用得多，因为它告诉你：这条链路实际能可靠传的，是 2.53 位而不是 3 位。剩下的 0.47 位去哪了？变成了「可能错」这件事本身的不确定性，任何编码都无法消除它（除非你降速）。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>贝叶斯更新与信息论是同一件事</div>
+  <p>u09 里那个「先验 → 似然 → 后验」的更新，用这里的语言写出来就是一句话：</p>
+  <script type="text/x-tex" data-display="1">H(X\mid Y)=H(X)-I(X;Y).</script>
+  <p><strong>看到证据之后剩下的不确定性 = 原来的不确定性 − 证据带来的信息。</strong>贝叶斯公式负责算出后验分布，互信息负责给这次更新记一个「信息账」。两个单元讲的是同一件事的两面：一个是算法，一个是计量。</p>
+  <p>这条式子还顺手解释了一个反常现象：为什么「再测一次」的收益会递减。第二次测量的互信息 $I(X;Y_2\mid Y_1)$ 是在已知 $Y_1$ 的条件下的，它一般小于第一次的 $I(X;Y_1)$——不确定性已经被吃掉一部分了。相关越强，第二次越不值钱。这正是 u09 里「两次阳性从 96% 掉到 12%」的信息论版本。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>信道容量：噪声给每条线定额度</h2>
+
+<p>有了互信息，信道的容量就是一句话：<strong>在所有可能的输入分布里，挑一个让互信息最大的</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 信道容量 <em>CHANNEL CAPACITY</em></div>
+  <p>离散无记忆信道 $p(y\mid x)$ 的<strong>容量</strong>为</p>
+  <script type="text/x-tex" data-display="1">C=\max_{p(x)}I(X;Y)\quad(\text{bit/符号}).</script>
+  <p>它的意思是：<strong>这个信道每用一次，最多能可靠地传送这么多信息。</strong>注意是「可靠」——不是「发出去」，是「对方能确定地恢复」。</p>
+</div>
+
+<p>对二元对称信道，代入 $I=H(Y)-H(Y\mid X)$，而 $H(Y\mid X)=H_b(p)$ 与输入分布无关，$H(Y)\le1$，等号在输入等概率时取到。所以</p>
+
+<script type="text/x-tex" data-display="1">C_{\text{BSC}}=1-H_b(p).</script>
+
+<p>$p=0$ 时 $C=1$（每符号 1 比特，完美）；$p=0.5$ 时 $C=0$（输出与输入完全无关，一位都传不了）；$p=0.1$ 时 $C=0.531$。<strong>一个「10% 会出错」的信道，每次仍然能可靠传 0.53 比特</strong>——这是香农 1948 年那个结论最反直觉的地方：噪声不会把容量降为零，只要 $p\ne0.5$，就还有额度。</p>
+
+<p>连续信道（加性高斯白噪声，AWGN）的容量是另一条公式，也是工程上最常用的那条：</p>
+
+<script type="text/x-tex" data-display="1">C=B\log_2\Big(1+\frac{S}{N}\Big)\quad(\text{bit/s}),</script>
+
+<p>其中 $B$ 是带宽（Hz），$S/N$ 是信噪比（功率比）。这条公式的形状值得画出来看：</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-5,31], "y":[0,10.5], "w":600, "h":360, "grid":1, "pad":{"l":56,"r":22,"t":26,"b":40},
+  "xlabel":"SNR (dB)", "ylabel":"C/B  (bit/s/Hz)", "title":"香农容量：C = B log₂(1 + S/N)", "legend":0,
+  "series":[
+    {"fn":"ln(1+exp(x*ln(10)/10))/ln(2)", "color":"indigo", "width":2.4},
+    {"seg":[[10,0],[10,3.459]], "color":"crimson", "dash":1},
+    {"seg":[[20,0],[20,6.658]], "color":"crimson", "dash":1},
+    {"seg":[[30,0],[30,9.967]], "color":"crimson", "dash":1},
+    {"points":[[10,3.459],[20,6.658],[30,9.967]], "mark":"dot", "size":3.6, "color":"crimson"},
+    {"text":[10.5,3.1,"10 dB → 3.46"], "color":"crimson", "anchor":"start", "dx":4},
+    {"text":[20.5,6.32,"20 dB → 6.66"], "color":"crimson", "anchor":"start", "dx":4},
+    {"text":[24.4,9.55,"30 dB → 9.97"], "color":"crimson", "anchor":"start", "dx":4},
+    {"text":[2.2,8.6,"每 +10 dB 约 +3.32 bit/s/Hz"], "color":"muted", "anchor":"start"}
+  ]
+}
+</script></div>
+
+<p>图里最实用的读法是那条「每 10 dB 换 3.32 bit/s/Hz」。因为 $\log_2 10=3.32$，所以在高信噪比区，信噪比翻十倍（+10 dB）容量就加 3.32 比特；反过来说，<strong>每多传 1 bit/s/Hz，需要多 3.01 dB 的功率</strong>。这是一个可以背下来的预算规则。低信噪比区不一样：曲线在那里近似线性（$C/B\approx S/N/\ln2$），投入产出比高得多——这也解释了为什么「弱信号下的第一瓦」比「强信号下的第一百瓦」值钱。</p>
+
+<h3>香农定理说了什么，没说什么</h3>
+
+<p>1948 年香农证明的是这两句话：</p>
+
+<ol>
+  <li><strong>正定理（可达性）</strong>：对任意 $R&lt;C$ 和任意 $\varepsilon&gt;0$，存在一种编码，使错误率小于 $\varepsilon$。</li>
+  <li><strong>逆定理（不可能性）</strong>：对任意 $R&gt;C$，不存在能令错误率任意小的编码。</li>
+</ol>
+
+<p>两句话合起来是一条分界线：$C$ 以下是「有办法」，$C$ 以上是「没办法」。注意它的语气——<strong>「存在一种编码」</strong>。香农的证明是概率方法（随机选码本，证明平均错误率可以任意小），它<strong>没有告诉你码怎么造</strong>。这个「存在但不构造」的证明，直接催生了此后五十年的编码研究：卷积码、RS 码、LDPC（1962 年提出后被遗忘三十年）、Turbo 码（1993 年）、极化码（2008 年）。今天 5G 用的 LDPC 与 Polar，离香农界只差零点几 dB。</p>
+
+<p>这也解释了工程上为什么「容量」和「实际速率」总是差一截：容量是上界，而实际系统要受复杂度、延迟、码长、硬件限制。两者的差叫<strong>编码增益</strong>（coding gain），是通信工程师一辈子的工作。</p>
+
+<h3>回到 500 kbit/s 的 CAN</h3>
+
+<p>500 kbit/s 是<strong>波特率</strong>——每秒发 50 万个符号，每个符号 1 比特。它不是「每秒能传 50 万比特信息」。真正的信息速率要看两件事：</p>
+
+<ul>
+  <li><strong>帧的载荷效率。</strong>一条 8 字节标准帧是 $47+8\times8=111$ 位，其中只有 64 位是数据，其余 47 位是帧头、CRC、ACK、EOF 与帧间隔。所以载荷效率是 $64/111=57.7\%$。再算上位填充（最坏 24 位），是 $64/135=47.4\%$。<strong>这条总线上，超过一半的「比特」不是你要传的数据。</strong></li>
+  <li><strong>误码率。</strong>把 CAN 物理层看成 BSC，$p\approx10^{-5}$ 时 $C\approx0.9998$ 比特/符号，容量近乎满额；$p=0.01$ 时 $C=0.919$，容量掉 8%。而 CAN 没有用任何纠错编码，所以它的实际误码率就等于物理层的误码率——<em>它工作在容量之下，但没有拿到编码增益。</em></li>
+</ul>
+
+<p>这两个数合起来给出一个很好用的判断：<strong>一条 500 kbit/s 的 CAN，容量本身几乎满额（误码率 $10^{-5}$ 时只损失万分之二），真正让效率掉下来的是帧结构——一半以上的位在干别的事。</strong>所以「8 字节为什么不是 16 字节」的答案不是「传不动」，而是「帧越长，保护强度与实时性的代价越高」。第 11 节会展开这笔账。</p>
+
+<h2 id="s6"><span class="num">6</span>压缩的极限：为什么熵是下界</h2>
+
+<p>现在进入第一个应用：给定一个源，能不能把它压得更短？能压到多短？这一节给出一个精确的下界——而且下界的证明只有五行。</p>
+
+<p>先区分两种编码。<strong>定长编码</strong>给每个符号分配相同位数 $l=\lceil\log_2 n\rceil$：$n=33$ 个字符要 6 位，不管它们出现得多频繁。<strong>变长编码</strong>给常见符号短码、罕见符号长码，平均长度可以更短。但变长码有一个陷阱：如果 A 的码是 <code>0</code>、B 是 <code>01</code>，那么收到 <code>01</code> 时你无法判断这是 B 还是「A 后面跟了个 1」。所以要用<strong>前缀码</strong>（prefix code）：没有任何码字是另一个码字的前缀。这样解码时从左往右读，读到哪个码字就是哪个，不需要分隔符。</p>
+
+<p>前缀码能不能随便给码长？不能。它必须满足<strong>克拉夫特不等式</strong>（Kraft inequality）：</p>
+
+<script type="text/x-tex" data-display="1">\sum_{i=1}^{n}2^{-l_i}\le1.</script>
+
+<p>直觉是一棵二叉树：深度为 $l$ 的叶子占用「区间」的 $2^{-l}$，所有叶子占的区间不能重叠，总和自然不超过 1。反过来，只要码长满足这个不等式，就一定存在对应的一棵前缀码树——这是克拉夫特-麦克米伦定理（Kraft–McMillan），本单元只用一个方向，即「任何前缀码都必须满足它」。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 无失真编码的上下界 <em>SOURCE CODING THEOREM</em></div>
+  <p>设源 $X$ 的熵为 $H(X)$，某个前缀码的平均码长为 $L=\sum_i p_i l_i$。则</p>
+  <script type="text/x-tex" data-display="1">H(X)\le L&lt;H(X)+1.</script>
+  <p>左边对<strong>任何</strong>唯一可译码成立；右边的等号可以逼近：取 $l_i=\lceil-\log_2 p_i\rceil$ 即可，此时 $L&lt;H+1$。</p>
+  <div class="proof">
+    <p><strong>下界。</strong>设 $K=\sum_i2^{-l_i}\le1$，令 $q_i=2^{-l_i}/K$，则 $q_i$ 是一组概率分布。于是</p>
+    <script type="text/x-tex" data-display="1">\begin{aligned}
+L-H(X)&=\sum_i p_i l_i+\sum_i p_i\log_2 p_i=\sum_i p_i\log_2\frac{p_i}{2^{-l_i}}\\
+&=\sum_i p_i\log_2\frac{p_i}{q_i}-\log_2 K=D(p\,\|\,q)-\log_2 K\ \ge\ 0,
+\end{aligned}</script>
+    <p>因为相对熵 $D(p\|q)\ge0$（同样由 $\ln x\le x-1$ 得到），而 $K\le1$ 给出 $-\log_2 K\ge0$。</p>
+    <p><strong>上界。</strong>取 $l_i=\lceil-\log_2 p_i\rceil$，则 $2^{-l_i}\le p_i$，求和得 $\sum2^{-l_i}\le\sum p_i=1$，克拉夫特不等式成立，所以这样的码长可实现；又 $l_i&lt;-\log_2 p_i+1$，加权求和得 $L&lt;H+1$。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这条定理值得读三遍，因为它的三个部分各自都有工程含义：</p>
+
+<ul>
+  <li><strong>$L\ge H$ 是地板。</strong>不管你的算法多聪明，平均码长不可能低于熵。所谓「压缩率 5:1、10:1」的广告，要么源本身的熵就很低，要么它在偷换「平均」的定义（比如允许有损、或者只在特定文件上测）。</li>
+  <li><strong>$L&lt;H+1$ 是天花板。</strong>存在一种码，平均长度不超过熵加 1。也就是说，熵这个下界<strong>最多只差 1 比特</strong>就能达到——不会有「熵是 3，但最好的码要 10 位」这种事。</li>
+  <li><strong>差的那 1 比特，来自取整。</strong>$l_i=\lceil-\log_2 p_i\rceil$ 每一步都向上取整，最多浪费不到 1 位。如果所有 $p_i$ 恰好都是 2 的幂（第 3 节那个二进分布），取整不用进位，$L=H$ 精确成立。</li>
+</ul>
+
+<p>这里必须加一句精确的限定，否则会得出错误的推论：<strong>$H(X)$ 是「逐符号、无记忆」模型下的下界。</strong>真实文本的字符不是独立的——「q」后面几乎总是「u」，中文里「的」后面大概率是名词。利用这种上下文，可以做到低于一阶熵的压缩率，那就是 LZ77、PPM、上下文混合这些算法在做的事。理论上真正的极限是源的<strong>熵率</strong>（entropy rate），它考虑整段序列的联合分布。第 12 节的 LAB 只用一阶（每个字符独立）的霍夫曼，所以它给出的压缩率会明显低于 gzip——这不是霍夫曼不行，是模型太简单。</p>
+
+<h2 id="s7"><span class="num">7</span>霍夫曼编码：把概率变成比特</h2>
+
+<p>第 6 节告诉我们「$H$ 是地板，$H+1$ 是天花板」，但没告诉我们怎么造出那个码。</p>
+
+<p>在霍夫曼之前，香农（1948）与范诺（Fano, 1949）给过一个自顶向下的方法，现在叫<strong>香农-范诺编码</strong>（Shannon–Fano coding）：把符号按概率从大到小排好，<strong>切成上下两组，使两组的概率之和尽量接近</strong>，上组记 0、下组记 1，然后对每组递归地重复。它很好理解，也很好实现，但<strong>不保证最优</strong>——因为「从哪里切」是一个贪心判断，有时候切错一刀，后面就再也补不回来。霍夫曼的贡献，正是把这个自顶向下的<em>切分</em>换成了自底向上的<em>合并</em>，从而得到了可以证明的最优性。</p>
+
+<p>1952 年，霍夫曼（David Huffman）在做一个课程作业时想出了一个贪心算法，它的思路简单到可以一句话说完：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>霍夫曼算法：把最罕见的两个先凑成一对</div>
+  <p>反复做这件事：<strong>取出当前概率最小的两个节点，合并成一个新节点，概率为两者之和</strong>。直到只剩一个节点。合并的过程自然长成一棵树，左枝记 0、右枝记 1，从根走到叶子的 0/1 串就是码字。</p>
+  <p>为什么这样能得到最优？直觉是：最罕见的符号应该在最深处，而「最深」意味着它必须和一个同样罕见的符号做兄弟——因为树的最深处总是成对出现的。霍夫曼算法每一步都在执行这个判断。</p>
+</div>
+
+<p>拿一个五符号的源做例子。概率分别是 $A=0.4$、$B=0.2$、$C=0.2$、$D=0.1$、$E=0.1$（你可以把它想成五种报文类型的出现频率）。它的熵是</p>
+
+<script type="text/x-tex" data-display="1">H=0.4\log_2\frac1{0.4}+2\times0.2\log_2\frac1{0.2}+2\times0.1\log_2\frac1{0.1}=2.1219\ \text{bit}.</script>
+
+<p>构造过程一共四步：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num" style="width:12%">步</th><th style="width:44%">合并</th><th class="num">新节点概率</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td>$D(0.1)+E(0.1)\to N_1$</td><td class="num">0.2</td></tr>
+    <tr><td class="num">2</td><td>$B(0.2)+C(0.2)\to N_2$</td><td class="num">0.4</td></tr>
+    <tr><td class="num">3</td><td>$N_1(0.2)+A(0.4)\to N_3$</td><td class="num">0.6</td></tr>
+    <tr><td class="num">4</td><td>$N_2(0.4)+N_3(0.6)\to$ 根</td><td class="num">1.0</td></tr>
+  </tbody>
+</table>
+
+<p>第 2 步与第 3 步都有并列（三个 0.2、两个 0.4），挑哪个只影响<strong>谁拿到短码</strong>，不影响平均码长——这是霍夫曼码不唯一的原因。下面这棵树对应上面的取法：</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.3,7.9], "y":[0.35,4.55], "w":660, "h":400, "grid":0, "axis":0, "legend":0,
+  "title":"霍夫曼树：A .4 / B .2 / C .2 / D .1 / E .1",
+  "series":[
+    {"seg":[[4,4],[2.2,3.1]], "color":"muted", "width":1.4},
+    {"seg":[[4,4],[5.8,3.1]], "color":"muted", "width":1.4},
+    {"seg":[[2.2,3.1],[1.3,2.2]], "color":"muted", "width":1.4},
+    {"seg":[[2.2,3.1],[3.1,2.2]], "color":"muted", "width":1.4},
+    {"seg":[[5.8,3.1],[4.9,2.2]], "color":"muted", "width":1.4},
+    {"seg":[[5.8,3.1],[6.7,2.2]], "color":"muted", "width":1.4},
+    {"seg":[[4.9,2.2],[4.4,1.3]], "color":"muted", "width":1.4},
+    {"seg":[[4.9,2.2],[5.4,1.3]], "color":"muted", "width":1.4},
+    {"points":[[4,4],[2.2,3.1],[5.8,3.1],[1.3,2.2],[3.1,2.2],[4.9,2.2],[6.7,2.2],[4.4,1.3],[5.4,1.3]], "mark":"dot", "size":3.2, "color":"ink"},
+    {"text":[4,4.24,"1.00"], "color":"ink"},
+    {"text":[2.0,3.18,"0.40"], "color":"ink", "anchor":"end"},
+    {"text":[6.0,3.18,"0.60"], "color":"ink", "anchor":"start"},
+    {"text":[4.75,2.55,"0.20"], "color":"ink", "anchor":"end"},
+    {"text":[1.3,2.0,"B .2"], "color":"indigo"},
+    {"text":[1.3,1.6,"00"], "color":"crimson"},
+    {"text":[3.1,2.0,"C .2"], "color":"indigo"},
+    {"text":[3.1,1.6,"01"], "color":"crimson"},
+    {"text":[6.7,2.0,"A .4"], "color":"indigo"},
+    {"text":[6.7,1.6,"11"], "color":"crimson"},
+    {"text":[4.4,1.1,"D .1"], "color":"indigo"},
+    {"text":[4.4,0.7,"100"], "color":"crimson"},
+    {"text":[5.4,1.1,"E .1"], "color":"indigo"},
+    {"text":[5.4,0.7,"101"], "color":"crimson"},
+    {"text":[3.05,3.62,"0"], "color":"crimson", "size":13},
+    {"text":[4.95,3.62,"1"], "color":"crimson", "size":13},
+    {"text":[1.7,2.72,"0"], "color":"crimson", "size":12},
+    {"text":[2.7,2.72,"1"], "color":"crimson", "size":12},
+    {"text":[4.55,1.78,"0"], "color":"crimson", "size":12},
+    {"text":[5.25,1.78,"1"], "color":"crimson", "size":12},
+    {"text":[5.25,2.72,"0"], "color":"crimson", "size":12},
+    {"text":[6.25,2.72,"1"], "color":"crimson", "size":12},
+    {"text":[4,0.42,"叶下的红字是码字；左边枝记 0，右边枝记 1"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+
+<p>从树根读下来，码表是：$A\to11$、$B\to00$、$C\to01$、$D\to100$、$E\to101$。平均码长</p>
+
+<script type="text/x-tex" data-display="1">L=0.4\times2+0.2\times2+0.2\times2+0.1\times3+0.1\times3=2.2\ \text{bit}.</script>
+
+<p>把它和熵比一比：$H=2.1219$，$L=2.2$，多出 $0.0781$ 比特。编码效率 $H/L=96.45\%$，冗余 $3.55\%$。这就是「$H\le L&lt;H+1$」在具体例子里的样子：离地板很近，但没到地板。原因很简单——码长只能取整数，而概率 $0.4$ 的理想码长 $-\log_2 0.4=1.32$ 位，只能给 2 位。</p>
+
+<p>顺带验一下克拉夫特不等式：$2^{-2}+2^{-2}+2^{-2}+2^{-3}+2^{-3}=0.75+0.25=1$。正好等于 1，说明这是一棵<strong>满树</strong>，每个内部节点都有两个孩子，没有浪费的枝。霍夫曼算法长出来的树永远是满树，这是它的一个结构性优点。</p>
+
+<h3>为什么它是最优的</h3>
+
+<p>下面这个论证只有两步，但它是「贪心算法也能最优」的经典样本。</p>
+
+<p><strong>引理 1：概率最小的两个符号，在某个最优树里是兄弟，且都在最深处。</strong>取一棵最优树，看它最深的一层。最深层的叶子至少有两个（否则把唯一那个提上来会缩短码长，矛盾）。设最深的两个叶子是 $u,v$，概率分别为 $p_u,p_v$；设概率最小的两个符号是 $a,b$，$p_a\le p_b\le p_u\le p_v$。把 $a$ 与 $u$ 互换（$b$ 与 $v$ 同理），平均码长的变化是</p>
+
+<script type="text/x-tex" data-display="1">\Delta=(p_a-p_u)l_u+(p_u-p_a)l_a=(p_u-p_a)(l_a-l_u)\le0,</script>
+
+<p>因为 $l_a\le l_u$（$u$ 在最深处）而 $p_u\ge p_a$。原来那棵树已经最优，$\Delta\le0$ 只能是 $\Delta=0$，所以互换后仍是最优；两处互换做完，$a,b$ 就在最深处成了兄弟。</p>
+
+<p><strong>引理 2：把 $a,b$ 合并成一个概率为 $p_a+p_b$ 的新符号之后，问题缩小了。</strong>任何一棵含「$a,b$ 是兄弟」的树，把这对兄弟剪掉、换成叶子 $ab$，平均码长减少 $p_a+p_b$；反过来，任何一棵 $ab$ 的树都能把叶子 $ab$ 展开成两个兄弟，平均码长增加 $p_a+p_b$。所以「原问题的最优」与「缩小后问题的最优」一一对应。对 $n$ 归纳：霍夫曼每一步都做了引理 1 允许的那次合并，所以最终得到的树最优。<span class="qed">∎</span></p>
+
+<p>这个证明的结构值得记住：<strong>先证明「最优解一定具有某种形状」（最小的两个是兄弟），再证明「按这个形状合并后问题不变」</strong>。它是「贪心正确性」的标准套路，你在 u11 的凸优化、u15 的拓扑排序里会再见到它。</p>
+
+<h3>工程上没人告诉你的三件事</h3>
+
+<ul>
+  <li><strong>码表本身要占地方。</strong>33 个符号的码表大约 33 字节，而第 12 节那段 2256 字符的日志压出来是 1074 字节——码表占 3%。如果只压 100 字节的小包，码表比数据还长。所以小包通常用<strong>预置码表</strong>（固定霍夫曼），不传树。</li>
+  <li><strong>最坏码长可能很长。</strong>概率按斐波那契式衰减时，霍夫曼码长可以到 $n-1$。硬件解码器放不下 200 位的码字，所以实际标准会限制码长（DEFLATE 15 位，JPEG 16 位），用的算法叫<strong>长度受限霍夫曼</strong>（length-limited Huffman，用 package-merge 求解）。</li>
+  <li><strong>码字可以规范化。</strong>只要规定「同长度的码字按符号顺序连续分配」，解码器就只需要知道每个长度的码字有几个，不必传整张表。这叫<strong>规范霍夫曼</strong>（canonical Huffman），是所有主流格式的做法。</li>
+</ul>
+
+<h2 id="s8"><span class="num">8</span>检错：从奇偶校验到 CRC</h2>
+
+<p>前面几节讲的都是「怎么少占地方」。现在换一个方向：<strong>怎么保证对方收到的就是发出去的</strong>。这一节先讲检错（只说「错了」），下一节讲纠错（还能说「错在哪一位」）。</p>
+
+<p>最简单的检错是<strong>奇偶校验</strong>（parity check）：在 $m$ 位数据后面加一位，使 1 的个数为偶数（偶校验）。它能发现所有<strong>奇数个</strong>位翻转，但发现不了任何偶数个——两个位一起翻，1 的个数奇偶性不变。对随机错误来说，偶数个位翻转的概率差不多正好是一半，所以奇偶校验的漏检率是 $50\%$。一个字节加一位校验，把 8 位数据保护到「一半的错误能发现」，这个性价比在今天是不可接受的。</p>
+
+<p>要做得更好，得换一个数学框架。<strong>把比特串看成一个多项式</strong>：串 $b_{n-1}b_{n-2}\cdots b_0$ 对应</p>
+
+<script type="text/x-tex" data-display="1">b(x)=b_{n-1}x^{n-1}+b_{n-2}x^{n-2}+\cdots+b_1x+b_0,</script>
+
+<p>系数只取 0 或 1，运算在<strong>模 2</strong>下进行：加法就是异或，减法也是异或（因为 $-1=1$），乘法照常但系数要 mod 2。这个环记作 $\mathbb{F}_2[x]$。它在 u02 里出现过——$a\equiv b\ (\operatorname{mod} 7)$ 是整数的模运算，这里是<strong>多项式的模运算</strong>，结构完全一样：有加法、有乘法、有带余除法，只是「余数」变成了一个次数更低的多项式。</p>
+
+<div class="theorem">
+  <div class="head">定义 · CRC 校验码 <em>CYCLIC REDUNDANCY CHECK</em></div>
+  <p>取一个 $r$ 次的<strong>生成多项式</strong> $g(x)$（最高次项系数必须为 1）。对 $m$ 位数据 $m(x)$：</p>
+  <ol style="margin:.3rem 0">
+    <li>把 $m(x)$ 左移 $r$ 位（末尾补 $r$ 个 0），得到 $m(x)\,x^{r}$；</li>
+    <li>用 $g(x)$ 去除它，取余式 $r(x)$，$\deg r&lt;r$；</li>
+    <li>发送的码字是 $c(x)=m(x)x^{r}+r(x)$。</li>
+  </ol>
+  <p>接收方只需验证一件事：$c(x)$ 能不能被 $g(x)$ 整除。能，就认为没出错；不能，就报错。因为 $m(x)x^r$ 与 $r(x)$ 在模 $g$ 下互为相反数（模 2 下相反数就是自身），所以 $c(x)\equiv0\ (\operatorname{mod} g(x))$。</p>
+</div>
+
+<p>为什么这样能检错？因为<strong>错误也是一个多项式</strong>。设收到的是 $c(x)+e(x)$，其中 $e(x)$ 的非零系数正好是翻转的位。接收方算 $(c+e)\operatorname{mod} g=e\operatorname{mod} g$。所以：<strong>漏检，当且仅当 $g(x)$ 整除 $e(x)$。</strong>整个 CRC 的设计问题，就变成了「挑一个 $g$，让所有常见的 $e$ 都不能被它整除」。</p>
+
+<h3>手算一遍：$g=1011$ 的除法</h3>
+
+<p>取 $g(x)=x^3+x+1$，系数串是 <code>1011</code>；数据 $m=1101$。先在末尾补 3 个 0，得 <code>1101000</code>，然后做模 2 长除——每一步只看当前最高位的 1，是 1 就异或 $g$ 的移位，是 0 就跳过：</p>
+
+<pre><code>  1 1 0 1 0 0 0
+  1 0 1 1 0 0 0     ← g 对齐到最高位
+  ───────────────
+  0 1 1 0 0 0 0
+    1 0 1 1 0 0     ← 对齐到新的最高位
+    ───────────────
+    0 1 1 1 0 0
+      1 0 1 1 0
+      ───────────────
+      0 1 0 1 0
+        1 0 1 1
+        ───────────────
+        0 0 0 1       ← 余数 r = 001
+</code></pre>
+
+<p>商是 <code>1101</code>，我们不在乎；余数是 <code>001</code>。于是码字是 <code>1101 001</code>。验一下：把 <code>1101001</code> 再除以 <code>1011</code>，余数一定是 0——因为最后三位被专门设成了那个余数。<strong>这三步就是 CRC 的全部内容：补零、长除、填余数。</strong>工程上没人真的做长除，用移位寄存器一位一位算，或者查表一次算一个字节（第 12 节两种都实现）。</p>
+
+<p>这个 $g$ 有个特别之处：它是 3 次的本原多项式，由它生成的循环码长度是 $2^3-1=7$，最小距离 3——<strong>它正好就是下一节要讲的 (7,4) 汉明码</strong>。这不是巧合，我们到第 9 节末尾再回来算这笔账。现在先记住：$g$ 的次数决定了余数的位数，也决定了保护能力的下限。</p>
+
+<h3>四种错误，四种保证</h3>
+
+<p>设 $\deg g=r$。以下四条都是可以从「$g$ 整除 $e$ 当且仅当漏检」直接推出来的，每条对应一类错误：</p>
+
+<ul>
+  <li><strong>单个位错，全部检出。</strong>$e(x)=x^i$，$g$ 有非零常数项（否则它能被 $x$ 整除，那是个坏多项式），所以 $g\nmid x^i$。</li>
+  <li><strong>长度不超过 $r$ 的突发错误，全部检出。</strong>「长度 $L$ 的突发」指错误集中在 $L$ 个连续位上，且首尾都翻了；它的多项式次数正好是 $L-1$。若 $L\le r$，则 $\deg e\le r-1&lt;\deg g$，一个非零的低次多项式不可能被高次多项式整除。</li>
+  <li><strong>奇数个位错，若 $(x+1)\mid g$ 则全部检出。</strong>因为 $e(1)$ 等于错误位数的奇偶性：奇数个错时 $e(1)=1$，而 $g(1)=0$ 意味着任何被 $g$ 整除的 $e$ 都满足 $e(1)=0$，矛盾。$g(1)=0$ 的判别法很土但很好用：<strong>系数串里 1 的个数是偶数</strong>。</li>
+  <li><strong>随机错误，漏检率约 $2^{-r}$。</strong>因为「$g\mid e$」在随机 $e$ 里发生的概率约为 $2^{-r}$（余数 $r$ 位，均匀分布）。</li>
+</ul>
+
+<p>第 12 节的 LAB 会用一段真实的 8 字节帧把前三条全部验一遍。实测结果很干净：64 个单比特错、2 016 个双比特错、41 664 个三比特错，<strong>一个都没漏</strong>；长度 2 到 8 的突发错误，同样一个都没漏；到长度 9 才出现漏检，而且漏掉的不是「一部分」，是每个窗口位置恰好一种图案。</p>
+
+<p>这个「恰好一种」值得算一下。9 位突发的错误多项式是 8 次、首项系数 1 的多项式；$g$ 也是 8 次、首项系数 1。两个首一的同次多项式，整除只能是相等。所以 $e$ 必须<strong>正好等于 $g$</strong>，即错误图案是 $100000111$——也就是 $g=x^8+x^2+x+1$ 的系数串。对每个起始位置，这种图案只有一个，64 位帧里有 $64-9+1=56$ 个窗口，所以漏检 56 个。LAB 跑出来的正是 56。<strong>CRC 的盲区不是「随机的坏运气」，是一个可以写下来的具体图案。</strong></p>
+
+<h3>车上的那两个多项式</h3>
+
+<p>CAN 用的是 15 次多项式</p>
+
+<script type="text/x-tex" data-display="1">g(x)=x^{15}+x^{14}+x^{10}+x^{8}+x^{7}+x^{4}+x^{3}+1,</script>
+
+<p>系数串 <code>1100010110011001</code>（16 位，最高位是 $x^{15}$）。它的设计指标是：<strong>在长度不超过 127 位的帧上，最小汉明距离为 6</strong>。汉明距离 6 的意思是「任意 5 位以内的错误都不会把一个合法码字变成另一个合法码字」，等价于「能检出 5 位以内的任意随机错误」。这个 127 位不是随手写的，它和 8 字节的上限有直接关系——第 11 节会算给你看。</p>
+
+<p>CAN FD 把载荷从 8 字节加到了 64 字节，帧长到了 600 位上下，远超 127。旧的 CRC-15 在这个长度上不再有距离 6 的保证，所以 CAN FD 换了更强的多项式：短帧用 17 位 CRC，长帧用 21 位。<strong>载荷翻 8 倍，校验位只多了 6 位——这正是编码理论的价值：它不是按比例加冗余，而是按「需要多强的保证」加冗余。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于 CRC 的三个常见误解</div>
+  <p><strong>① CRC 能纠错吗？</strong>不能。CRC 只给你一个「余数」，余数非零说明「有错」，但它不告诉你错在哪。理论上你可以拿余数去查表猜测错误位置，但那只对很少的位错有效，工程上没人这么干。<strong>检错和纠错是两件成本差很多的事</strong>，下一节会给出定量的对比。</p>
+  <p><strong>② CRC 能防篡改吗？</strong>不能。CRC 是<strong>线性</strong>的：$c_1+c_2$ 的余数等于两者余数之和。这意味着任何人都能构造出一个改了内容、但 CRC 不变的报文——只需要算一下需要再翻哪几位。所以车上的 CRC 防的是「噪声」，不是「攻击」。真正的消息认证要用带密钥的 MAC（比如 CMAC），那是另一套东西。</p>
+  <p><strong>③ 压缩率能超过熵吗？</strong>不能，只要是无失真的、逐符号的。但注意两个前提：一是「无损」，有损压缩（JPEG、点云量化）确实能压到熵以下，代价是信息真的丢了；二是「逐符号、无记忆」，利用上下文的模型可以低于一阶熵，但那个更低的极限是熵率，不是零。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>纠错：汉明码与伴随式</h2>
+
+<p>检错只回答「错了」，纠错要回答「错在哪一位」。这多出来的能力，代价是更多的冗余位。汉明（Richard Hamming）在 1950 年给出了一个漂亮到不像话的构造，它的核心思想只有一句话：<strong>让校验位的组合直接拼出错误位置的二进制编号。</strong></p>
+
+<p>先算需要几位校验。设数据 $m$ 位、校验 $r$ 位、总长 $n=m+r$。接收方看到 $r$ 位校验结果（叫<strong>伴随式</strong>，syndrome），它能区分 $2^r$ 种情况。这 $2^r$ 种情况必须覆盖住：<strong>「无错」这一种，加上「错在 $n$ 个位置之一」这 $n$ 种</strong>，一共 $1+n$ 种。所以</p>
+
+<script type="text/x-tex" data-display="1">2^{r}\ \ge\ 1+n\ =\ 1+m+r.</script>
+
+<p>对 $m=4$：$r=2$ 时 $4\ge4+2+1=7$ 不成立；$r=3$ 时 $8\ge4+3+1=8$ 成立，而且<strong>恰好取等</strong>。于是 (7,4) 汉明码：4 位数据、3 位校验、总长 7，7 个可能的位置加上「无错」正好用完 8 个伴随式，一位不浪费。</p>
+
+<div class="theorem">
+  <div class="head">构造 · (7,4) 汉明码 <em>HAMMING (7,4)</em></div>
+  <p>把 7 个位置编号 1 到 7。<strong>第 $j$ 个位置放数据还是放校验，由 $j$ 的二进制决定</strong>：位置 1、2、4（只有一个 1 的）放校验位 $p_1,p_2,p_4$；位置 3、5、6、7 放数据位 $d_3,d_5,d_6,d_7$。</p>
+  <p>校验方程是「每个校验位负责所有二进制编号里含它那一位的位置」：</p>
+  <script type="text/x-tex" data-display="1">\begin{aligned}
+p_1&=d_3\oplus d_5\oplus d_7\quad(\text{覆盖位置 }1,3,5,7)\\
+p_2&=d_3\oplus d_6\oplus d_7\quad(\text{覆盖位置 }2,3,6,7)\\
+p_4&=d_5\oplus d_6\oplus d_7\quad(\text{覆盖位置 }4,5,6,7)
+\end{aligned}</script>
+  <p>接收方算三个校验和 $s_1,s_2,s_4$（同样异或）。<strong>$(s_1,s_2,s_4)$ 的二进制值就是出错位置的编号</strong>；全 0 表示无错。这就是「伴随式 = 位置的二进制」。</p>
+</div>
+
+<p>这个构造为什么能成立？因为三个校验方程的张成空间正好是「所有 7 个非零三位向量」，而第 $j$ 个位置的系数列正好是 $j$ 的二进制。写成矩阵就是<strong>校验矩阵</strong> $H$，它的第 $j$ 列是 $j$ 的二进制：</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.9,8.3], "y":[-0.35,4.35], "w":680, "h":380, "grid":0, "axis":0, "legend":0,
+  "series":[
+    {"rect":[4.55,0.9,5.45,3.45], "color":"gold", "opacity":0.18},
+    {"points":[[1,3],[3,3],[5,3],[7,3],[2,2],[3,2],[6,2],[7,2],[4,1],[5,1],[6,1],[7,1]], "mark":"dot", "size":6.5, "color":"indigo"},
+    {"points":[[2,3],[4,3],[6,3],[1,2],[4,2],[5,2],[1,1],[2,1],[3,1]], "mark":"open", "size":3.2, "color":"muted"},
+    {"text":[1,0.62,"1"], "color":"ink"}, {"text":[2,0.62,"2"], "color":"ink"},
+    {"text":[3,0.62,"3"], "color":"ink"}, {"text":[4,0.62,"4"], "color":"ink"},
+    {"text":[5,0.62,"5"], "color":"crimson"}, {"text":[6,0.62,"6"], "color":"ink"},
+    {"text":[7,0.62,"7"], "color":"ink"},
+    {"text":[1,0.22,"p₁"], "color":"muted", "size":10}, {"text":[2,0.22,"p₂"], "color":"muted", "size":10},
+    {"text":[3,0.22,"d₃"], "color":"muted", "size":10}, {"text":[4,0.22,"p₄"], "color":"muted", "size":10},
+    {"text":[5,0.22,"d₅"], "color":"muted", "size":10}, {"text":[6,0.22,"d₆"], "color":"muted", "size":10},
+    {"text":[7,0.22,"d₇"], "color":"muted", "size":10},
+    {"text":[0.45,3,"s₁"], "color":"ink", "anchor":"end"},
+    {"text":[0.45,2,"s₂"], "color":"ink", "anchor":"end"},
+    {"text":[0.45,1,"s₄"], "color":"ink", "anchor":"end"},
+    {"text":[4,4.18,"H 的第 5 列 = (1,0,1)₂ = 5 → 翻转的是第 5 位"], "color":"crimson", "size":11.5},
+    {"text":[4,3.72,"3 行 = 3 个校验方程，7 列 = 7 个可能出错的位置"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+
+<p>图里那一列被圈出来的是第 5 列，读出来是 $(s_1,s_2,s_4)=(1,0,1)$，二进制 5。也就是说：<strong>如果伴随式是 101，那就是第 5 位翻了，把它翻回来就行</strong>。不需要查表，不需要搜索，三个异或的结果直接就是地址。这种「校验和本身就是答案」的设计，是汉明码最漂亮的地方。</p>
+
+<p>走一遍完整的例子。数据 $m=1011$，依次填入 $d_3,d_5,d_6,d_7$（注意顺序是 3、5、6、7）：</p>
+
+<script type="text/x-tex" data-display="1">\begin{aligned}
+p_1&=d_3\oplus d_5\oplus d_7=1\oplus0\oplus1=0,\\
+p_2&=d_3\oplus d_6\oplus d_7=1\oplus1\oplus1=1,\\
+p_4&=d_5\oplus d_6\oplus d_7=0\oplus1\oplus1=0.
+\end{aligned}</script>
+
+<p>码字按位置 1 到 7 排是 $0110011$。假设第 5 位在传输中翻了，收到 $0110111$。接收方算：</p>
+
+<script type="text/x-tex" data-display="1">s_1=0\oplus1\oplus1\oplus1=1,\quad s_2=1\oplus1\oplus1\oplus1=0,\quad s_4=0\oplus1\oplus1\oplus1=1,</script>
+
+<p>伴随式 $101=5$，翻第 5 位，恢复 $0110011$。全对。</p>
+
+<p>那如果是<strong>两位</strong>同时翻呢？比如码字 $0110011$ 的第 1 位和第 3 位一起翻，收到 $1100011$：$s_1=1\oplus0\oplus0\oplus1=0$，$s_2=1\oplus0\oplus1\oplus1=1$，$s_4=0\oplus0\oplus1\oplus1=0$，拼出 $010=2$。它会去「纠正」第 2 位——于是你得到一个与真实码字差 3 位的串，<strong>比不纠（差 2 位）还远</strong>。这就是最小距离的代价：$d_{\min}=3$ 的码能纠 1 位、能检出 2 位，但不能<strong>同时</strong>保证「纠 1」与「检 2」——那需要距离 4。工程上的规则是<strong>先判断错误个数，再决定纠不纠</strong>；判断不出来的时候，宁可不纠（把包袱丢给上层重传）。</p>
+
+<h3>汉明码家族，以及「完美」是什么意思</h3>
+
+<p>把 $r$ 加大，(7,4) 就长成一族：$r=4$ 是 (15,11)，$r=5$ 是 (31,26)，$r=6$ 是 (63,57)，$r=7$ 是 (127,120)。每一代都恰好满足 $2^r=m+r+1$，所以每一代都是<strong>完备码</strong>（perfect code）：半径 1 的球恰好铺满整个空间，一个串都不浪费。(7,4) 的验算是 $2^4\times(1+7)=16\times8=128=2^7$——16 个码字，每个管 8 个串（自己加 7 个邻居），正好铺满 128 个 7 位串。</p>
+
+<p>但这一族的效率有一个尴尬的走向：$r/n$ 随 $n$ 增大而趋于 0，也就是说冗余率越来越低、编码效率越来越接近 1——<strong>可它买到的纠错能力始终只有 1 位</strong>。$n=127$ 时你只花 5.5% 的冗余就能纠 1 位错，听起来很划算；但如果信道的错误是成串出现的，纠 1 位根本不够。这就是为什么实际系统用汉明码时，总是配一个「总校验位」变成 SECDED：在 (7,4) 外加一位对所有 7 位做偶校验，得到 (8,4)；这样距离从 3 变成 4，能纠 1 位<strong>并且</strong>检出 2 位（single error correction, double error detection）。代价是再花一位。</p>
+
+<p>车上的 ECC 内存和 Flash 用的就是这个：64 位数据配 8 位校验，组成 (72,64) SECDED。为什么是 8 位而不是 7 位？因为 64 位数据要纠 1 检 2，汉明界给出 $2^r\ge2(n+1)=2\times73=146$，$r=8$ 给出 256，够用；$r=7$ 只有 128，不够。<strong>多出来的那一位不是浪费，是把「纠 1」升级成「纠 1 检 2」的门票。</strong></p>
+
+<h3>检错便宜，纠错贵：一个可以算的账</h3>
+
+<p>回到 CAN 那条 111 位的帧。它要能<strong>检出</strong> 5 位错，15 位 CRC 就够（距离 6）。如果要求它<strong>纠正</strong> 5 位错呢？用汉明界（证明见后面的习题 C2）：</p>
+
+<script type="text/x-tex" data-display="1">2^{r}\ \ge\ \sum_{i=0}^{5}\binom{111}{i}=134\,381\,744\ \Longrightarrow\ r\ge28.</script>
+
+<p>也就是说：<strong>检出 5 位错要 15 位冗余，纠正 5 位错要 28 位。</strong>差了将近一倍。这个差距不是实现水平的问题，是信息论的硬账——检错只需要「不同的错误产生不同的余数」，纠错还要求「余数能反推出错误图案」，后者要区分的东西多得多。所以工程上的通用做法是：<strong>链路层用便宜的 CRC 检错，错了就重传</strong>（CAN 的 ACK 与自动重发），而不是用昂贵的纠错码。只有重传代价太高的场合（深空通信、存储介质、车上的 Flash），才值得付纠错的钱。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>CRC 与汉明码是同一个家族的两兄弟</div>
+  <p>第 8 节那个 $g=x^3+x+1$ 生成了一个长度 7、距离 3 的码——它就是这一节的 (7,4) 汉明码，只是坐标的排法不同。两者的关系可以这样看：<strong>码字是 $g(x)$ 的倍数</strong>，这个条件在「移位」下不变（$x\cdot c(x)$ 仍是 $g$ 的倍数），所以这类码叫<strong>循环码</strong>（cyclic code）。汉明码是循环码里最简单的一类（$g$ 是本原多项式，码长 $2^r-1$）；CRC 是同一条思路的工程简化版——不要求码长恰好是 $2^r-1$，而是把长码<strong>截短</strong>到实际帧长，于是最小距离往往比设计值还高一点。</p>
+  <p>这个家族里还有更强的成员：光盘和二维码用 RS 码（Reed–Solomon，能纠成串的错误），5G 数据信道用 LDPC，控制信道用 Polar。它们的构造各不相同，但目标完全一致——<strong>在「离香农界多远」和「解码复杂度」之间取一个点</strong>。你不需要会造这些码，但需要知道它们在付什么账：<em>每一个纠错位，都是用带宽换可靠性。</em></p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>一个量，三个问题</h2>
+
+<p>到这里，三件事已经各自成形了：熵度量不确定性（第 3 节），熵是压缩的下界（第 6 节），而信道容量是互信息的上界（第 5 节）。这一节要说明的是——<strong>它们不是「三个类似的结论」，它们是同一个定理的三张脸</strong>。而连接它们的那根线，是一个关于「数数」的定理。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 渐近均分性 <em>ASYMPTOTIC EQUIPARTITION PROPERTY</em></div>
+  <p>设 $X_1,\dots,X_n$ 独立同分布，熵为 $H$。对任意 $\varepsilon&gt;0$，当 $n$ 足够大时，下面两件事同时成立：</p>
+  <ol style="margin:.3rem 0">
+    <li>一条随机产生的长序列，落在<strong>典型集</strong> $T_\varepsilon=\big\{x^n:\big|-\frac1n\log_2 p(x^n)-H\big|\le\varepsilon\big\}$ 里的概率大于 $1-\varepsilon$；</li>
+    <li>典型集的大小满足 $(1-\varepsilon)2^{n(H-\varepsilon)}\le|T_\varepsilon|\le2^{n(H+\varepsilon)}$。</li>
+  </ol>
+  <div class="proof">
+    <p>令 $Z_i=-\log_2 p(X_i)$。因为 $X_i$ 独立同分布，$Z_i$ 也独立同分布，且 $\operatorname{E}[Z_i]=H$、方差有限。由弱大数定律，</p>
+    <script type="text/x-tex" data-display="1">-\frac1n\log_2 p(X^n)=\frac1n\sum_{i=1}^{n}Z_i\ \longrightarrow\ H\qquad(\text{依概率收敛}),</script>
+    <p>这就是 (1)：典型集的概率趋于 1。</p>
+    <p>对 (2)：若 $x^n\in T_\varepsilon$，则 $p(x^n)$ 落在 $2^{-n(H+\varepsilon)}$ 与 $2^{-n(H-\varepsilon)}$ 之间。所有典型序列的概率之和不超过 1，所以 $|T_\varepsilon|\cdot2^{-n(H+\varepsilon)}\le1$，给出上界；而它又大于 $1-\varepsilon$，所以 $|T_\varepsilon|\cdot2^{-n(H-\varepsilon)}\ge1-\varepsilon$，给出下界。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这条定理说的是一件很朴素的事：<strong>长度为 $n$ 的序列一共有 $2^n$ 条（若字母表是二元的），但真正会出现的只有大约 $2^{nH}$ 条——而且它们几乎等概率。</strong>剩下那 $2^n-2^{nH}$ 条，理论上存在，实际上永远看不到。这就是「熵」的几何意义：它不是「随机的程度」，它是<strong>典型序列数目的对数</strong>。</p>
+
+<p>一旦你这么看，三个问题立刻变成同一个问题的三个问法：</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：同一个计数，三个答案</div>
+  <p><strong>压缩</strong>问的是：这 $2^{nH}$ 条典型序列要多少位编号？答：$nH$ 位。因为只有它们会出现，其余的不用编号。这就是 $L\ge H$ 的真正来历——不是某个不等式凑出来的，是「可区分的对象只有这么多」。</p>
+  <p><strong>信道</strong>问的是：在输出空间里，我最多能放多少个「彼此不会混淆」的码字？答：大约 $2^{nC}$ 个，其中 $C=\max I(X;Y)$。于是每条消息携带 $C$ 比特，$n$ 次使用传 $nC$ 比特。这就是香农正定理的证明骨架——同样是数数，数的是「球」能放几个。</p>
+  <p><strong>不确定性</strong>问的是：观测之前我平均还需要多少比特才能确定结果？答：$H$。因为结果几乎必然落在 $2^{nH}$ 条典型序列里，一次「二分查找」式的提问最多能把它对半分，所以至少要 $nH$ 个问题。</p>
+  <p style="margin-top:.6rem">三个答案里出现的是同一个 $H$，而三个问题的物理场景毫不相干：一个是存储，一个是传输，一个是观测。它们能对上，是因为<strong>三者背后是同一件事——「有多少个可以被区分的对象」</strong>。信息论的核心不在公式，在这个视角：把「信息」从一个形容词变成了一个基数，然后数它。</p>
+  <p>这也是为什么香农 1948 年那篇论文同时开了两个学科：<em>source coding</em>（压缩）与 <em>channel coding</em>（传输）。它们不是两个理论，是一个定理的左右两半。而这条定理之所以成立，只因为一个关于平均值的定律（大数定律）——你在 u09 第 11 节学过的那条。</p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>工程现场：把信息论装到车上</h2>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 四个真实决策</div>
+
+  <p><strong>① CAN 帧的 CRC 与位填充：47 位开销是怎么花掉的。</strong>一条 8 字节标准帧是 $47+8\times8=111$ 位（回指 u20 第 2 节）。这 47 位里，15 位是 CRC、1 位是 CRC 界定符、12 位是仲裁场、6 位是控制场、2 位 ACK、7 位 EOF、3 位帧间隔、1 位 SOF。<strong>数据只占 57.7%，接近一半的比特在干别的事。</strong></p>
+  <p>位填充是另一笔账：为了防止接收方时钟漂移，发送方连续 5 个同极性位后必须插一个反极性位。8 字节帧的可填充区域是 $34+8N=98$ 位，最坏情况插 24 位，帧长变成 135 位。这时载荷效率掉到 $64/135=47.4\%$。从信息论的角度看，<strong>填充位不携带任何信息，它是「物理层为了同步付出的冗余」</strong>——和 CRC 是同一类东西（为了可靠性付出的冗余），只是目的不同：CRC 防的是「位翻了」，填充防的是「采样点漂了」。一个用带宽换正确性，一个用带宽换同步。</p>
+
+  <p><strong>② 8 字节为什么不是 16 字节：三个约束的交点。</strong>这个问题有三个答案，按重要性排：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>保护半径。</strong>CRC-15 的多项式是为「不超过 127 位的帧」设计的，在这个长度上保证最小距离 6。而 $47+8N\le127$ 给出 $N\le10$。也就是说，<strong>按 CRC 的保护能力，10 字节是数学上限，8 字节在安全范围内还留了 2 字节余量。</strong>如果当年选了 16 字节，帧长 175 位，CRC-15 就失去了距离 6 的保证——这不是「可能出问题」，是「设计指标不再成立」。</li>
+    <li><strong>最坏阻塞时间。</strong>仲裁是逐位进行的，帧一旦开始发就不能被打断。一条 8 字节帧在最坏填充下是 135 位；在 1 Mbit/s 上占 135 µs，在 500 kbit/s 上占 270 µs。这个数直接进入了每一条报文的响应时间分析（u20 第 3 节）。帧长翻倍，所有低优先级报文的最坏延迟就翻倍——对 10 ms 周期的控制回路，这是不能接受的。</li>
+    <li><strong>历史与成本。</strong>1980 年代的 CAN 控制器用 8 字节的报文缓冲：十几个邮箱，每个 8 字节数据加状态字节，一共几百字节 RAM，在当时的单片机里已经是可观的开销。这个选择被写进了标准，然后被整个行业沿用四十年——<strong>这是路径依赖，但它是一个有数学依据的路径依赖。</strong></li>
+  </ul>
+  <p>CAN FD 打破 8 字节时，代价写得很清楚：帧长到 600 位上下，CRC 必须从 15 位升到 17 位（≤210 位的帧）或 21 位。<strong>载荷翻 8 倍，校验位只多 6 位</strong>——因为 CRC 的保证是按「帧长」算的，不是按「数据量」算的。这也是所有长帧协议（以太网、FlexRay、车载以太）都必须重新设计 CRC 的原因。</p>
+
+  <p><strong>③ 传感器数据的熵：为什么相机上不了 CAN。</strong>一台 1280×720 的灰度相机，一帧是 $1280\times720\times8=7\,372\,800$ 位 $=7.37$ Mbit。在 500 kbit/s 的 CAN 上，光传比特就要 $7.37\times10^6/(5\times10^5)=14.7$ 秒；算上帧开销（每 64 位数据要 111 位帧），是 $14.7\times(111/64)=25.6$ 秒。若相机 30 帧/秒，需要的带宽是 $7.37\times30=221$ Mbit/s，是这条总线的 <strong>442 倍</strong>。所以「用 CAN 传图像」不是慢，是量级不对。激光雷达同理：10 万点、每点 7 字节，一帧 5.6 Mbit，要 11.2 秒。</p>
+  <p>但反过来看，<strong>控制信号的真实熵远低于它的字段宽度</strong>。第 1 节那张表里，六个信号按工程分辨率要 55 位；而如果按实际驾驶分布算，车速九成时间在 0–120 km/h、转速九成时间在 800–3000 r/min，每个信号的熵可能只有 5–6 位而不是 9–13 位。这就是 AUTOSAR 的「信号打包」（signal packing）在做的事：把多个信号按位塞进一个字节，能省下 20%–30% 的载荷。<strong>它本质上是一种定长到变长的近似——不做霍夫曼，但利用了「值域比量程小」这个事实。</strong></p>
+
+  <p><strong>④ 一个 DTC 组合携带多少信息。</strong>用第 2 节的公式算四个数：</p>
+  <table style="max-width:42rem">
+    <thead><tr><th style="width:44%">问题</th><th class="num" style="width:22%">信息量</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>发生率 $10^{-3}$ 的 DTC 报出一次</td><td class="num">9.97 bit</td><td>$-\log_2 10^{-3}$，这是一次「意外」的价格</td></tr>
+      <tr><td>3 字节 DTC 字段（24 位）里，若只定义了 4 096 个码</td><td class="num">12 bit</td><td>$\log_2 4096$；剩下 12 位是格式位、厂商位等结构性冗余</td></tr>
+      <tr><td>一辆车同时有 $k$ 个独立 DTC，每个 $10^{-3}$</td><td class="num">$9.97k$ bit</td><td>独立才可加；相关时要用联合熵，比这个小</td></tr>
+      <tr><td>冻结帧（freeze frame）20 个信号、每个 8 位</td><td class="num">160 → 约 100 bit</td><td>按字节存是 160 位；按真实熵（每信号约 5 位）只要 100 位</td></tr>
+    </tbody>
+  </table>
+  <p>第一行和第二行合起来说明一件事：<strong>DTC 字段的设计冗余是 12 位，而它承载的语义只有约 10 位。</strong>这不是设计错误——冗余买的是可扩展性（未来加码不用改协议）和可读性（人能直接从码字看出是 P 还是 U 类）。但如果你的诊断协议要在 1 kbit/s 的窄带上传输（比如某些远程诊断通道），这 12 位就是实实在在的成本，值得用「码表 + 索引」压掉。<strong>信息论不告诉你该不该压，它告诉你压了能省多少。</strong></p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>LAB：霍夫曼与 CRC-8</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 压一段日志，再给一条帧加校验</div>
+  <p>两件事：① 用霍夫曼把一段诊断日志压一遍，把压缩率和熵对上；② 实现 CRC-8，用位运算版和查表版互相校验，再暴力枚举所有 1/2/3 位错误和所有长度 ≤10 的突发错误，看 CRC 到底能挡住什么、挡不住什么。</p>
+  <p>代码只用标准库（<code>heapq</code>、<code>math</code>、<code>itertools</code>、<code>time</code>），不需要 numpy。</p>
+
+<pre><code>import heapq, math, itertools, time
+from collections import Counter
+
+# ---------------- 1. 霍夫曼 ----------------
+def huffman_codes(freq):
+    """freq: {symbol: count} -&gt; {symbol: '0/1' code}"""
+    heap, tick = [], 0
+    for sym, f in freq.items():
+        heapq.heappush(heap, (f, tick, sym)); tick += 1
+    while len(heap) &gt; 1:
+        f1, _, a = heapq.heappop(heap)
+        f2, _, b = heapq.heappop(heap)
+        heapq.heappush(heap, (f1 + f2, tick, (a, b))); tick += 1
+    codes = {}
+    def walk(node, prefix):
+        if isinstance(node, str):
+            codes[node] = prefix or "0"
+        else:
+            walk(node[0], prefix + "0")
+            walk(node[1], prefix + "1")
+    walk(heap[0][2], "")
+    return codes
+
+
+LOG = (
+    "2026-12-05 08:00:01 CAN 0C0 8 1A 2B 00 00 00 00 00 00 OK\n"
+    "2026-12-05 08:00:02 CAN 0C0 8 1A 2C 00 00 00 00 00 00 OK\n"
+    "2026-12-05 08:00:06 DTC P0420 status 0x2F ACTIVE\n"
+    "2026-12-05 08:00:07 DTC P0420 status 0x2F ACTIVE\n"
+    "2026-12-05 08:00:09 CAN 1A0 8 00 00 00 00 00 00 00 00 OK\n"
+    "2026-12-05 08:00:10 DTC P0300 status 0x24 PENDING\n"
+    "2026-12-05 08:00:12 CAN 0C0 8 1A 2D 00 00 00 00 00 00 OK\n"
+) * 6
+
+cnt = Counter(LOG)
+n = sum(cnt.values())
+p = {s: c / n for s, c in cnt.items()}
+H = -sum(pi * math.log2(pi) for pi in p.values())
+codes = huffman_codes(cnt)
+L = sum(p[s] * len(codes[s]) for s in p)
+bits = sum(len(codes[ch]) for ch in LOG)
+nbytes = (bits + 7) // 8
+
+print(f"chars {n}, distinct {len(cnt)}")
+print(f"H(X)       = {H:.4f} bit/char")
+print(f"L          = {L:.4f} bit/char   (H &lt;= L &lt; H+1: {H &lt;= L &lt; H+1})")
+print(f"redundancy = {L - H:.4f} bit/char")
+print(f"encoded    = {bits} bits = {nbytes} bytes")
+print(f"entropy    = {n * H / 8:.1f} bytes (lower bound)")
+print(f"ASCII      = {n} bytes -&gt; ratio {n / nbytes:.3f}x")
+print()
+print("sym   count       p   code            len")
+for s, c in cnt.most_common(6):
+    print(f"{s!r:6}{c:6d}{p[s]:8.4f}   {codes[s]:&lt;14}{len(codes[s])}")
+print()
+print("code lengths:", sorted(set(len(v) for v in codes.values())))
+print("Kraft sum   :", sum(2.0 ** -len(v) for v in codes.values()))
+
+# ---------------- 2. CRC-8 ----------------
+POLY = 0x07                      # x^8 + x^2 + x + 1, "CRC-8/ATM"
+
+def crc8_bitwise(data, poly=POLY):
+    crc = 0
+    for b in data:
+        crc ^= b
+        for _ in range(8):
+            crc = ((crc &lt;&lt; 1) ^ poly) &amp; 0xFF if crc &amp; 0x80 else (crc &lt;&lt; 1) &amp; 0xFF
+    return crc
+
+
+TABLE = []
+for i in range(256):
+    c = i
+    for _ in range(8):
+        c = ((c &lt;&lt; 1) ^ POLY) &amp; 0xFF if c &amp; 0x80 else (c &lt;&lt; 1) &amp; 0xFF
+    TABLE.append(c)
+
+def crc8_table(data, tbl=TABLE):
+    crc = 0
+    for b in data:
+        crc = tbl[crc ^ b]
+    return crc
+
+
+print()
+print("CRC-8/ATM  poly 0x07")
+print(f'check  "123456789" bitwise = 0x{crc8_bitwise(b"123456789"):02X}')
+print(f'check  "123456789" table   = 0x{crc8_table(b"123456789"):02X}')
+
+FRAME = bytes.fromhex("1A2B3C4D5E6F7081")
+base = crc8_bitwise(FRAME)
+print(f"frame  {FRAME.hex().upper()} -&gt; 0x{base:02X}, table agrees {crc8_table(FRAME) == base}")
+
+
+def flip(data, pos):
+    b = bytearray(data)
+    b[pos // 8] ^= 1 &lt;&lt; (7 - pos % 8)
+    return bytes(b)
+
+
+for k in (1, 2, 3):
+    und = 0
+    combos = list(itertools.combinations(range(64), k))
+    for pos in combos:
+        x = FRAME
+        for q in pos:
+            x = flip(x, q)
+        und += (crc8_bitwise(x) == base)
+    print(f"{k}-bit errors: {len(combos):6d} patterns, undetected {und}")
+
+print("burst errors (first and last bit of the window flipped):")
+for L in range(2, 11):
+    tot = und = 0
+    for start in range(64 - L + 1):
+        for mid in itertools.product([0, 1], repeat=max(0, L - 2)):
+            x = FRAME
+            for q in [start] + [start + 1 + i for i in range(L - 2) if mid[i]] + [start + L - 1]:
+                x = flip(x, q)
+            tot += 1
+            und += (crc8_bitwise(x) == base)
+    print(f"  length {L:2d}: {tot:6d} patterns, undetected {und}")
+
+IT = 20000
+t0 = time.perf_counter()
+for _ in range(IT):
+    crc8_bitwise(FRAME)
+t1 = time.perf_counter()
+for _ in range(IT):
+    crc8_table(FRAME)
+t2 = time.perf_counter()
+print(f"bitwise {1e6 * (t1 - t0) / IT:6.2f} us/frame")
+print(f"table   {1e6 * (t2 - t1) / IT:6.2f} us/frame   ({IT} frames each)")
+</code></pre>
+
+  <p><strong>预期输出</strong>（Python 3.12 + 标准库，同一台机器上可复现；最后两行的耗时是实测值，你的机器上数字会不同，比值才是重点）：</p>
+
+<pre><code>chars 2256, distinct 33
+H(X)       = 3.7741 bit/char
+L          = 3.8085 bit/char   (H &lt;= L &lt; H+1: True)
+redundancy = 0.0344 bit/char
+encoded    = 8592 bits = 1074 bytes
+entropy    = 1064.3 bytes (lower bound)
+ASCII      = 2256 bytes -&gt; ratio 2.101x
+
+sym   count       p   code            len
+'0'      660  0.2926   10            2
+' '      420  0.1862   00            2
+'2'      186  0.0824   1111          4
+'-'       84  0.0372   11010         5
+'1'       84  0.0372   11011         5
+':'       84  0.0372   11100         5
+
+code lengths: [2, 4, 5, 6, 7, 8]
+Kraft sum   : 1.0
+
+CRC-8/ATM  poly 0x07
+check  "123456789" bitwise = 0xF4
+check  "123456789" table   = 0xF4
+frame  1A2B3C4D5E6F7081 -&gt; 0x40, table agrees True
+1-bit errors:     64 patterns, undetected 0
+2-bit errors:   2016 patterns, undetected 0
+3-bit errors:  41664 patterns, undetected 0
+burst errors (first and last bit of the window flipped):
+  length  2:     63 patterns, undetected 0
+  length  3:    124 patterns, undetected 0
+  length  4:    244 patterns, undetected 0
+  length  5:    480 patterns, undetected 0
+  length  6:    944 patterns, undetected 0
+  length  7:   1856 patterns, undetected 0
+  length  8:   3648 patterns, undetected 0
+  length  9:   7168 patterns, undetected 56
+  length 10:  14080 patterns, undetected 55
+bitwise   7.32 us/frame
+table     0.37 us/frame   (20000 frames each)
+</code></pre>
+
+  <p><strong>怎么读这五段：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><strong>第一段是整个单元的缩写。</strong>2256 个字符，33 个不同符号，熵 3.7741 bit/char，霍夫曼平均码长 3.8085 bit/char，压到 1074 字节。$1074\times8=8592$ 位，与打印的 encoded 一致；而熵给出的下界是 $2256\times3.7741/8=1064.3$ 字节。<strong>两者只差 9.7 字节（0.9%）</strong>——这就是「$H\le L&lt;H+1$」在真实数据上的样子。压缩比 2.101 是相对 8 位 ASCII 说的；相对熵下界，效率是 $1064.3/1074=99.1\%$。</li>
+    <li><strong>码长分布说明了数据有多偏。</strong>空格（0.1862）和字符 <code>0</code>（0.2926）两个就占了 48% 的字符，各给 2 位；最长的码字要 8 位，属于那些只出现一两次的字符（比如大写字母 <code>X</code> 或 <code>_</code>）。Kraft 和正好是 1.0——满树，没有浪费的枝。这也是霍夫曼的一个可检验性质：<strong>如果你的 Kraft 和不等于 1，树就没长满，还有压缩空间。</strong></li>
+    <li><strong>CRC 的标准检查值对上了。</strong><code>"123456789"</code> 的 CRC-8/ATM 是 <code>0xF4</code>，这是这个多项式的公开检查值（check value），两个实现都给出 0xF4，说明移位和异或的顺序没写错。这种「用一个众所周知的测试向量自检」的习惯，在写任何校验/加密代码时都该有。</li>
+    <li><strong>错误枚举印证了第 8 节的三条保证。</strong>1、2、3 位错全检出；长度 2–8 的突发全检出；长度 9 漏 56 个（正好是 $64-9+1$ 个窗口位置，每个位置恰好一种图案，就是 $g$ 本身）；长度 10 漏 55 个，约为 $14\,080/256=55$——开始接近随机的 $2^{-8}$。</li>
+    <li><strong>查表快 20 倍。</strong>7.32 µs 对 0.37 µs。位运算版每字节做 8 次移位判断，查表版每字节一次异或加一次索引。在 C 语言里这个比值通常是 5–8 倍（因为 Python 的循环开销放大了差距），但「查表快数倍」这个结论不变。一个 256 字节的表换来的加速，在 1 Mbit/s 的 CAN 上意味着每帧省几微秒——这就是为什么几乎所有 MCU 的 CAN 驱动都用查表法。</li>
+  </ul>
+
+  <p><strong>自己动手改四处：</strong>① 把 <code>LOG</code> 换成一段纯英文散文（比如把本单元的 lede 复制进去），看熵升到多少（约 4.2–4.4 bit/char，压缩比掉到 1.9 左右）；② 把 <code>POLY</code> 改成 <code>0x31</code>（CRC-8/MAXIM 的多项式 $x^8+x^5+x^4+1$），看检查值变成什么（<code>0xA2</code>）、长度 9 的盲区图案变成什么（不再是 <code>100000111</code>，而是 $g$ 自己的系数串 <code>100110001</code>——漏检的个数仍是 56，因为「每个窗口恰好一个」这个论证与 $g$ 的取值无关）；③ 把 <code>FRAME</code> 加长到 64 字节，重跑突发统计，看长度 8 的漏检是否还是 0（应该是，这是 $\deg g=8$ 给的硬保证，与帧长无关）；④ 把 <code>POLY</code> 换成一个 1 的个数为奇数的 8 次多项式（比如 <code>0x1D</code>，$x^8+x^4+x^3+x^2+1$，5 项，$g(1)=1$），看 3 位错的漏检是否从 0 变成非 0（实测 198 个）——因为这时 $g(1)\ne0$，奇数个位错的「必检」保证失效了。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 一个六符号源，概率为 $1/2,\,1/4,\,1/8,\,1/16,\,1/32,\,1/32$。(1) 求熵；(2) 构造霍夫曼码并求平均码长；(3) 比较 $L$ 与 $H$，并解释为什么这里能取等号。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 每一项 $p\log_2(1/p)$ 恰好是「概率 × 位数」：</p>
+      <script type="text/x-tex" data-display="1">H=\tfrac12+\tfrac14\cdot2+\tfrac18\cdot3+\tfrac1{16}\cdot4+\tfrac1{32}\cdot5+\tfrac1{32}\cdot5=1.9375\ \text{bit}.</script>
+      <p>(2) 霍夫曼从最小的两个开始合并：$1/32+1/32=1/16$，再与原来的 $1/16$ 合并成 $1/8$，再与 $1/8$ 合并成 $1/4$，一路向上。最终码长是 $1,2,3,4,5,5$（最可能的拿 1 位），所以</p>
+      <script type="text/x-tex" data-display="1">L=\tfrac12\cdot1+\tfrac14\cdot2+\tfrac18\cdot3+\tfrac1{16}\cdot4+\tfrac1{32}\cdot5+\tfrac1{32}\cdot5=1.9375\ \text{bit}.</script>
+      <p>(3) $L=H$，精确相等。原因是每个 $p_i$ 都是 2 的幂，$- \log_2 p_i$ 正好是整数，$\lceil-\log_2 p_i\rceil=-\log_2 p_i$，第 6 节证明里那步「向上取整」没有浪费任何一位。克拉夫特和是 $1/2+1/4+1/8+1/16+1/32+1/32=1$，也是满树。</p>
+      <p><strong>要点：</strong>「$L=H$」不是普遍现象，它要求概率是二进的。真实数据的概率几乎从不满足，所以总有一点冗余（$L-H\in[0,1)$）。反过来说，如果你在设计一个协议、可以自由选择「符号出现的概率」，那就尽量让它们接近 2 的幂——这是变长编码设计里一条很实用的经验。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 一条链路被建模成二元对称信道，误码率 $p$，符号率 $5\times10^5$ 符号/秒。(1) 写出容量公式；(2) $p=10^{-5}$、$p=0.01$、$p=0.1$ 时容量各是多少 bit/s？(3) 解释为什么 $p=0.5$ 时容量是 0；(4) 取 $p=0.1$、输入等概率，求 $I(X;Y)$，并说明它为什么恰好等于容量。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) $C=1-H_b(p)$ 比特/符号，$C_{\text{bit/s}}=5\times10^5\big(1-H_b(p)\big)$。</p>
+      <p>(2) $H_b(10^{-5})=1.66\times10^{-4}+1.44\times10^{-5}\approx1.8\times10^{-4}$，$C\approx0.99982$，即 <strong>499.9 kbit/s</strong>；$H_b(0.01)=0.0808$，$C=0.9192$，即 <strong>459.6 kbit/s</strong>；$H_b(0.1)=0.4690$，$C=0.5310$，即 <strong>265.5 kbit/s</strong>。</p>
+      <p>(3) $p=0.5$ 时输出与输入统计独立：收到 0 时，发的是 0 还是 1 各一半，后验就是 50/50。此时 $I(X;Y)=0$，$H(X\mid Y)=H(X)$，一位信息都传不过去。注意这不是「错误率太高所以慢」，而是<strong>信息通道被彻底切断</strong>——输出里没有一丁点关于输入的信息。这也解释了为什么 $p$ 略大于 0.5 时容量不为 0：你可以把「翻转」当成约定的一部分，实际等效误码率是 $1-p$。</p>
+      <p>(4) 取 $p=0.1$、输入等概率，则 $I(X;Y)=H(Y)-H(Y\mid X)=1-H_b(0.1)=0.531$ 比特/符号，正好等于容量。这不是巧合：<strong>对二元对称信道，让互信息最大的输入分布就是等概率</strong>，所以「容量」在数值上等于「等概率输入时的互信息」。换一个不对称的信道，两者就不等了——容量永远 $\ge$ 任何具体输入分布下的互信息。</p>
+      <p><strong>要点：</strong>容量在 $p=0.5$ 附近变化的是「相对值」：$C$ 本身趋于 0，所以从 0.4 走到 0.3 只移动了 0.1，容量却从 0.029 涨到 0.119，翻了四倍；而曲线的绝对斜率在 $p=0.5$ 处反而是 0（那里是平的）。真正陡的地方是 $p$ 很小时——$H_b'(p)=\log_2\frac{1-p}{p}$ 在 $p\to0$ 时发散，所以误码率从 $10^{-5}$ 涨到 $10^{-2}$，容量就从 0.9998 掉到 0.9192。工程上靠近 0.5 的信道没有拯救价值，不如换物理层；而靠近 0 的信道，每一点误码率的改善都很值钱。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 对字符串 <code>"ABRACADABRA "</code>（含末尾空格）重复 4 次，共 48 个字符。(1) 统计频率，求一阶熵；(2) 构造霍夫曼码，求平均码长与相对 8 位 ASCII 的压缩比；(3) 验证克拉夫特不等式。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 每个 12 字符的块里：A 出现 5 次，B 2 次，R 2 次，C 1 次，D 1 次，空格 1 次。乘 4 后总数 48：A 20、B 8、R 8、C 4、D 4、空格 4。概率是 $0.4167,\,0.1667,\,0.1667,\,0.0833,\,0.0833,\,0.0833$。</p>
+      <script type="text/x-tex" data-display="1">H=0.4167\log_2 2.4+2\times0.1667\log_2 6+3\times0.0833\log_2 12=2.2842\ \text{bit}.</script>
+      <p>(2) 合并过程（一种等价的取法）：$C(0.0833)+D(0.0833)\to N_1=0.1667$；$N_1+R(0.1667)\to N_3=0.3333$；空格$(0.0833)+B(0.1667)\to N_2=0.25$；$N_2+N_3\to0.5833$；最后与 $A(0.4167)$ 合并成 1。读出的码表是 $A\to0$、$B\to101$、$R\to110$、空格 $\to100$、$C\to1110$、$D\to1111$。平均码长</p>
+      <script type="text/x-tex" data-display="1">L=0.4167\cdot1+2\times0.1667\cdot3+0.0833\cdot3+2\times0.0833\cdot4=2.3333\ \text{bit}.</script>
+      <p>48 个字符 → $48\times2.3333=112$ 位 $=14$ 字节；ASCII 是 48 字节。压缩比 $48/14=3.43$，或 $8/2.3333=3.43$。</p>
+      <p>(3) $2^{-1}+3\times2^{-3}+2\times2^{-4}=0.5+0.375+0.125=1$，满足克拉夫特不等式且取等号，说明是满树——每个内部节点都有两个孩子。</p>
+      <p><strong>要点：</strong>这个例子里 $L-H=0.049$，几乎贴在地板上。原因是 A 的概率 0.4167 接近 0.5（给 1 位几乎不亏），其余符号的概率也比较「整」。而第 12 节那段日志的 $L-H=0.034$，同样贴得很紧——真实文本的字符分布通常有长尾，霍夫曼对这种形状很有效。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> (7,4) 汉明码，数据 $m=0110$（按 $d_3,d_5,d_6,d_7$ 的顺序）。(1) 求三个校验位与完整码字；(2) 若第 6 位翻转，求伴随式与恢复结果；(3) 若第 1 位与第 3 位同时翻转，伴随式是什么？如果照伴随式去「纠」，会发生什么？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) $p_1=d_3\oplus d_5\oplus d_7=0\oplus1\oplus0=1$；$p_2=d_3\oplus d_6\oplus d_7=0\oplus1\oplus0=1$；$p_4=d_5\oplus d_6\oplus d_7=1\oplus1\oplus0=0$。码字（位置 1–7）是 $1,1,0,0,1,1,0$，即 <code>1100110</code>。</p>
+      <p>(2) 第 6 位由 1 翻成 0，收到 <code>1100100</code>。算三个校验和：$s_1=1\oplus0\oplus1\oplus0=0$；$s_2=1\oplus0\oplus0\oplus0=1$；$s_4=0\oplus1\oplus0\oplus0=1$。伴随式 $(s_1,s_2,s_4)=(0,1,1)$，二进制是 6，正是翻转的位置。翻回来，恢复 <code>1100110</code>。</p>
+      <p>(3) 第 1 位与第 3 位同时翻：$1,1,0,0,1,1,0\to0,1,1,0,1,1,0$。$s_1=0\oplus1\oplus1\oplus0=0$；$s_2=1\oplus1\oplus1\oplus0=1$；$s_4=0\oplus1\oplus1\oplus0=0$。伴随式 $010=2$。按规则会去翻第 2 位，得到 <code>0010110</code>——它与真实码字 <code>1100110</code> 差了 3 位，比不纠（差 2 位）还远。</p>
+      <p><strong>要点：</strong>$d_{\min}=3$ 的码，能纠 1、能检 2，但「纠 2」是不可能的——两个不同的单比特错误可能落在同一个伴随式上，也可能把接收字推到另一个码字的「纠错球」里。工程上的做法是<strong>加一位总校验位做 SECDED</strong>：第 8 位让所有码字 1 的个数为偶数，于是距离变 4；收到之后先看总校验，若总校验失败而汉明伴随式非零，就判定「2 位错」，此时<strong>拒绝纠正、只报错</strong>。这就是「宁可不知道，也不要改错」。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> CRC-4，生成多项式 $g(x)=x^4+x+1$（系数串 <code>10011</code>），数据 $m=10110$。(1) 用长除法求余数并写出码字；(2) 验证码字能被 $g$ 整除；(3) 这个码能保证检出哪些错误？(4) 它能不能检出所有 2 位错？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 补 4 个 0：<code>10110 0000</code>。</p>
+      <ul style="margin:.3rem 0">
+        <li>对齐最高位：$10110\oplus10011=00101$，落下来成 <code>001010000</code>；</li>
+        <li>对齐到第 3 位的 1：$10100\oplus10011=00111$，得 <code>000011100</code>；</li>
+        <li>对齐到第 5 位的 1：$11100\oplus10011=01111$，余数是四位 <code>1111</code>。</li>
+      </ul>
+      <p>码字是 <code>10110 1111</code>，即 <code>101101111</code>。</p>
+      <p>(2) <code>101101111</code> 除以 <code>10011</code>：第一步 $10110\oplus10011=00101$，得 <code>001011111</code>；第二步对齐到第 3 位，$10111\oplus10011=00100$，得 <code>000010011</code>；第三步对齐到第 5 位，$10011\oplus10011=00000$，得全零。余数是 0 ✓。（也可以用第 (1) 步的结论：$m x^r$ 的余数是 <code>1111</code>，而 <code>1111</code> 是它自己的相反数，加上去正好抵消。）</p>
+      <p>(3) $\deg g=4$，所以：所有单比特错；所有长度 ≤4 的突发；所有奇数个位错（$g$ 的系数串 <code>10011</code> 有 4 个 1，偶数，所以 $g(1)=0$，$(x+1)\mid g$）；随机错误漏检率约 $2^{-4}=6.25\%$。</p>
+      <p>(4) 能。$x^4+x+1$ 是本原多项式，它生成的循环码长度 $2^4-1=15$、最小距离 3；我们的码字只有 9 位，是它的<strong>缩短码</strong>，距离不会低于 3，因此所有 2 位错都会被检出（不能纠）。</p>
+      <p><strong>要点：</strong>「缩短」是 CRC 最常用的手法——拿一个好多项式，只取它周期内的一段。缩短<strong>不会降低</strong>最小距离（新码字是原码字的子集，距离只会持平或变大），但会让冗余率变高：4 位校验保护 9 位帧是 44%，保护 15 位帧只有 27%。所以<strong>短帧反而更「贵」</strong>——同样的保护强度，短帧花掉的比例更高。这也是为什么帧很短时不能省校验位：$r$ 一减，突发错误的保护半径就跟着减。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> (1) 证明：$n$ 个取值的离散源，熵在均匀分布时最大，最大值为 $\log_2 n$。(2) 证明 $H(X\mid Y)\le H(X)$，并说明等号的条件。(3) 举一个例子，说明「$H(X\mid Y=y)$ 可以大于 $H(X)$」——这不与 (2) 矛盾，为什么？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 设 $p_i&gt;0$，令 $q_i=1/n$。用 $\ln t\le t-1$（等号仅当 $t=1$）：</p>
+      <script type="text/x-tex" data-display="1">\begin{aligned}
+\log_2 n-H(X)&=\sum_i p_i\log_2\frac{p_i}{1/n}=\frac{1}{\ln2}\sum_i p_i\ln\frac{p_i}{1/n}\\
+&\ge\frac{1}{\ln2}\sum_i p_i\Big(1-\frac{1/n}{p_i}\Big)=\frac{1}{\ln2}\Big(\sum_i p_i-1\Big)=0,
+\end{aligned}</script>
+      <p>最后一步用了 $\ln x\ge1-\frac1x$（等号仅当 $x=1$），以及 $\sum_i\frac1n=1$。等号要求每个 $p_i/(1/n)=1$，即 $p_i=1/n$ 对所有的 $i$ 成立。</p>
+      <p>(2) 由定义 $I(X;Y)=H(X)-H(X\mid Y)$，只需证 $I\ge0$。而</p>
+      <script type="text/x-tex" data-display="1">I(X;Y)=\sum_{x,y}p(x,y)\log_2\frac{p(x,y)}{p(x)p(y)}=D\big(p(x,y)\,\|\,p(x)p(y)\big)\ge0,</script>
+      <p>这正是两个分布之间的相对熵，用同一条 $\ln t\le t-1$ 可证非负。等号当且仅当 $p(x,y)=p(x)p(y)$ 对所有 $x,y$ 成立，即 $X$ 与 $Y$ 独立。</p>
+      <p>(3) 用第 4 节的 DTC：$X$ 是「真坏」，$H(X)=H_b(0.01)=0.0808$。但已知「报码」时，后验是 $1/3$，$H(X\mid Y=1)=H_b(1/3)=0.9183$——<strong>比先验熵大 11 倍</strong>。不矛盾，因为 $H(X\mid Y)$ 是<strong>平均</strong>：$0.0297\times0.9183+0.9703\times0.0015=0.0287&lt;0.0808$。报码那一支确实更不确定（它把「几乎肯定不坏」变成了「三分之一坏」），但它只占 3% 的时间；不报那一支把不确定性压到了几乎为零，而那占了 97%。</p>
+      <p><strong>要点：</strong>「条件化不会增加熵」说的是<strong>平均</strong>，不是「每一条分支」。这个区别在工程上很重要：一次报警会让某台车的状态变得更不确定（从 1% 到 33%），但报警机制整体上减少不确定性。这解释了为什么「报警越频繁越好」是错的：频繁报警把大量概率推到高熵分支上，平均熵反而可能上升。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> (1) 证明汉明界：对能纠 $t$ 位错的 $(n,m)$ 分组码，$2^{r}\ge\sum_{i=0}^{t}\binom{n}{i}$，其中 $r=n-m$。(2) 用它说明 (7,4) 汉明码是完备码。(3) 若数据 $m=8$、只要求纠 1 位错，最少需要几位校验？给出一个具体方案。(4) 若要升级成 SECDED（纠 1 检 2），还需要几位？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 每个码字周围「半径 $t$ 的球」包含 $\sum_{i=0}^{t}\binom{n}{i}$ 个长度为 $n$ 的串（自己，加上改 1 位、2 位……$t$ 位的所有串）。如果码能纠 $t$ 位错，这些球必须<strong>两两不交</strong>（否则同一个接收字要属于两个码字的球，无法判定）。而整个空间只有 $2^n$ 个串，所以</p>
+      <script type="text/x-tex" data-display="1">2^{m}\sum_{i=0}^{t}\binom{n}{i}\le2^{n}\ \Longrightarrow\ 2^{n-m}=2^{r}\ge\sum_{i=0}^{t}\binom{n}{i}.</script>
+      <p>(2) $n=7$、$t=1$：右边 $=1+7=8=2^3$，而 $r=3$，$2^3=8$，取等号。等号意味着球的体积之和<strong>正好</strong>等于整个空间——每个 7 位串都恰好属于一个球，一个也不浪费。这就是「完备码」。数值验算：$2^4\times8=128=2^7$。</p>
+      <p>(3) $m=8$、$t=1$：$2^r\ge n+1=m+r+1=9+r$。试 $r=4$：$16\ge13$ ✓；$r=3$：$8\ge12$ ✗。所以 $r=4$，$n=12$。具体方案：把 (15,11) 汉明码<strong>缩短</strong> 3 位——固定 3 个数据位为 0，删掉对应的列，得到 (12,8) 码，距离仍是 3，能纠 1 检 2。<em>（缩短不降低最小距离，只减少码字个数。）</em></p>
+      <p>(4) 最直接的做法：在 (12,8) 的 12 位之后再加<strong>一位总校验位</strong>，让每个码字 1 的个数为偶数，得到 (13,8)。这在编码里叫<strong>扩展</strong>（extension）：距离为奇数的码，加一位总校验就能把距离加 1——$d=3$ 变 $d=4$，于是「纠 1 检 2」同时成立。校验位从 4 位涨到 5 位。用汉明界验一下 $d=4$ 的必要条件：$2^r\ge n+1=14$，$r=5$ 给 $32$，够；$r=4$ 只有 16，也够——所以界本身不排除 $(12,8,4)$ 这种更省的可能性（它是否存在是编码理论里的另一个问题）。工程上选 (13,8)，是因为它<strong>从 (12,8) 直接扩展而来</strong>，不需要重新设计编码器：多一位奇偶校验，解码时先看总校验、再看伴随式，逻辑只加一个分支。</p>
+      <p><strong>要点：</strong>从「纠 1」到「纠 1 检 2」，$m=8$ 时校验位从 4 位涨到 5 位——<strong>多 25% 的冗余，换「不会把 2 位错纠成第 3 个错」这个保证</strong>。ECC 内存全都这么设计，因为内存的错误经常成对出现（一个颗粒坏掉会同时影响相邻两位），而「纠错纠反」比「不纠」危险得多。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">一个发生率为 $1/1000$ 的故障真的发生了，它携带的自信息约是多少？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>1 bit，因为只有「发生」与「不发生」两种结果</button>
+  <button class="opt" data-k="B"><span class="key">B</span>约 10 bit，因为 $-\log_2 10^{-3}=9.97$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>0.001 bit，因为概率就是千分之一</button>
+  <button class="opt" data-k="D"><span class="key">D</span>1000 bit，因为有 1000 种可能</button>
+  <div class="fb">B 正确。自信息是 $-\log_2 p$，$p=10^{-3}$ 时是 9.97 bit。A 把「结果个数」当成了「信息量」——两种结果只在各 $1/2$ 时才各值 1 比特，概率 $1/1000$ 的那一种远不止 1 比特；C 把概率本身当成了信息，量纲都不对；D 把「有多少种可能」当成了「多少比特」，1000 种等可能结果需要的编号长度是 $\log_2 1000=9.97$ 位，不是 1000 位。顺便注意：这个事件的<strong>自信息</strong>是 9.97 比特，但如果它一天只发生一次、其余时间都不发生，它的<strong>平均</strong>信息（熵）会小得多。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">一个源的一阶熵是 $H=3.2$ bit/符号。它的最优前缀码，平均码长 $L$ 满足：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$L=3.2$，最优码一定取等号</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$3.2\le L&lt;4.2$，且存在码使 $L$ 任意接近 3.2</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$L\le3.2$，可以压缩到熵以下</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$L$ 与 $H$ 无关，只取决于符号个数</button>
+  <div class="fb">B 正确，这就是编码定理 $H\le L&lt;H+1$。A 错在「一定取等号」：只有当所有概率都是 2 的幂时才行（习题 A1 就是这种特例），一般情况总差一点。C 把方向弄反了，$L\ge H$ 是<strong>下界</strong>，无失真编码不可能低于熵。D 错在「只取决于符号个数」：定长码才只看个数（$\lceil\log_2 n\rceil$），变长码看分布——这正是压缩的全部空间。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">(7,4) 汉明码只用 3 位校验，为什么就能定位 7 个位置中的任意一个错误？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>因为 3 是奇数，奇偶校验能覆盖所有位置</button>
+  <button class="opt" data-k="B"><span class="key">B</span>因为 $7-4=3$，校验位数等于数据位与总位数之差</button>
+  <button class="opt" data-k="C"><span class="key">C</span>因为 $2^3=8\ge4+3+1$，8 个伴随式正好对应「无错 + 7 个位置」，且第 $j$ 列就是 $j$ 的二进制</button>
+  <button class="opt" data-k="D"><span class="key">D</span>因为 3 位校验能检出任意 3 位错误</button>
+  <div class="fb">C 正确。伴随式有 $2^r$ 种取值，必须覆盖「无错」加上 $n$ 个可能位置，所以 $2^r\ge n+1=m+r+1$；$r=3$ 时 $8=8$ 恰好用完。真正的魔法在于<strong>列的排法</strong>：让第 $j$ 列的三个系数就是 $j$ 的二进制，于是伴随式直接读出位置，不用查表。B 是一个循环论证：$r=n-m$ 本来就是「校验位数」的定义，减法只告诉你「有几个」，不告诉你「够不够」；够不够要看 $2^r$ 能不能覆盖 $1+n$ 种情况，这才是汉明界的由来。(15,11)、(31,26)、(63,57) 都满足 $n-m=r$，那是定义，不是理由。A 与 D 都错在把「奇偶校验的能力」与「汉明码的构造」混为一谈：3 位校验能区分 8 种状态，但只能纠 1 位——距离仍是 3。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:22%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>自信息</td><td>$I(p)=-\log_2 p$；独立事件可加，这是取对数的唯一理由</td></tr>
+    <tr><td>熵</td><td>$H(X)=-\sum_i p_i\log_2 p_i=\operatorname{E}[-\log_2 p(X)]$，bit/符号</td></tr>
+    <tr><td>熵的界</td><td>$0\le H(X)\le\log_2 n$；等号在均匀分布时，且仅在此时</td></tr>
+    <tr><td>二元熵</td><td>$H_b(p)=-p\log_2p-(1-p)\log_2(1-p)$；$H_b(0.5)=1$，$H_b(0.01)=0.0808$</td></tr>
+    <tr><td>联合与条件</td><td>$H(X,Y)=H(X)+H(Y\mid X)$；$H(X\mid Y)=H(X,Y)-H(Y)\le H(X)$</td></tr>
+    <tr><td>互信息</td><td>$I(X;Y)=H(X)-H(X\mid Y)=H(X)+H(Y)-H(X,Y)\ge0$；$=0\iff$ 独立</td></tr>
+    <tr><td>贝叶斯 ↔ 信息</td><td>$H(X\mid Y)=H(X)-I(X;Y)$：更新减少的熵正好是互信息</td></tr>
+    <tr><td>容量</td><td>$C=\max_{p(x)}I(X;Y)$；BSC：$C=1-H_b(p)$；AWGN：$C=B\log_2(1+S/N)$</td></tr>
+    <tr><td>香农定理</td><td>$R&lt;C$ 可达（错误率任意小），$R&gt;C$ 不可达；证明非构造</td></tr>
+    <tr><td>容量规则</td><td>高 SNR 下每 +3.01 dB 多 1 bit/s/Hz；每 +10 dB 多 3.32</td></tr>
+    <tr><td>克拉夫特</td><td>前缀码 $\iff\sum2^{-l_i}\le1$；满树时取等号</td></tr>
+    <tr><td>编码定理</td><td>$H\le L&lt;H+1$；取 $l_i=\lceil-\log_2p_i\rceil$ 达到上界</td></tr>
+    <tr><td>霍夫曼</td><td>反复合并两个最小概率；贪心但最优（交换论证）；满树</td></tr>
+    <tr><td>奇偶校验</td><td>1 位，检出所有奇数位错，漏检率约 50%</td></tr>
+    <tr><td>CRC</td><td>$c(x)=m(x)x^r+\big(m(x)x^r\operatorname{mod} g(x)\big)$；漏检 $\iff g\mid e$</td></tr>
+    <tr><td>CRC 保证</td><td>所有单比特错；所有长度 ≤$r$ 的突发；$(x+1)\mid g$ 时所有奇数位错；随机漏检 $2^{-r}$</td></tr>
+    <tr><td>汉明码</td><td>$2^r\ge m+r+1$；(7,4)：纠 1 检 2，距离 3，完备码，伴随式 = 位置二进制</td></tr>
+    <tr><td>汉明界</td><td>纠 $t$ 位错需 $2^r\ge\sum_{i=0}^{t}\binom{n}{i}$；检测比纠错便宜得多</td></tr>
+    <tr><td>车上</td><td>CAN 帧 $47+8N$ 位；CRC-15 在 ≤127 位帧上距离 6；CAN FD 用 CRC-17/21</td></tr>
+    <tr><td>压缩比</td><td>相对 8 位 ASCII 是 $8/L$；相对熵下界是 $H/L$；二者不同，别说混</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>信息是「不确定性的减少量」，不是比特数。</strong>一个字段的宽度是容量，不是信息量；一条消息的信息取决于它的概率。看到「8 字节」先问它实际装了多少比特，看到「99% 准确」先问它减少了多少不确定性。</li>
+    <li><strong>熵同时是三个极限：压缩的下界、信道容量的原料、不确定性的度量。</strong>三者能统一，是因为它们都在数同一件事——典型序列有多少条（$2^{nH}$）。记住这个计数，三个公式就不用背了。</li>
+    <li><strong>冗余不是浪费，是买来的保证。</strong>15 位 CRC 买「检出 5 位错」，3 位汉明校验买「纠 1 位」，24 位 DTC 字段买「可扩展 + 可读」。每次看到协议里的「保留位」「校验位」，先问它买的是什么，再问值不值。信息论不能替你做这个决定，但它能把价钱算清楚。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元换一个方向：从「信息该用多少位」转到「这些位在机器里到底怎么存」。<strong>u17 数值方法与计算思维</strong>要回答的是：数学上 $0.1+0.2=0.3$，在 ECU 里它不等于——为什么？浮点数的间隙有多大，误差怎么传播，牛顿法为什么能二次收敛，为什么 ECU 里要避免除法和三角函数。本单元第 12 节的 LAB 已经悄悄碰到了一个数值问题：<code>L</code> 与 <code>H</code> 的差是 0.0344，可你打印出来只有四位小数——<strong>那些被截掉的位，就是下一单元的主角</strong>。</p>
+
+<script type="application/json" class="objectives">
+[
+  "用「独立事件信息可加」说明自信息为什么必须是对数，并算出常见概率的比特数",
+  "写出熵、联合熵、条件熵、互信息的定义与链式法则，并解释 I(X;Y)=H(X)-H(X|Y) 与贝叶斯更新的关系",
+  "证明 0 ≤ H ≤ log2 n 且等号在均匀分布时取到",
+  "叙述香农容量定理，用 C=1-H_b(p) 与 C=B log2(1+S/N) 做数量级估算",
+  "用克拉夫特不等式与相对熵证明 H ≤ L < H+1，并说明为什么 H 是压缩的极限",
+  "构造霍夫曼码并说明它为什么最优（交换论证），说出码表开销与码长限制两个工程约束",
+  "用模 2 多项式除法手算 CRC，解释它能检出哪些错误、漏检率为什么是 2^-r",
+  "构造 (7,4) 汉明码，用伴随式定位错误位，并用汉明界比较检错与纠错的成本"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

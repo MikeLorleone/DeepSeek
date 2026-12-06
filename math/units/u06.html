@@ -1,0 +1,1497 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微积分基本定理与级数 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u06" data-root="../">
+
+<p class="kicker">第一阶段 · 地基 · 第 6 单元</p>
+<h1>微积分基本定理与级数</h1>
+<p class="lede">一台只会加减乘除的机器，凭什么在几微秒内算出 $\sin x$、$e^x$、$\sqrt{x}$？因为它从不"真正"计算这些函数——它用多项式冒充它们。级数就是这场冒充的技术规范：用什么多项式、按什么顺序加、加到第几项停。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">一台只会加减乘除的机器</a></li>
+    <li><a href="#s2">把 $\ln$ 定义成一个积分</a></li>
+    <li><a href="#s3">反常积分：$p$ 的那条分界线</a></li>
+    <li><a href="#s4">级数：把无穷多项加起来</a></li>
+    <li><a href="#s5">五个判别法：从比较到交错</a></li>
+    <li><a href="#s6">幂级数：一族多项式与一个函数</a></li>
+    <li><a href="#s7">泰勒级数：用多项式复制函数</a></li>
+    <li><a href="#s8">用级数算数：$\sin 1$、$\pi$ 与误差界</a></li>
+    <li><a href="#s9">欧拉公式：指数与旋转是同一件事</a></li>
+    <li><a href="#s10">傅里叶：把一个信号拆成纯音</a></li>
+    <li><a href="#s11">大 $O$：级数视角下的增长率</a></li>
+    <li><a href="#s12">LAB：三段代码，验证三件事</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先从一个你每天都在依赖、却从未在代码里看见的事实开始。</p>
+
+<h2 id="s1"><span class="num">1</span>一台只会加减乘除的机器</h2>
+
+<p>打开任何一份量产 ECU 的固件，你都找不到一条 <code>sin</code> 指令。Cortex-M0 没有浮点单元，连除法都要靠软件模拟；Cortex-M4 有 FPU，可指令集里只有加、减、乘、除、开方。然而方向盘转角要显示成角度，电机控制的 Park 变换要算 $\sin\theta$ 与 $\cos\theta$，ADAS 的航向角要由曲率积分出来——这些都在几十微秒的周期里完成。</p>
+
+<p>它凭什么？答案短得让人不太相信：<strong>它用多项式冒充正弦</strong>。多项式只有乘法和加法。在 $[-\pi/4,\pi/4]$ 上，一个常见的写法是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sin x \;\approx\; x-\frac{x^3}{6}+\frac{x^5}{120}</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>写成 Horner 形式 $x\left(1+x^2\left(-\frac16+\frac{x^2}{120}\right)\right)$，只要 4 次乘法和 2 次加法，误差不超过 $3.7\times10^{-5}$。按 100 Hz 的控制周期算，一秒钟算一万次，也只吃掉几十微秒的 CPU。</p>
+
+<p>这不是凑合。整套 <code>libm</code>、DSP 库、定点三角函数表，共享同一个原理：<strong>先找到一个足够好的多项式，再证明它足够好</strong>。而"足够好"需要两样东西——一个误差上界，和一条"加到第几项可以停"的规则。这两样东西合起来，就是级数论（theory of series）。</p>
+
+<p>所以在动手之前，先把这个单元的主线说清楚。级数不是"把无穷多项加起来"这种玄学，它是一个<strong>极限过程</strong>：给定一个函数 $f$，造一列多项式 $P_1,P_2,P_3,\dots$，然后问 $P_N$ 当 $N\to\infty$ 时是否收敛到 $f$。收敛回答"能不能"；误差界回答"加到第几项就够"。工程上只关心后者，但前者决定了后者有没有意义——一个发散的级数，前一万项可能看起来很准，第一万零一项开始就彻底跑飞。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>本单元真正在讲的一件事</div>
+  <p><strong>级数是用"笨"函数拼出"聪明"函数的技术。</strong>多项式是最笨的函数——只有乘加，没有迭代、没有分支、没有查表。可它的全体，在连续函数的世界里是稠密的：任何足够好的函数，都能被多项式按任意精度模仿。</p>
+  <p>这句话把"能不能算"变成了三个可以回答的问题：<em>用哪一列多项式？它在哪个区间上收敛？加到第几项，误差小于多少？</em></p>
+</div>
+
+<p>本单元分四幕走完。</p>
+
+<p><strong>第一幕（第 2–3 节）</strong>：把 u05 的微积分基本定理（fundamental theorem of calculus，FTC）用到极致。我们不先定义 $e$ 再定义 $\ln$，而是反过来：把 $\ln x$ 定义成一个积分，让它的每一条性质都成为 FTC 的推论，最后才把 $e$ 请出来。然后把积分推到边界——积到无穷、积到奇点——得到 $p$ 的那条分界线。</p>
+
+<p><strong>第二幕（第 4–8 节）</strong>：级数本体。收敛的定义、五个判别法、幂级数与泰勒级数，最后拿它算 $\sin 1$ 和 $\pi$，并且给每一次计算配上误差界。这是全单元"最工程"的一段。</p>
+
+<p><strong>第三幕（第 9–10 节）</strong>：两个高光。欧拉公式把指数与旋转缝成同一件事，这是全站第一个值得单独讲一页的结果。傅里叶级数把一个复杂信号拆成一组纯音，它其实是你下一单元要学的"基"的一次预演。</p>
+
+<p><strong>第四幕（第 11–12 节）</strong>：用级数的视角理解"增长率"，即大 $O$ 记号；然后用 numpy 把前面所有结论亲手验证一遍。</p>
+
+<h2 id="s2"><span class="num">2</span>把 $\ln$ 定义成一个积分</h2>
+
+<h3>先把 FTC 的两半说清楚</h3>
+
+<p>u05 花了一整节讲微积分基本定理。这里只把它压缩成两句话，因为本单元要反复用它。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 微积分基本定理 <em>FTC</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上连续。</p>
+  <p><strong>第一部分（变上限积分的导数）</strong>：定义 $F(x)=\int_a^x f(t)\,\mathrm{d}t$，则 $F$ 在 $(a,b)$ 上可导，且</p>
+  <script type="text/x-tex" data-display="1">F'(x)=f(x).</script>
+  <p><strong>第二部分（Newton–Leibniz 公式）</strong>：若 $G$ 是 $f$ 在 $[a,b]$ 上的任一原函数（即 $G'=f$），则</p>
+  <script type="text/x-tex" data-display="1">\int_a^b f(x)\,\mathrm{d}x=G(b)-G(a).</script>
+  <div class="proof">
+    <p><strong>第一部分。</strong>按导数定义，</p>
+    <script type="text/x-tex" data-display="1">\frac{F(x+h)-F(x)}{h}=\frac{1}{h}\int_x^{x+h}f(t)\,\mathrm{d}t.</script>
+    <p>由积分中值定理（u05），右边等于某个 $\xi_h\in[x,x+h]$ 处的 $f(\xi_h)$。当 $h\to0$ 时 $\xi_h\to x$；由 $f$ 在 $x$ 处连续，$f(\xi_h)\to f(x)$。故 $F'(x)=f(x)$。</p>
+    <p><strong>第二部分。</strong>设 $G'=f$，则由第一部分 $(G-F)'=G'-F'=f-f=0$。由 u04 的推论"导数为零则函数为常数"，存在常数 $C$ 使 $G-F\equiv C$。取 $x=a$ 得 $C=G(a)-F(a)=G(a)$，于是 $G(b)-G(a)=F(b)-F(a)=\int_a^b f$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>请注意第一部分真正的分量。它表面上在说"积分可以求导"，实际上在说一件强得多的事：<strong>每一个连续函数，都是某个函数的导数。</strong>取 $f$ 连续，$F$ 就是它的原函数。所以"原函数是否存在"这个问题，对连续函数来说答案永远是"存在"——而且可以显式写出来，就是那个变上限积分。</p>
+
+<p>这就打开了一个新玩法：<strong>用积分定义新函数</strong>。你不需要先知道它的公式。比如</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(x)=\int_0^x e^{-t^2}\,\mathrm{d}t</script>
+</div>
+
+<p>这个 $F$ 在工程里天天出现（高斯误差函数、正态分布的累积分布函数都和它有关），而它<strong>没有初等原函数</strong>——你写不出一个由幂函数、三角、指数、对数组成的有限表达式来。但 $F$ 完全是一个合法的、可导的、光滑的函数：它的定义就是一个积分，它的导数是 $F'(x)=e^{-x^2}$，由 FTC 免费赠送。</p>
+
+<p>记住这句话，它是这一节的全部动机：<strong>函数不必有公式；它可以是一个积分。</strong></p>
+
+<h3>把 $\ln$ 定义成一个面积</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 自然对数 <em>NATURAL LOGARITHM</em></div>
+  <p>对 $x&gt;0$，定义</p>
+  <script type="text/x-tex" data-display="1">\ln x:=\int_1^x \frac{1}{t}\,\mathrm{d}t.</script>
+  <p>几何意义：$\ln x$ 是曲线 $y=1/t$ 下方、从 $t=1$ 到 $t=x$ 的有向面积。$x&gt;1$ 时为正，$0&lt;x&lt;1$ 时为负（此时积分限倒过来）。</p>
+</div>
+
+<p>为什么敢这么定义？因为 $1/t$ 在 $t&gt;0$ 上连续，FTC 保证这个积分对每个 $x&gt;0$ 都存在，而且作为 $x$ 的函数是可导的。于是 $\ln$ 的每一条性质都不需要"背"，只需要算：</p>
+
+<ul>
+  <li>$\ln 1=\int_1^1 \frac{\mathrm{d}t}{t}=0$：面积为 0。</li>
+  <li>$(\ln x)'=1/x&gt;0$：$\ln$ 在 $(0,\infty)$ 上<strong>严格递增</strong>。</li>
+  <li>$(\ln x)''=-1/x^2&lt;0$：$\ln$ 是<strong>凹函数</strong>（concave，开口向下）。这条性质在 u04 叫"凹凸性"，它意味着 $\ln$ 的增长越来越慢。</li>
+  <li>$\ln$ 在 $(0,\infty)$ 上连续（因为可导）。</li>
+</ul>
+
+<p>真正关键的是下面这条。它看起来只是一个对数律，但它的证明是"FTC + 常数函数"的一次漂亮配合。</p>
+
+<div class="theorem">
+  <div class="head">命题 · 对数律 <em>PRODUCT RULE FOR LOG</em></div>
+  <p>对任意 $x&gt;0$、$c&gt;0$，有 $\ln(cx)=\ln c+\ln x$。</p>
+  <div class="proof">
+    <p>固定 $c&gt;0$，令 $g(x)=\ln(cx)$。由链式法则（u04），</p>
+    <script type="text/x-tex" data-display="1">g'(x)=\frac{1}{cx}\cdot c=\frac{1}{x}=(\ln x)'.</script>
+    <p>于是 $(g-\ln)'=0$，由 u04 的推论，$g-\ln$ 是常数。取 $x=1$：$g(1)=\ln c$，$\ln 1=0$，故这个常数是 $\ln c$。整理即得 $\ln(cx)=\ln c+\ln x$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>看这个证明做了什么：它<strong>没有用任何关于指数的知识</strong>。它只说"两边导数相同，所以差一个常数"，再用 $x=1$ 把常数钉死。这是分析学里最常用的一招：<em>要证两个函数相等，证它们的导数相等，再在一处验证</em>。</p>
+
+<p>由对数律立刻得到一串推论（对正整数 $n$ 用归纳法）：</p>
+
+<script type="text/x-tex" data-display="1">\ln(x^n)=n\ln x,\qquad \ln\frac{1}{x}=-\ln x,\qquad \ln\frac{x}{y}=\ln x-\ln y.</script>
+
+<p>再来看它的<strong>值域</strong>。$\ln 2=\int_1^2 \mathrm{d}t/t$，被积函数在 $[1,2]$ 上介于 $1/2$ 与 $1$ 之间，所以 $1/2\le\ln 2\le 1$（真值约 $0.6931$）。于是</p>
+
+<script type="text/x-tex" data-display="1">\ln 2^n=n\ln 2\to+\infty,\qquad \ln 2^{-n}=-n\ln 2\to-\infty.</script>
+
+<p>$\ln$ 连续、严格递增、两端无界，由 u03 的介值定理，它的值域是<strong>整个 $\mathbb{R}$</strong>；严格递增又保证它<strong>单射</strong>。所以 $\ln:(0,\infty)\to\mathbb{R}$ 是一个双射。u02 说过：双射 $\iff$ 可逆。现在我们可以把逆映射请出来了。</p>
+
+<h3>现在才轮到 $e$</h3>
+
+<div class="theorem">
+  <div class="head">定义 · $e$ 与指数函数 <em>THE NUMBER e</em></div>
+  <p>因为 $\ln:(0,\infty)\to\mathbb{R}$ 是双射，存在唯一的正数使 $\ln$ 取值为 $1$。定义</p>
+  <script type="text/x-tex" data-display="1">e:=\ln^{-1}(1),\qquad\text{即}\qquad \int_1^e\frac{1}{t}\,\mathrm{d}t=1.</script>
+  <p>更一般地，定义 $\exp(x):=\ln^{-1}(x)$，并记 $e^x:=\exp(x)$。对 $a&gt;0$，定义 $a^x:=e^{x\ln a}$。</p>
+</div>
+
+<p>数值上 $e\approx2.718281828$。请注意这个定义的顺序：<strong>先有 $\ln$，后有 $e$；$e$ 不是出发点，而是"面积恰好等于 1 时对应的那个横坐标"。</strong></p>
+
+<p>这个顺序立刻带来一个好处：$e^x$ 的导数不用证明，它是反函数求导的直接推论。</p>
+
+<div class="theorem">
+  <div class="head">命题 · 指数函数的导数 <em>DERIVATIVE OF exp</em></div>
+  <p>对一切 $x\in\mathbb{R}$，$(e^x)'=e^x$。</p>
+  <div class="proof">
+    <p>记 $y=e^x$，则按定义 $x=\ln y$。由反函数求导法则（u04），</p>
+    <script type="text/x-tex" data-display="1">\frac{\mathrm{d}y}{\mathrm{d}x}=\frac{1}{\mathrm{d}x/\mathrm{d}y}=\frac{1}{1/y}=y=e^x.</script>
+    <p>$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>顺便验证一下这个定义与整数幂是相容的：由 $\ln(a^n)=n\ln a$ 得 $e^{n\ln a}=\ln^{-1}(n\ln a)=a^n$，所以 $a^x$ 在 $x$ 为整数时确实就是 $n$ 个 $a$ 相乘。定义没有推翻旧东西，它只是把旧东西铺到了整条实轴上。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：把 $e$ 从神坛上拿下来</div>
+  <p>教科书的顺序通常是：先定义 $e=\lim(1+1/n)^n$，再定义 $e^x$，再说 $\ln$ 是 $e^x$ 的反函数。这条路线藏着一个循环——你想让 $e^x$ 对<em>任意实数</em> $x$ 有意义，最干净的办法是说"它是 $\ln$ 的反函数"，可 $\ln$ 又还没定义。</p>
+  <p>积分定义一刀切开这个循环。$\ln x=\int_1^x \mathrm{d}t/t$ 只是一个面积，面积为正、连续、可导，所有性质由 FTC 免费得到；$e$ 随后才出场，它是"面积为 1 的那个横坐标"。<strong>因果顺序被摆正了：不是"因为有了 $e$，所以有对数"，而是"因为有了对数，才认出了 $e$"。</strong></p>
+  <p>历史上也是这样：Napier 在 1614 年发表对数，而 $e$ 作为一个独立的常数要等到 Euler。数学的定义顺序不必服从历史，但当一个定义能让所有定理都变成推论时，它通常就是"对"的那个。</p>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>这条线索会一直用到微分方程</div>
+  <p>为什么微分方程里到处是 $e^{\lambda t}$？因为 $(e^{\lambda t})'=\lambda e^{\lambda t}$——求导之后形状不变，只多一个常数因子。而这条性质追到根上，就是 $(\ln x)'=1/x$ 与反函数求导。u12 讲线性微分方程时，你会看到整个解空间就是由这些"求导不变形"的函数张成的。</p>
+  <p>顺便回指 u05：$\ln 2=\int_1^2 \mathrm{d}t/t$ 是一个可以用 Simpson 法直接算的积分，不需要任何级数。数值上 $\ln2\approx0.693147$。第 5 节我们会用另一条路（交错级数）再算一次，两条路给出同一个数——这是本单元第一次"两种算法算同一件事"。</p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>反常积分：$p$ 的那条分界线</h2>
+
+<h3>为什么定积分不够用</h3>
+
+<p>u05 的定积分有一个前提：$f$ 在闭区间 $[a,b]$ 上有界。可工程里的积分经常越界：算 EMC 频谱要积到"无穷频率"，算 $1/f$ 噪声的方差要积到"零频率"（那里是奇点），算热扩散要积到"无穷时间"。这些积分如果按定义都"不存在"，那工程就没法做了。</p>
+
+<p>解决办法不是发明新东西，而是<strong>用极限把边界推过去</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 反常积分 <em>IMPROPER INTEGRAL</em></div>
+  <p><strong>无穷区间型</strong>：若 $f$ 在 $[a,\infty)$ 上连续，定义</p>
+  <script type="text/x-tex" data-display="1">\int_a^\infty f(x)\,\mathrm{d}x:=\lim_{R\to\infty}\int_a^R f(x)\,\mathrm{d}x,</script>
+  <p>若右端极限存在且有限，称积分<strong>收敛</strong>（convergent），否则称<strong>发散</strong>（divergent）。</p>
+  <p><strong>无界函数型</strong>：若 $f$ 在 $[a,b)$ 上连续、在 $b$ 附近无界，定义</p>
+  <script type="text/x-tex" data-display="1">\int_a^b f(x)\,\mathrm{d}x:=\lim_{c\to b^-}\int_a^c f(x)\,\mathrm{d}x,</script>
+  <p>同样按极限是否存在且有限判定收敛或发散。两种类型可以叠加（既无穷又无界），此时拆成几段分别判断。</p>
+</div>
+
+<p>注意一个容易忽略的地方：反常积分的值是<strong>一个极限</strong>，不是"面积"。当它发散时，我们不说"面积是无穷大"——我们说这个积分<strong>不存在</strong>。这个措辞上的严格性在工程里很重要：一个发散的积分不能被当作无穷大参与后续计算，它意味着你的模型在这一步就已经失效了。</p>
+
+<h3>核心计算：$p$-积分</h3>
+
+<p>所有反常积分的判别，最后都归结到一族标准对象上。它就是 $x^{-p}$。</p>
+
+<div class="theorem">
+  <div class="head">定理 · $p$-积分 <em>p-INTEGRAL</em></div>
+  <p>（一）对 $a&gt;0$，$\displaystyle\int_a^\infty \frac{\mathrm{d}x}{x^p}$ 当且仅当 $p&gt;1$ 时收敛，且此时</p>
+  <script type="text/x-tex" data-display="1">\int_a^\infty \frac{\mathrm{d}x}{x^p}=\frac{a^{1-p}}{p-1}.</script>
+  <p>（二）$\displaystyle\int_0^1 \frac{\mathrm{d}x}{x^p}$ 当且仅当 $p&lt;1$ 时收敛，且此时</p>
+  <script type="text/x-tex" data-display="1">\int_0^1 \frac{\mathrm{d}x}{x^p}=\frac{1}{1-p}.</script>
+  <div class="proof">
+    <p><strong>（一）</strong>先设 $p\ne1$。由 FTC，</p>
+    <script type="text/x-tex" data-display="1">\int_a^R x^{-p}\,\mathrm{d}x=\left[\frac{x^{1-p}}{1-p}\right]_a^R=\frac{R^{1-p}-a^{1-p}}{1-p}.</script>
+    <p>若 $p&gt;1$，则 $1-p&lt;0$，$R^{1-p}\to0$，极限为 $\dfrac{0-a^{1-p}}{1-p}=\dfrac{a^{1-p}}{p-1}$，收敛。</p>
+    <p>若 $p&lt;1$，则 $1-p&gt;0$，$R^{1-p}\to+\infty$，极限不存在，发散。</p>
+    <p>若 $p=1$，$\displaystyle\int_a^R\frac{\mathrm{d}x}{x}=\ln R-\ln a\to+\infty$，发散。</p>
+    <p><strong>（二）</strong>同样先设 $p\ne1$。设 $0&lt;\varepsilon&lt;1$，</p>
+    <script type="text/x-tex" data-display="1">\int_\varepsilon^1 x^{-p}\,\mathrm{d}x=\frac{1-\varepsilon^{1-p}}{1-p}.</script>
+    <p>若 $p&lt;1$，则 $1-p&gt;0$，$\varepsilon^{1-p}\to0$，极限为 $\dfrac{1}{1-p}$，收敛。</p>
+    <p>若 $p&gt;1$，则 $1-p&lt;0$，$\varepsilon^{1-p}\to+\infty$，发散。</p>
+    <p>若 $p=1$，$\displaystyle\int_\varepsilon^1\frac{\mathrm{d}x}{x}=-\ln\varepsilon\to+\infty$，发散。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>把两个结论并排放，那张表值得记住：</p>
+
+<table>
+  <thead><tr><th style="width:34%">积分</th><th style="width:22%">$p$ 的范围</th><th>结论</th></tr></thead>
+  <tbody>
+    <tr><td>$\int_1^\infty x^{-p}\,\mathrm{d}x$</td><td>$p&gt;1$</td><td>收敛，值 $\frac{1}{p-1}$</td></tr>
+    <tr><td>$\int_1^\infty x^{-p}\,\mathrm{d}x$</td><td>$p\le1$</td><td>发散</td></tr>
+    <tr><td>$\int_0^1 x^{-p}\,\mathrm{d}x$</td><td>$p&lt;1$</td><td>收敛，值 $\frac{1}{1-p}$</td></tr>
+    <tr><td>$\int_0^1 x^{-p}\,\mathrm{d}x$</td><td>$p\ge1$</td><td>发散</td></tr>
+  </tbody>
+</table>
+
+<p>两边的临界值都是 $p=1$，但方向相反。这不是巧合，原因藏在对数里：$p=1$ 时被积函数是 $1/x$，它的原函数是 $\ln x$，而 $\ln x$ 在 $x\to0^+$ 和 $x\to+\infty$ 两端都跑向无穷。<strong>同一个函数，在两端同时背叛你。</strong>这就是为什么 $p=1$ 成了两类积分共同的、唯一的分界线。</p>
+
+<p>再看两个"互为镜像"的例子，它们都等于 $2$：</p>
+
+<script type="text/x-tex" data-display="1">\int_1^\infty x^{-3/2}\,\mathrm{d}x=\left[\frac{x^{-1/2}}{-1/2}\right]_1^\infty=0-(-2)=2,</script>
+
+<script type="text/x-tex" data-display="1">\int_0^1 x^{-1/2}\,\mathrm{d}x=\left[2\sqrt{x}\right]_0^1=2.</script>
+
+<p>第一个是"尾巴拖得够长"，第二个是"尖峰不够尖"。它们的共同点是 $p=\frac32&lt;2$ 与 $p=\frac12&lt;1$——分别落在各自收敛的一侧。你可以把它们想成同一块面积被翻折了两次。</p>
+
+<h3>一个必须警惕的陷阱</h3>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>对称性不能拯救发散</div>
+  <p>看到 $\displaystyle\int_{-1}^{1}\frac{\mathrm{d}x}{x^2}$，很多人的第一反应是："$1/x^2$ 是偶函数，所以等于 $2\int_0^1 x^{-2}\mathrm{d}x$。" 这一步没错，但 $p=2&gt;1$，右边的积分<strong>发散</strong>。所以原积分发散，不是 $0$，也不是 $2$。</p>
+  <p>更隐蔽的是 $\displaystyle\int_{-1}^{1}\frac{\mathrm{d}x}{x}$。有人会说"奇函数在对称区间上积分为零"。错。这个积分在 $x=0$ 处不连续，必须拆成 $\int_{-1}^0+\int_0^1$，而两段各自发散。它有一个<strong>柯西主值</strong>（Cauchy principal value）$0$，但主值是一个人为定义的新对象，不是反常积分本身。</p>
+  <p>根因只有一句话：<strong>FTC 要求 $f$ 在 $[a,b]$ 上连续。</strong>$1/x^2$ 在 $0$ 处不连续，你直接套 $\left[-1/x\right]_{-1}^{1}$ 会算出 $-2$ 这个荒谬答案。每次用 FTC 之前，先检查被积函数在积分区间上是否连续——这条检查比任何技巧都值钱。</p>
+</div>
+
+<h3>比较判别法与两个工程例子</h3>
+
+<p>和级数一样，反常积分也有比较判别法：若 $0\le f(x)\le g(x)$ 对充分大的 $x$ 成立，则 $\int g$ 收敛推出 $\int f$ 收敛。证明只用一句话：$\int_a^R f$ 关于 $R$ 单调递增且有上界 $\int_a^\infty g$，由单调有界定理（u03）收敛。</p>
+
+<p><strong>例 1：$\ln$ 在奇点处的面积是有限的。</strong></p>
+
+<script type="text/x-tex" data-display="1">\int_0^1 \ln x\,\mathrm{d}x=\lim_{\varepsilon\to0^+}\left[x\ln x-x\right]_\varepsilon^1=-1-\lim_{\varepsilon\to0^+}\left(\varepsilon\ln\varepsilon-\varepsilon\right)=-1.</script>
+
+<p>这里用了 $\varepsilon\ln\varepsilon\to0$（u03 的无穷小阶比较：$\ln$ 增长得比任何正幂都慢）。所以尽管 $\ln x\to-\infty$，它"尖"得还不够，面积是有限的 $-1$。</p>
+
+<p><strong>例 2：$1/f$ 噪声的方差为什么依赖带宽。</strong></p>
+
+<p>很多传感器的噪声功率谱密度近似为 $S(f)=k/f$。若只看频率区间 $[f_0,f_1]$，噪声方差是</p>
+
+<script type="text/x-tex" data-display="1">\sigma^2=\int_{f_0}^{f_1}\frac{k}{f}\,\mathrm{d}f=k\ln\frac{f_1}{f_0}.</script>
+
+<p>注意这里出现了 $p=1$ 的临界情形：当 $f_0\to0$ 时 $\ln(f_1/f_0)\to+\infty$，方差<strong>发散</strong>。物理上方差当然不会真的无穷——这只能说明 $1/f$ 模型在极低频处失效（真实谱在某个频率以下会变平）。但它给了你一个非常具体的工程结论：<strong>"低频噪声有多大"这个问题没有绝对答案，必须先声明"从多低的频率开始算"。</strong>这就是为什么标定规范里总要写清观测带宽，也是为什么"零点漂移"要单独定义。</p>
+
+<h2 id="s4"><span class="num">4</span>级数：把无穷多项加起来</h2>
+
+<h3>$0.999\ldots=1$ 到底在说什么</h3>
+
+<p>先看一个所有人都见过、但很少有人真正读懂的例子：</p>
+
+<script type="text/x-tex" data-display="1">0.999\ldots=1.</script>
+
+<p>这句话不是"近似等于"，也不是"无限接近但达不到"。它是<strong>一个精确的等式</strong>，而它的精确含义是：数列</p>
+
+<script type="text/x-tex" data-display="1">0.9,\quad 0.99,\quad 0.999,\quad 0.9999,\quad\ldots</script>
+
+<p>的极限等于 $1$。也就是说：对任意 $\varepsilon&gt;0$，都存在一个 $N$，使得第 $N$ 项之后的所有项与 $1$ 的差都小于 $\varepsilon$。这和你熟悉的那句话"要多少位就写多少位"是同一件事——只是用了 u03 的语言说出来。</p>
+
+<p>把这个想法抽象出来，就是级数。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 级数的收敛与和 <em>SERIES</em></div>
+  <p>给定数列 $a_1,a_2,a_3,\dots$，定义它的<strong>部分和</strong>（partial sum）</p>
+  <script type="text/x-tex" data-display="1">S_N:=a_1+a_2+\cdots+a_N=\sum_{n=1}^{N}a_n.</script>
+  <p>若部分和数列 $\{S_N\}$ 收敛到某个有限数 $S$，则称级数 $\displaystyle\sum_{n=1}^{\infty}a_n$ <strong>收敛</strong>，并记</p>
+  <script type="text/x-tex" data-display="1">\sum_{n=1}^{\infty}a_n=S.</script>
+  <p>若 $\{S_N\}$ 发散，则称该级数<strong>发散</strong>。</p>
+</div>
+
+<p>请把这句话读三遍：<strong>级数的和，是部分和数列的极限，不是一个"加完"的结果。</strong>没有人真的加完无穷多项；我们只是证明了"部分和越来越靠近某个数"。这就像 u03 里"瞬时速度不是除以零"一样——把无法操作的表述翻译成一个可以逐字检查的极限。</p>
+
+<p>记号上有一个小恶习要提醒：$\sum_{n=1}^\infty a_n$ 这个符号，既表示"级数"这个形式对象，也表示"它的和"这个数（当它收敛时）。上下文里的"收敛/发散"能区分二者，但你写代码时不能混淆——<strong>级数是一个过程，和是这个过程的结果。</strong></p>
+
+<h3>几何级数：唯一一个你能完整算出来的级数</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 几何级数 <em>GEOMETRIC SERIES</em></div>
+  <p>设 $|r|&lt;1$，则</p>
+  <script type="text/x-tex" data-display="1">\sum_{n=0}^{\infty}r^n=1+r+r^2+\cdots=\frac{1}{1-r}.</script>
+  <p>若 $|r|\ge1$，级数发散。</p>
+  <div class="proof">
+    <p>部分和有封闭形式。当 $r\ne1$ 时，</p>
+    <script type="text/x-tex" data-display="1">S_N=1+r+\cdots+r^N,\qquad rS_N=r+r^2+\cdots+r^{N+1}.</script>
+    <p>两式相减，中间项全部消掉：$S_N(1-r)=1-r^{N+1}$，故</p>
+    <script type="text/x-tex" data-display="1">S_N=\frac{1-r^{N+1}}{1-r}.</script>
+    <p>若 $|r|&lt;1$，由 u03 的结论 $r^{N+1}\to0$，于是 $S_N\to\dfrac{1}{1-r}$。若 $|r|&gt;1$，$|r|^{N+1}\to\infty$，$S_N$ 无界。若 $r=1$，$S_N=N+1\to\infty$；若 $r=-1$，$S_N$ 在 $1,0,1,0,\dots$ 之间振荡，不收敛。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明值得学习的地方是：它<strong>没有用极限的定义，而是先求出部分和的封闭形式</strong>，把"级数收敛"化归成"数列 $\{r^{N+1}\}$ 收敛"。这是处理级数的第一策略：<em>能算出部分和，就别用判别法。</em></p>
+
+<p>用它解决开头的问题。$0.999\ldots$ 是</p>
+
+<script type="text/x-tex" data-display="1">0.999\ldots=\frac{9}{10}+\frac{9}{100}+\frac{9}{1000}+\cdots=\frac{9}{10}\cdot\frac{1}{1-\frac{1}{10}}=\frac{9}{10}\cdot\frac{10}{9}=1.</script>
+
+<p>顺便给一个物理上更有画面的例子。一个球从 $1\ \text{m}$ 高处落下，每次反弹到上一次高度的 $60\%$。它总共走了多远？下落 $1$，第一次反弹上升 $0.6$ 再下落 $0.6$，第二次 $0.36$ 上下……所以</p>
+
+<script type="text/x-tex" data-display="1">s=1+2(0.6+0.36+0.1296+\cdots)=1+2\cdot\frac{0.6}{1-0.6}=1+3=4\ \text{m}.</script>
+
+<p>无穷多次反弹，总路程却是有限的 $4\ \text{m}$。这不是悖论：<strong>项数无穷不等于和无穷</strong>，只要每一项衰减得足够快。级数论的全部内容，就是"多快才算够快"这个问题。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,12.5], "y":[0,2.2], "w":560, "h":330, "grid":1,
+  "xlabel":"N", "ylabel":"S_N", "title":"r = 1/2 的几何级数：每加一项，与 2 的距离减半",
+  "series":[
+    {"param":["t","2-2*0.5^t",1,12], "color":"indigo", "label":"S_N = 2 − 2^(1−N)"},
+    {"seg":[[0,2],[12.5,2]], "color":"muted", "dash":1},
+    {"points":[[1,1],[2,1.5],[3,1.75],[4,1.875],[5,1.9375],[6,1.96875],[7,1.984375],[8,1.992188]], "mark":"dot", "color":"teal", "size":4.5},
+    {"text":[12.2,2.1,"极限 = 2"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[3.4,1.2,"1,  1.5,  1.75,  1.875,  …"], "color":"teal", "size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是项数 $N$，纵轴是部分和 $S_N=2-2^{1-N}$。点列永远在极限线下方，但距离以 $2^{-N}$ 的速度消失。</p>
+    <p>这正是"收敛"的几何图像：<strong>不是"到达"，而是"误差可以做到任意小"</strong>。第 $N$ 项之后，误差恰好是 $2^{1-N}$——一个你可以拿来当误差界的显式公式。</p>
+    <p>对照一下：如果 $r=1$，点列会沿 $1,2,3,\dots$ 直线跑掉；如果 $r=-1$，会在两点间永远跳。收敛的门槛精确地卡在 $|r|&lt;1$。</p>
+  </div>
+</div>
+
+<h3>调和级数：项趋于零，和却发散</h3>
+
+<p>几何级数让人产生一个错觉：只要项越来越小，级数就收敛。下面这个例子会打碎它。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 调和级数发散 <em>HARMONIC SERIES</em></div>
+  <p>$\displaystyle\sum_{n=1}^{\infty}\frac1n=1+\frac12+\frac13+\cdots$ 发散。</p>
+  <div class="proof">
+    <p>把项按长度 $1,2,4,8,\dots$ 分组：</p>
+    <script type="text/x-tex" data-display="1">1+\frac12+\left(\frac13+\frac14\right)+\left(\frac15+\frac16+\frac17+\frac18\right)+\cdots</script>
+    <p>第 $k$ 组有 $2^k$ 项，每一项都 $\ge\dfrac{1}{2^{k+1}}$，所以每一组的和都 $\ge 2^k\cdot\dfrac{1}{2^{k+1}}=\dfrac12$。于是前 $1+2+4+\cdots+2^K=2^{K+1}-1$ 项的和至少是 $1+\dfrac{K}{2}$。</p>
+    <p>令 $K\to\infty$，部分和无界，故发散。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明是数学史上最漂亮的"用初等工具杀掉一个难题"的范例之一。它没有算任何一项的具体值，只做了一件事：<strong>把项分组，让每一组的和都有一个统一的下界</strong>。分组不是任意的——每组的长度翻倍，正好抵消了项变小一半的效果，于是每组贡献恒为 $1/2$。</p>
+
+<p>由此得到一条必须记住的教训：</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>项趋于零是必要条件，不是充分条件</div>
+  <p>若 $\sum a_n$ 收敛，则必有 $a_n\to0$（因为 $a_n=S_n-S_{n-1}\to S-S=0$）。这个命题的逆命题<strong>不成立</strong>，调和级数就是反例：$1/n\to0$，可 $\sum1/n$ 发散。</p>
+  <p>所以"项越来越小"远远不够。真正的问题是这个"小"有多快。第 11 节我们会看到一个量化的答案：$\sum 1/n$ 的部分和像 $\ln N$ 一样增长，也就是说，<em>要让和增加 $1$，需要多加上 $e$ 倍那么多的项。</em></p>
+</div>
+
+<p>作为对比，看一个"刚好够快"的例子：</p>
+
+<script type="text/x-tex" data-display="1">\sum_{n=1}^{\infty}\frac{1}{n(n+1)}=\left(1-\frac12\right)+\left(\frac12-\frac13\right)+\left(\frac13-\frac14\right)+\cdots=1.</script>
+
+<p>这叫<strong>裂项</strong>（telescoping）。部分和 $S_N=1-\dfrac{1}{N+1}$，所以和是 $1$。$1/n^2$ 级别的衰减就足以收敛了——这一点下一小节会给出精确的分界。</p>
+
+<h3>$p$ 级数：分界线在 $p=1$</h3>
+
+<div class="theorem">
+  <div class="head">定理 · $p$ 级数 <em>p-SERIES</em></div>
+  <p>$\displaystyle\sum_{n=1}^{\infty}\frac{1}{n^p}$ 当且仅当 $p&gt;1$ 时收敛。$p=1$ 就是调和级数，发散。</p>
+  <div class="proof">
+    <p>设 $f(x)=x^{-p}$ 在 $[1,\infty)$ 上连续、为正、递减。对每个整数 $k\ge1$，在 $[k,k+1]$ 上用 $f$ 的单调性：</p>
+    <script type="text/x-tex" data-display="1">f(k+1)\le\int_k^{k+1}f(x)\,\mathrm{d}x\le f(k).</script>
+    <p>对 $k=1,\dots,N-1$ 求和，得到</p>
+    <script type="text/x-tex" data-display="1">\sum_{n=2}^{N}\frac{1}{n^p}\;\le\;\int_1^N\frac{\mathrm{d}x}{x^p}\;\le\;\sum_{n=1}^{N-1}\frac{1}{n^p}.</script>
+    <p>于是"部分和有界"与"积分 $\int_1^\infty x^{-p}\mathrm{d}x$ 有界"互为充分必要条件。由第 3 节的 $p$-积分判别，后者当且仅当 $p&gt;1$ 时有限。故原级数当且仅当 $p&gt;1$ 时收敛。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明把级数问题<strong>翻译</strong>成了积分问题。翻译的桥梁是那串不等式：每一项被夹在两个相邻的积分之间。这种"用积分估计和"的技巧叫<strong>积分判别法</strong>（integral test），它是第 3 节与本节之间最短的一条路。</p>
+
+<p>顺便估值：$\sum_{n\ge2}\frac{1}{n^2}&lt;\sum_{n\ge2}\frac{1}{n(n-1)}=1$，所以</p>
+
+<script type="text/x-tex" data-display="1">\sum_{n=1}^{\infty}\frac{1}{n^2}<1+1=2.</script>
+
+<p>真值是 $\pi^2/6\approx1.6449$（Euler 1735 年算出来的）。我们这里不算它，但你至少知道了它落在 $(1,2)$ 之间——这就是"不用算出精确值也能控制它"的典型操作。</p>
+
+<h2 id="s5"><span class="num">5</span>五个判别法：从比较到交错</h2>
+
+<p>判断收敛，理论上只要看部分和数列有没有极限。可实际上除了几何级数和裂项级数，你几乎永远算不出部分和的封闭形式。所以数学家发明了一套"不用算和，也能判断收敛"的工具。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>定义给严格性，判别法给效率</div>
+  <p>判断收敛，最终依据的是 u03 的 $\varepsilon$-$N$ 定义。但在实际操作中我们几乎不用定义，而是用判别法——这正是数学的常态：<strong>定义负责"这句话是什么意思"，判别法负责"怎么快速知道它成立"。</strong></p>
+  <p>和编程类比：定义是语言的语义规范，判别法是编译器的快速检查。你不会每次写循环都去证一遍语义，但语义必须存在，否则"优化"就没有合法性。</p>
+</div>
+
+<h3>判别法一：比较判别法</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 比较判别法 <em>COMPARISON TEST</em></div>
+  <p>设 $0\le a_n\le b_n$ 对一切充分大的 $n$ 成立。</p>
+  <ul style="margin:.4rem 0">
+    <li>若 $\sum b_n$ 收敛，则 $\sum a_n$ 收敛；</li>
+    <li>若 $\sum a_n$ 发散，则 $\sum b_n$ 发散。</li>
+  </ul>
+  <div class="proof">
+    <p>不妨设不等式对一切 $n$ 成立（去掉有限项不影响收敛性）。设 $\sum b_n$ 收敛到 $B$，则 $\sum a_n$ 的部分和 $A_N\le B_N\le B$，即 $\{A_N\}$ 单调递增且有上界。由单调有界定理（u03），$\{A_N\}$ 收敛。第二条是第一条的逆否命题。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这条判别法之所以有效，是因为<strong>正项级数的部分和是单调递增的</strong>，而单调递增数列只有两种命运：收敛，或跑向无穷。于是"收敛"等价于"有界"，而"有界"可以用另一条已知的级数去卡。</p>
+
+<p>实际使用时很少直接比较，而是比较"阶"。若 $a_n$ 与 $b_n$ 是同一个量级，它们同生共死：</p>
+
+<script type="text/x-tex" data-display="1">\lim_{n\to\infty}\frac{a_n}{b_n}=c\in(0,\infty)\quad\implies\quad \sum a_n\text{ 与 }\sum b_n\text{ 同收敛同发散}.</script>
+
+<p>这叫<strong>极限比较法</strong>。例：$\sum\dfrac{n+1}{n^3}$，与 $\dfrac{1}{n^2}$ 比较：</p>
+
+<script type="text/x-tex" data-display="1">\frac{(n+1)/n^3}{1/n^2}=\frac{n+1}{n}\to1,</script>
+
+<p>故与 $\sum 1/n^2$ 同为收敛。</p>
+
+<h3>判别法二：比值判别法</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 比值判别法 <em>RATIO TEST</em></div>
+  <p>设 $a_n&gt;0$，且 $\displaystyle L=\lim_{n\to\infty}\frac{a_{n+1}}{a_n}$ 存在（可以是 $+\infty$）。</p>
+  <ul style="margin:.4rem 0">
+    <li>$L&lt;1$：级数收敛；</li>
+    <li>$L&gt;1$：级数发散（此时 $a_n$ 不趋于 $0$，故违反收敛的必要条件）；</li>
+    <li>$L=1$：<strong>判别法失效</strong>，需要别的方法。</li>
+  </ul>
+  <div class="proof">
+    <p>设 $L&lt;1$，取 $q$ 使 $L&lt;q&lt;1$。由极限定义，存在 $N$，当 $n\ge N$ 时 $\dfrac{a_{n+1}}{a_n}\le q$。于是对 $n&gt;N$，</p>
+    <script type="text/x-tex" data-display="1">a_n\le a_N\,q^{\,n-N}.</script>
+    <p>右端是一个几何级数的项，且 $q&lt;1$，故 $\sum a_n$ 收敛（比较判别法）。若 $L&gt;1$，则最终 $a_{n+1}&gt;a_n&gt;0$，项不趋于零，故发散。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>比值判别法的本质是：<strong>把级数和一个几何级数比较</strong>。$L$ 就是"相邻项的比例"的极限，而几何级数恰好由这个比例完全决定。这也解释了为什么 $L=1$ 时它必然失效——几何级数在比例等于 $1$ 时正好处在临界点上，任何一点更细的信息都超出了"只看比例"能提供的范围。</p>
+
+<p>看两个漂亮的例子。</p>
+
+<p><strong>例 1：$\displaystyle\sum_{n=1}^{\infty}\frac{2^n}{n!}$。</strong></p>
+
+<script type="text/x-tex" data-display="1">\frac{a_{n+1}}{a_n}=\frac{2^{n+1}/(n+1)!}{2^n/n!}=\frac{2}{n+1}\to0<1,</script>
+
+<p>收敛。事实上$\sum 2^n/n!=e^2-1$——第 7 节会看到理由。</p>
+
+<p><strong>例 2：$\displaystyle\sum_{n=1}^{\infty}\frac{n!}{n^n}$。</strong></p>
+
+<script type="text/x-tex" data-display="1">\frac{a_{n+1}}{a_n}=\frac{(n+1)!/(n+1)^{n+1}}{n!/n^n}=\frac{n^n}{(n+1)^n}=\frac{1}{\left(1+\frac1n\right)^n}\to\frac1e<1,</script>
+
+<p>收敛。这里用到了 u03 的重要极限 $(1+1/n)^n\to e$。<strong>阶乘除以幂，是比值判别法的主场</strong>：因为阶乘的相邻比是简单的 $n+1$，幂的相邻比也是简单的常数，两者一除就化简了。</p>
+
+<p>反过来，$\sum 1/n$ 的比值是 $\frac{n}{n+1}\to1$，失效；$\sum1/n^2$ 的比值也 $\to1$，同样失效。这就是为什么 $p$ 级数必须用积分判别法，而不能用比值判别法。</p>
+
+<h3>判别法三：交错级数与 Leibniz 判别</h3>
+
+<p>前面所有判别法都要求正项。现在处理符号交替的级数，比如</p>
+
+<script type="text/x-tex" data-display="1">1-\frac12+\frac13-\frac14+\cdots=\sum_{n=1}^{\infty}\frac{(-1)^{n-1}}{n}.</script>
+
+<div class="theorem">
+  <div class="head">定理 · Leibniz 判别法 <em>ALTERNATING SERIES</em></div>
+  <p>设 $b_n&gt;0$，$b_1\ge b_2\ge b_3\ge\cdots$，且 $b_n\to0$。则交错级数</p>
+  <script type="text/x-tex" data-display="1">\sum_{n=1}^{\infty}(-1)^{n-1}b_n=b_1-b_2+b_3-b_4+\cdots</script>
+  <p>收敛。设其和为 $S$，$S_N$ 为前 $N$ 项部分和，则还有<strong>误差界</strong></p>
+  <script type="text/x-tex" data-display="1">|S-S_N|\le b_{N+1}.</script>
+  <div class="proof">
+    <p>看偶数部分和与奇数部分和。把偶数项两两配对：</p>
+    <script type="text/x-tex" data-display="1">S_{2N}=(b_1-b_2)+(b_3-b_4)+\cdots+(b_{2N-1}-b_{2N}).</script>
+    <p>每个括号非负，所以 $S_{2N}$ 随 $N$ 单调递增。而把奇数部分和写成</p>
+    <script type="text/x-tex" data-display="1">S_{2N+1}=b_1-(b_2-b_3)-\cdots-(b_{2N}-b_{2N+1}),</script>
+    <p>每个括号非负，所以 $S_{2N+1}$ 单调递减，且 $S_{2N}\le S_{2N+1}\le S_1=b_1$。于是 $\{S_{2N}\}$ 单调递增有上界，收敛到某个 $S$；$\{S_{2N+1}\}$ 单调递减有下界，收敛到某个 $S'$。而</p>
+    <script type="text/x-tex" data-display="1">S_{2N+1}-S_{2N}=b_{2N+1}\to0,</script>
+    <p>故 $S'=S$，整个部分和数列收敛。</p>
+    <p>误差界：$S$ 夹在 $S_N$ 与 $S_{N+1}$ 之间（因为两个子列从两侧逼近），而 $|S_{N+1}-S_N|=b_{N+1}$，所以 $|S-S_N|\le b_{N+1}$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理有两件礼物。第一件是收敛性：<strong>只要项单调递减到零，交错级数必定收敛</strong>，这一个条件就够，不需要比较、不需要积分。第二件更值钱：<strong>误差不超过"第一个被丢掉的项"</strong>。这条误差界是本单元后面所有数值计算的发动机——它把"我需要多少项"变成了一个可以直接解的不等式。</p>
+
+<p>用它检验一下开头那个级数：$b_n=1/n$ 单调递减到 $0$，故收敛。它的和是 $\ln 2$，下面就会证明。</p>
+
+<h3>绝对收敛与条件收敛</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 两种收敛 <em>ABSOLUTE / CONDITIONAL</em></div>
+  <p>若 $\sum|a_n|$ 收敛，称 $\sum a_n$ <strong>绝对收敛</strong>（absolutely convergent）。若 $\sum a_n$ 收敛但 $\sum|a_n|$ 发散，称 $\sum a_n$ <strong>条件收敛</strong>（conditionally convergent）。</p>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · 绝对收敛蕴含收敛 <em>ABSOLUTE ⇒ CONVERGENT</em></div>
+  <p>若 $\sum|a_n|$ 收敛，则 $\sum a_n$ 收敛。</p>
+  <div class="proof">
+    <p>任给 $\varepsilon&gt;0$。由 $\sum|a_n|$ 收敛，其部分和是 Cauchy 列，故存在 $N$，使 $n&gt;m&gt;N$ 时 $\sum_{k=m}^{n}|a_k|&lt;\varepsilon$。于是</p>
+    <script type="text/x-tex" data-display="1">\left|\sum_{k=m}^{n}a_k\right|\le\sum_{k=m}^{n}|a_k|<\varepsilon,</script>
+    <p>即 $\sum a_n$ 的部分和也是 Cauchy 列，故收敛。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>于是 $\sum(-1)^{n-1}/n$ 是条件收敛的：它本身由 Leibniz 收敛，但取绝对值后是调和级数，发散。<strong>它是收敛的，但"收敛得很勉强"</strong>——勉强到换一个加法顺序，和就变了。</p>
+
+<h3>$\sum(-1)^{n-1}/n=\ln 2$：两种算法算同一件事</h3>
+
+<p>现在把第 2 节与本节缝起来。由几何级数，对 $|x|&lt;1$，</p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{1+x}=1-x+x^2-x^3+\cdots=\sum_{n=0}^{\infty}(-1)^nx^n.</script>
+
+<p>两边从 $0$ 积分到 $r$（$0&lt;r&lt;1$），左边由 FTC 得 $\ln(1+r)$，右边逐项积分（幂级数在收敛半径内可以逐项积分，第 6 节会正式说）：</p>
+
+<script type="text/x-tex" data-display="1">\ln(1+r)=\sum_{n=0}^{\infty}(-1)^n\frac{r^{n+1}}{n+1}=\sum_{m=1}^{\infty}(-1)^{m-1}\frac{r^m}{m}.</script>
+
+<p>现在令 $r\to1^-$。左边 $\to\ln2$。右边在 $r=1$ 处正好是交错调和级数，它由 Leibniz 收敛；由 <strong>Abel 定理</strong>（若 $\sum a_n$ 收敛，则 $\lim_{r\to1^-}\sum a_nr^n=\sum a_n$），右边的极限等于 $r=1$ 处的和。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ln 2=1-\frac12+\frac13-\frac14+\cdots=\sum_{n=1}^{\infty}\frac{(-1)^{n-1}}{n}</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>这个等式有两个读法。<strong>分析学的读法</strong>：它把 $\ln2$ 与一个纯算术的级数连起来。$\ln2$ 是一个积分（面积），而右边是一串分数——这是"两种完全不同的算法算出同一个数"的又一次。<strong>工程的读法</strong>：它给了一个算 $\ln2$ 的算法，但收敛得极慢（要 $10^6$ 项才有 $10^{-6}$ 精度），所以真实的库不会用它。第 11 节会给出快得多的表示。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>条件收敛的级数不能随便交换顺序</div>
+  <p>有限个数的加法可以任意交换顺序，无穷级数<strong>只有绝对收敛时</strong>才可以。Riemann 证明了一个惊人的结论：<em>条件收敛的级数可以通过重排，收敛到任意指定的实数，甚至发散。</em></p>
+  <p>看一个具体的重排。把 $1-\frac12+\frac13-\frac14+\cdots$ 按"两正一负"重新分组：</p>
+  <script type="text/x-tex" data-display="1">1+\frac13-\frac12+\frac15+\frac17-\frac14+\frac19+\frac1{11}-\frac16+\cdots</script>
+  <p>每一组里取两个正项、一个负项。数值上它的和约为 $1.03972$，而 $\frac32\ln2\approx1.03972$——<strong>恰好是原来的 $1.5$ 倍。</strong>同样的项，不同的顺序，不同的和。</p>
+  <p>为什么会这样？因为正项之和与负项之和<em>各自都发散到无穷</em>。于是你可以"按任意速度"从两边取，正负相抵的速度由你控制，极限也由你控制。绝对收敛的级数没有这个自由度——正负两边的"资源"都是有限的。</p>
+  <p><strong>工程含义：</strong>浮点求和的舍入误差、并行求和的归约顺序，只有在绝对收敛时才是"安全的"。对条件收敛的级数，不同的求和顺序会给出不同的答案，而且差异不是舍入误差级别，是<em>数学级别</em>的。这是数值库宁可牺牲速度也要用"成对求和"或 Kahan 求和的原因之一。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>幂级数：一族多项式与一个函数</h2>
+
+<h3>把 $x$ 当成变量</h3>
+
+<p>到目前为止，级数的项都是数。现在换一个视角：让每一项都带上 $x$ 的幂。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 幂级数 <em>POWER SERIES</em></div>
+  <p>形如</p>
+  <script type="text/x-tex" data-display="1">\sum_{n=0}^{\infty}c_n(x-a)^n=c_0+c_1(x-a)+c_2(x-a)^2+\cdots</script>
+  <p>的级数称为<strong>幂级数</strong>，$a$ 称为<strong>展开中心</strong>，$c_n$ 称为系数。</p>
+</div>
+
+<p>对每个固定的 $x$，它是一个普通级数，可能收敛也可能发散。所有使它收敛的 $x$ 组成一个集合，叫<strong>收敛域</strong>。幂级数的收敛域有一个极其规整的形状。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 收敛半径 <em>RADIUS OF CONVERGENCE</em></div>
+  <p>对幂级数 $\sum c_n(x-a)^n$，存在唯一的 $R\in[0,+\infty]$（称为<strong>收敛半径</strong>），使得</p>
+  <ul style="margin:.4rem 0">
+    <li>$|x-a|&lt;R$ 时，级数<strong>绝对收敛</strong>；</li>
+    <li>$|x-a|&gt;R$ 时，级数<strong>发散</strong>；</li>
+    <li>$|x-a|=R$（两个端点）时，<strong>无法一概而论</strong>，必须单独检查。</li>
+  </ul>
+  <p>若极限存在，半径可用<strong>比值公式</strong>求：$R=\displaystyle\lim_{n\to\infty}\left|\frac{c_n}{c_{n+1}}\right|$。</p>
+</div>
+
+<p>证明的思路很朴素：把比值判别法用在 $u_n=c_n(x-a)^n$ 上，相邻项之比是</p>
+
+<script type="text/x-tex" data-display="1">\left|\frac{u_{n+1}}{u_n}\right|=\left|\frac{c_{n+1}}{c_n}\right|\cdot|x-a|.</script>
+
+<p>要求它 $&lt;1$，等价于 $|x-a|&lt;\left|\frac{c_n}{c_{n+1}}\right|$。所以"收敛的门槛"是一个固定的距离 $R$——这是幂级数特有的规整性，一般级数没有。<strong>收敛半径只由系数决定，与 $x$ 无关。</strong></p>
+
+<p>三个例子，覆盖三种命运：</p>
+
+<table>
+  <thead><tr><th style="width:34%">幂级数</th><th style="width:18%">收敛半径</th><th>收敛域</th></tr></thead>
+  <tbody>
+    <tr><td>$\sum \frac{x^n}{n!}$</td><td>$R=\infty$</td><td>整条实轴</td></tr>
+    <tr><td>$\sum n!\,x^n$</td><td>$R=0$</td><td>只有 $x=0$</td></tr>
+    <tr><td>$\sum \frac{x^n}{n}$</td><td>$R=1$</td><td>$[-1,1)$</td></tr>
+  </tbody>
+</table>
+
+<p>第三个例子把"端点要单独检查"演了一遍：$x=1$ 时是调和级数，发散；$x=-1$ 时是交错调和级数，收敛。同一个半径，两个端点命运相反。<strong>半径管的是"内部"，端点管的是"边界"，两件事必须分开做。</strong></p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.2,3.2], "y":[0,1], "w":560, "h":150, "grid":0, "axis":0,
+  "title":"收敛区间：以 a 为心、R 为半径的开区间，内部绝对收敛，外部发散",
+  "series":[
+    {"seg":[[-2,0.5],[2,0.5]], "color":"indigo", "width":4},
+    {"seg":[[-3.2,0.5],[-2,0.5]], "color":"crimson", "width":1.6, "dash":1},
+    {"seg":[[2,0.5],[3.2,0.5]], "color":"crimson", "width":1.6, "dash":1},
+    {"points":[[-2,0.5],[2,0.5]], "mark":"open", "color":"indigo", "size":6},
+    {"points":[[0,0.5]], "mark":"dot", "color":"teal", "size":4.5},
+    {"text":[0,0.8,"|x − a| < R：绝对收敛"], "color":"indigo", "size":11},
+    {"text":[-2,0.27,"a−R"], "color":"muted", "size":10.5},
+    {"text":[0,0.27,"a"], "color":"muted", "size":10.5},
+    {"text":[2,0.27,"a+R"], "color":"muted", "size":10.5},
+    {"text":[-2.6,0.68,"发散"], "color":"crimson", "size":10.5},
+    {"text":[2.6,0.68,"发散"], "color":"crimson", "size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">实线上的开区间 $(-R,R)$ 是"保证收敛"的区域；两个端点画成空心圆，表示<strong>尚未判定</strong>——它可能收敛（此时区间变成闭的或半开的），也可能发散。</p>
+    <p>这就是为什么上表第三个例子写成 $[-1,1)$：它不是开区间也不是闭区间，而是一个"半开"的收敛域。工程上做级数展开时，先算 $R$，再单独验证端点，是固定流程。</p>
+  </div>
+</div>
+
+<h3>逐项求导与逐项积分</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 幂级数的分析性质 <em>TERM-BY-TERM</em></div>
+  <p>设 $\sum c_n(x-a)^n$ 的收敛半径为 $R&gt;0$。则在开区间 $(a-R,a+R)$ 内，幂级数定义的函数 $f(x)$ 可导，且可以逐项求导与逐项积分，收敛半径不变：</p>
+  <script type="text/x-tex" data-display="1">f'(x)=\sum_{n=1}^{\infty}n\,c_n(x-a)^{n-1},\qquad \int_a^x f(t)\,\mathrm{d}t=\sum_{n=0}^{\infty}\frac{c_n}{n+1}(x-a)^{n+1}.</script>
+</div>
+
+<p>这条定理是幂级数"好用"的全部原因。它说：<strong>在收敛区间内部，你可以像对待一个普通多项式那样对待一个无穷级数</strong>——求导、积分、代换，都不需要额外许可。这是 u04 的求导法则与 u05 的积分法则第一次被合法地用在"无限的物体"上。</p>
+
+<p>为什么可以？证明的要点是：幂级数在任意闭子区间 $[a-\rho,a+\rho]$（$\rho&lt;R$）上<strong>一致收敛</strong>；一致收敛的极限可以与积分交换次序，也可以与求导交换次序。这两个交换定理是分析学里最值钱的技术工具，这里只作引用，不展开。</p>
+
+<h3>万物之源：$\dfrac{1}{1-x}$</h3>
+
+<p>几乎所有的泰勒展开都能从几何级数推出来。这个"母级数"是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{1}{1-x}=1+x+x^2+x^3+\cdots=\sum_{n=0}^{\infty}x^n,\qquad |x|<1</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>对它做三件事，就得到三个新级数。</p>
+
+<p><strong>求导一次：</strong></p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{(1-x)^2}=\sum_{n=1}^{\infty}n\,x^{n-1}=1+2x+3x^2+\cdots,\qquad |x|<1.</script>
+
+<p>两边乘 $x$：$\displaystyle\sum_{n=1}^{\infty}n x^n=\frac{x}{(1-x)^2}$。代 $x=\frac12$：</p>
+
+<script type="text/x-tex" data-display="1">\sum_{n=1}^{\infty}\frac{n}{2^n}=\frac{1/2}{(1/2)^2}=2.</script>
+
+<p>再求导一次可得 $\sum n^2x^n=\dfrac{x(1+x)}{(1-x)^3}$，代 $x=\frac12$ 得 $\sum n^2/2^n=6$。这类"带着 $n$ 的幂次"的级数，全部靠求导解决。</p>
+
+<p><strong>积分一次：</strong></p>
+
+<script type="text/x-tex" data-display="1">\int_0^x\frac{\mathrm{d}t}{1-t}=-\ln(1-x)=\sum_{n=0}^{\infty}\frac{x^{n+1}}{n+1}=\sum_{m=1}^{\infty}\frac{x^m}{m},\qquad |x|<1.</script>
+
+<p>于是 $\ln(1+x)=\displaystyle\sum_{m=1}^{\infty}(-1)^{m-1}\frac{x^m}{m}$，这正是第 5 节推导 $\ln2$ 用的那条。</p>
+
+<p><strong>把 $x$ 换成 $-x^2$：</strong></p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{1+x^2}=\sum_{n=0}^{\infty}(-1)^nx^{2n},\qquad \arctan x=\sum_{n=0}^{\infty}(-1)^n\frac{x^{2n+1}}{2n+1},\qquad |x|<1.</script>
+
+<p>这个 $\arctan$ 的级数不是装饰品。第 8 节算 $\pi$ 的快速公式，就靠它。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>收敛半径不变，不等于收敛域不变</div>
+  <p>逐项求导可能<strong>破坏端点的收敛性</strong>。看 $\sum x^n/n$：半径 $1$，在 $x=-1$ 收敛。求导得 $\sum x^{n-1}=\sum x^m$，它在 $x=-1$ 处发散（项不趋于零）。</p>
+  <p>反过来，逐项积分可能<strong>修复</strong>端点。$\sum x^n$ 在 $x=-1$ 发散，积分后得到 $\sum x^{n+1}/(n+1)$，在 $x=-1$ 收敛。</p>
+  <p>所以"半径不变"只保证开区间内部的性质，端点永远要单独检查、单独声明。<strong>工程上的对应物是：一个算法在内部稳定，不代表它在边界条件下稳定。</strong></p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>泰勒级数：用多项式复制函数</h2>
+
+<h3>从泰勒公式到泰勒级数</h3>
+
+<p>u04 讲过泰勒公式：若 $f$ 在 $a$ 附近有 $n+1$ 阶导数，则</p>
+
+<script type="text/x-tex" data-display="1">f(x)=\sum_{k=0}^{n}\frac{f^{(k)}(a)}{k!}(x-a)^k+R_n(x),</script>
+
+<p>其中 $R_n$ 是余项。这个公式说的是"用 $n$ 次多项式近似 $f$，误差是 $R_n$"。现在做一个自然的动作：<strong>让 $n\to\infty$</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 泰勒级数 <em>TAYLOR SERIES</em></div>
+  <p>设 $f$ 在 $a$ 处有任意阶导数。称幂级数</p>
+  <script type="text/x-tex" data-display="1">\sum_{k=0}^{\infty}\frac{f^{(k)}(a)}{k!}(x-a)^k</script>
+  <p>为 $f$ 在 $a$ 处的<strong>泰勒级数</strong>。$a=0$ 时称为<strong>麦克劳林级数</strong>（Maclaurin series）。</p>
+  <p>若在某个区间上 $R_n(x)\to0$，则泰勒级数在该区间上收敛到 $f$，此时称 $f$ 在 $a$ 处<strong>解析</strong>（analytic）。</p>
+</div>
+
+<p>这里有一个容易被忽略的差别：<strong>"泰勒级数存在"与"泰勒级数收敛到 $f$"是两件事。</strong>前者只需要 $f$ 在 $a$ 处有无穷多阶导数（写出系数即可），后者要求余项趋于零。本节的最后一个警告块会给出一个反例：一个函数在 $0$ 处的所有导数都是 $0$，于是它的泰勒级数是 $0$，可它本身不是 $0$。</p>
+
+<h3>五个必须背下来的展开</h3>
+
+<p>下面这张表是本单元的"乘法口诀"。它们的推导都只用两件事：$e^x$、$\sin$、$\cos$ 在 $0$ 处的高阶导数循环，以及几何级数的积分。</p>
+
+<table>
+  <thead><tr><th style="width:30%">函数</th><th>展开式</th><th style="width:16%">收敛半径</th></tr></thead>
+  <tbody>
+    <tr><td>$e^x$</td><td>$\displaystyle\sum_{n=0}^{\infty}\frac{x^n}{n!}=1+x+\frac{x^2}{2!}+\frac{x^3}{3!}+\cdots$</td><td>$R=\infty$</td></tr>
+    <tr><td>$\sin x$</td><td>$\displaystyle\sum_{n=0}^{\infty}\frac{(-1)^nx^{2n+1}}{(2n+1)!}=x-\frac{x^3}{3!}+\frac{x^5}{5!}-\cdots$</td><td>$R=\infty$</td></tr>
+    <tr><td>$\cos x$</td><td>$\displaystyle\sum_{n=0}^{\infty}\frac{(-1)^nx^{2n}}{(2n)!}=1-\frac{x^2}{2!}+\frac{x^4}{4!}-\cdots$</td><td>$R=\infty$</td></tr>
+    <tr><td>$\ln(1+x)$</td><td>$\displaystyle\sum_{n=1}^{\infty}\frac{(-1)^{n-1}x^n}{n}=x-\frac{x^2}{2}+\frac{x^3}{3}-\cdots$</td><td>$R=1$，$x=1$ 收敛，$x=-1$ 发散</td></tr>
+    <tr><td>$(1+x)^\alpha$</td><td>$\displaystyle\sum_{n=0}^{\infty}\binom{\alpha}{n}x^n=1+\alpha x+\frac{\alpha(\alpha-1)}{2!}x^2+\cdots$</td><td>$R=1$（端点视 $\alpha$ 而定）</td></tr>
+    <tr><td>$\dfrac{1}{1-x}$</td><td>$\displaystyle\sum_{n=0}^{\infty}x^n$</td><td>$R=1$，两端点都发散</td></tr>
+    <tr><td>$\arctan x$</td><td>$\displaystyle\sum_{n=0}^{\infty}\frac{(-1)^nx^{2n+1}}{2n+1}$</td><td>$R=1$，两端点都收敛</td></tr>
+  </tbody>
+</table>
+
+<p>几条值得停下来说的：</p>
+
+<p><strong>$\sin$ 与 $\cos$ 的级数是交替的、只含奇（偶）次项。</strong>这不是巧合，而是奇偶性的翻译：$\sin$ 是奇函数，所以它的展开只能有奇次项；$\cos$ 是偶函数，只能有偶次项。而且它们恰好是 $e^x$ 的级数把符号按 $i$ 的幂重新排列的结果——这一点在第 9 节会变成欧拉公式。</p>
+
+<p><strong>$(1+x)^\alpha$ 的系数为什么是二项式系数？</strong>因为 $f^{(n)}(0)=\alpha(\alpha-1)\cdots(\alpha-n+1)$，除以 $n!$ 就是 $\binom{\alpha}{n}$。当 $\alpha$ 是正整数时，从第 $\alpha+1$ 项起系数为零，级数退化成有限的多项式——这正是二项式定理。所以$\binom{\alpha}{n}$ 是二项式定理向非整数指数的推广：$\sqrt{1+x}=(1+x)^{1/2}$ 的展开里，$\binom{1/2}{2}=\frac{(1/2)(-1/2)}{2}=-\frac18$，这解释了为什么 $\sqrt{1.1}$ 可以用一串分数逼近。</p>
+
+<p><strong>$\ln(1+x)$ 的半径只有 $1$。</strong>可 $\ln(1+x)$ 在 $x&gt;-1$ 上都是光滑的，为什么级数在 $x=2$ 处不管用？因为 $\ln(1+x)$ 在 $x=-1$ 处有一个"奇点"（趋向 $-\infty$），而幂级数的收敛半径等于"从展开中心到最近奇点的距离"。展开中心是 $0$，最近奇点在 $-1$，距离是 $1$。<strong>收敛半径不是一个分析学的小脾气，它测量的是复平面上离你最近的爆炸点有多远。</strong>这条规律在 u14 会被严格化。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-7,7], "y":[-2.4,2.4], "w":620, "h":370, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"1/3/5/7/9 阶泰勒多项式逼近 sin x：近处贴合，远处失控",
+  "series":[
+    {"fn":"sin(x)", "color":"ink", "width":3, "label":"sin x"},
+    {"fn":"x", "color":"muted", "dash":1, "label":"1 阶：x"},
+    {"fn":"x-x^3/6", "color":"gold", "label":"3 阶"},
+    {"fn":"x-x^3/6+x^5/120", "color":"teal", "label":"5 阶"},
+    {"fn":"x-x^3/6+x^5/120-x^7/5040", "color":"indigo", "label":"7 阶"},
+    {"fn":"x-x^3/6+x^5/120-x^7/5040+x^9/362880", "color":"crimson", "dash":1, "label":"9 阶"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">粗黑线是 $\sin x$。曲线从 1 阶到 9 阶逐级"贴上去"：在 $[-\pi,\pi]$ 内，每加两项，最大误差大约缩小一个数量级（以 $x=\pi$ 为例：5 阶误差约 $0.52$，7 阶约 $0.075$，9 阶约 $0.007$）。</p>
+    <p>但请盯住 $|x|&gt;4$ 的部分：9 阶多项式开始"起飞"，跑得比 $\sin$ 高得多。这不是画错了——<strong>高阶多项式在远处必然爆炸</strong>。所以所有实际实现都先做"区间缩减"，把自变量搬回 $[-\pi/4,\pi/4]$ 再用低阶多项式（第 8 节详述）。</p>
+    <p>还有一件事值得看：1 阶（虚线 $y=x$）在原点处的切线是完美的一阶近似，但它永远追不上 $\sin$ 的弯曲。<strong>泰勒展开的每一阶都在"修正曲率"，而修正的代价是更远处更大的失控。</strong></p>
+  </div>
+</div>
+
+<h3>美感时刻：级数是构造函数的手术刀</h3>
+
+<p>泰勒级数只对"解析"函数有效，而且只在展开点附近好用。那么，一个任意连续的函数呢？比如一条从台架测出来的、带着噪声的扭矩曲线，它可能连导数都不存在。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>Weierstrass 逼近定理：多项式是万能的</div>
+  <p><strong>定理（Weierstrass，1885）。</strong>设 $f$ 在闭区间 $[a,b]$ 上连续。则对任意 $\varepsilon&gt;0$，存在一个多项式 $P$，使得对一切 $x\in[a,b]$，</p>
+  <script type="text/x-tex" data-display="1">|f(x)-P(x)|<\varepsilon.</script>
+  <p>换句话说：<strong>多项式全体在连续函数空间里是稠密的。</strong>用 u02 的语言：任何一个连续函数，都可以被多项式逼近到任意精度；用工程的语言：一台只会乘加的机器，原则上能计算任何连续函数。</p>
+  <p>这个定理有一个可以写进代码的构造性证明，用的是 Bernstein 多项式：</p>
+  <script type="text/x-tex" data-display="1">B_n(x)=\sum_{k=0}^{n}f\!\left(\frac{k}{n}\right)\binom{n}{k}x^k(1-x)^{n-k}.</script>
+  <p>把它读成一个概率陈述：$\binom{n}{k}x^k(1-x)^{n-k}$ 是"抛 $n$ 次硬币、正面概率为 $x$、恰好 $k$ 次正面"的概率。于是 $B_n(x)$ 是 $f(k/n)$ 在这个分布下的<em>期望</em>。当 $n$ 大，这个分布集中在 $k/n\approx x$ 附近（大数定律），期望就趋近 $f(x)$。一个纯分析的定理，被概率论一眼看穿——这是 20 世纪数学最典型的风景。</p>
+  <p><strong>美在哪：</strong>多项式是数学里最"笨"的函数，它没有周期、没有奇点、没有渐近线，只有加法和乘法。可它的全体却能模仿一切连续的东西。这意味着"表达能力"与"语法复杂度"是两件事——最简单的语法，配上足够多的项，就能表达最复杂的形状。<em>这正是级数的全部野心：把一个函数拆成一串可以计算的碎片。</em></p>
+  <p>但请注意这个定理<strong>没有说</strong>"用泰勒级数就能逼近"。它只保证<em>存在</em>某个多项式。泰勒级数是一种特定的、由导数决定的选取方式；Weierstrass 说的是"总能找到"，不承诺"泰勒的那一串就是对的"。这两者的差别，就是下一段警告的内容。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>光滑不等于解析</div>
+  <p>考虑</p>
+  <script type="text/x-tex" data-display="1">f(x)=\begin{cases}e^{-1/x^2}, & x\ne0\\ 0, & x=0\end{cases}</script>
+  <p>这个函数在 $0$ 处<strong>无穷次可导</strong>，而且 $f^{(n)}(0)=0$ 对一切 $n$ 成立。为什么？因为 $e^{-1/x^2}$ 趋于 $0$ 的速度比任何多项式都快（u03 的"无穷小的阶"），所以每一个差商都被压到 $0$。</p>
+  <p>于是它在 $0$ 处的泰勒级数是</p>
+  <script type="text/x-tex" data-display="1">0+0\cdot x+0\cdot x^2+\cdots=0.</script>
+  <p>这个级数的收敛半径是 $\infty$，它处处收敛——可它收敛到的函数是常数 $0$，而 $f(x)&gt;0$ 对一切 $x\ne0$ 成立。泰勒级数<strong>存在、收敛、但不收敛到 $f$</strong>。</p>
+  <p>所以"$C^\infty$"（无穷次可导）比"解析"弱。工程上的教训是：当你把一条实测曲线做多项式拟合时，拟合得好不好，取决于你选的基与数据，而不取决于"函数有多光滑"。泰勒展开只是众多选择中的一种，而且它只关心展开点附近的局部信息。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>用级数算数：$\sin 1$、$\pi$ 与误差界</h2>
+
+<h3>工具箱：两个误差界</h3>
+
+<p>用级数做数值计算，核心不是"把级数写出来"，而是<strong>知道加到第几项可以停</strong>。这一节只用两个界。</p>
+
+<div class="theorem">
+  <div class="head">工具 · 两个误差界 <em>ERROR BOUNDS</em></div>
+  <p><strong>（一）交错级数界。</strong>若 $b_n$ 单调递减到 $0$，$S=\sum(-1)^{n-1}b_n$，则</p>
+  <script type="text/x-tex" data-display="1">|S-S_N|\le b_{N+1}.</script>
+  <p><strong>（二）Lagrange 余项界。</strong>若 $|f^{(n+1)}|\le M$ 在 $a$ 与 $x$ 之间成立，则</p>
+  <script type="text/x-tex" data-display="1">|R_n(x)|\le\frac{M}{(n+1)!}|x-a|^{n+1}.</script>
+</div>
+
+<p>第一条是第 5 节的直接引用。第二条是 u04 的泰勒公式的余项估计。两条界有一个共同的精神：<strong>误差被"第一个被丢掉的项"控制</strong>。这也解释了为什么级数计算如此可靠——你不需要相信任何近似，你只需要算一下下一项有多大。</p>
+
+<h3>算 $\sin 1$：四行就够</h3>
+
+<p>把 $x=1$ 代进 $\sin$ 的级数，得到一个交错级数，项是 $1/(2n+1)!$，单调递减到 $0$。于是交错级数界直接可用。</p>
+
+<table>
+  <thead><tr><th class="num">项数 $N$</th><th class="num">部分和 $S_N$</th><th class="num">实际误差</th><th class="num">界 $b_{N+1}$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td class="num">1.000000000000</td><td class="num">$1.585\times10^{-1}$</td><td class="num">$1.667\times10^{-1}$</td></tr>
+    <tr><td class="num">2</td><td class="num">0.833333333333</td><td class="num">$8.138\times10^{-3}$</td><td class="num">$8.333\times10^{-3}$</td></tr>
+    <tr><td class="num">3</td><td class="num">0.841666666667</td><td class="num">$1.957\times10^{-4}$</td><td class="num">$1.984\times10^{-4}$</td></tr>
+    <tr><td class="num">4</td><td class="num">0.841468253968</td><td class="num">$2.731\times10^{-6}$</td><td class="num">$2.756\times10^{-6}$</td></tr>
+    <tr><td class="num">5</td><td class="num">0.841471009700</td><td class="num">$2.489\times10^{-8}$</td><td class="num">$2.505\times10^{-8}$</td></tr>
+    <tr><td class="num">6</td><td class="num">0.841470984648</td><td class="num">$1.598\times10^{-10}$</td><td class="num">$1.606\times10^{-10}$</td></tr>
+  </tbody>
+</table>
+
+<p>真值是 $\sin 1=0.8414709848078965\ldots$。看第三列与第四列：<strong>界总是比实际误差略大一点点，而且几乎贴着它</strong>。这是因为交错级数的真值就夹在相邻两个部分和之间，误差大约是下一项的一半再少一点。这就是为什么交错级数是数值计算里最"讲理"的级数。</p>
+
+<p>实用结论：<strong>4 项就到 $2.7\times10^{-6}$，6 项就到 $1.6\times10^{-10}$。</strong>双精度浮点只有约 $10^{-16}$ 的分辨率，而 $19!&gt;10^{17}$，所以 $e^x$ 在 $|x|\le1$ 上只需要 20 项以内就能算到机器精度。这就是为什么"无穷级数"在工程里从来不是"无穷"——它总是一个十项以内的多项式。</p>
+
+<h3>算 $\pi$：一个美丽但没用的公式，和一个丑陋但飞快的公式</h3>
+
+<p>从 $\arctan 1=\pi/4$ 与 $\arctan$ 的级数，立刻得到 Leibniz 公式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\pi}{4}=1-\frac13+\frac15-\frac17+\cdots=\sum_{n=0}^{\infty}\frac{(-1)^n}{2n+1}</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>它美得不像话：$\pi$ 这个几何常数，等于一串奇数倒数交替相加。它也是交错级数，所以误差界是下一项 $1/(2N+1)$；换成 $\pi$ 本身，误差界是 $4/(2N+1)$。</p>
+
+<table>
+  <thead><tr><th class="num">项数 $N$</th><th class="num">$4S_N$</th><th class="num">实际误差</th><th class="num">误差界 $4/(2N+1)$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">100</td><td class="num">3.131592903559</td><td class="num">$1.0\times10^{-2}$</td><td class="num">$2.0\times10^{-2}$</td></tr>
+    <tr><td class="num">1000</td><td class="num">3.140592653840</td><td class="num">$1.0\times10^{-3}$</td><td class="num">$2.0\times10^{-3}$</td></tr>
+    <tr><td class="num">20000</td><td class="num">3.141542653590</td><td class="num">$5.0\times10^{-5}$</td><td class="num">$1.0\times10^{-4}$</td></tr>
+  </tbody>
+</table>
+
+<p>看清楚这个速度：<strong>每多算 $10$ 倍项，误差只降到 $1/10$。</strong>要 $10^{-4}$ 的精度需要约两万项；要 $10^{-8}$ 就需要约两亿项。这不是公式错了，而是 $1/(2n+1)$ 衰减得太慢——它和调和级数是同一个量级。</p>
+
+<p>于是工程师换了一个公式。Machin（1706）发现</p>
+
+<script type="text/x-tex" data-display="1">\pi=16\arctan\frac15-4\arctan\frac1{239},</script>
+
+<p>而 $\arctan x$ 的级数在 $x=1/5$ 时，项按 $1/25$ 的比例衰减。每多一项，精度提高约 $1.4$ 个十进制位。</p>
+
+<table>
+  <thead><tr><th class="num">每个 $\arctan$ 取几项</th><th class="num">$\pi$ 的近似</th><th class="num">误差</th></tr></thead>
+  <tbody>
+    <tr><td class="num">3</td><td class="num">3.1416210293250346</td><td class="num">$2.8\times10^{-5}$</td></tr>
+    <tr><td class="num">5</td><td class="num">3.1415926824043994</td><td class="num">$2.9\times10^{-8}$</td></tr>
+    <tr><td class="num">6</td><td class="num">3.1415926526153086</td><td class="num">$9.7\times10^{-10}$</td></tr>
+  </tbody>
+</table>
+
+<p><strong>五个项对两万项。</strong>同样是 $\pi$，同样是交错级数，同样有误差界，可计算量的差距是四千倍。差别不在"级数"这个概念上，而在<em>你把 $\pi$ 表示成了哪个级数</em>。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这是全单元最重要的一条工程洞见</div>
+  <p>一个数的级数表示不是唯一的。Leibniz 公式和 Machin 公式算的是同一个 $\pi$，但前者要 $O(N)$ 项才能得到 $N$ 位精度，后者只要 $O(\log N)$ 项（因为每项贡献固定的位数）。</p>
+  <p>这就是"算法复杂度"与"数学表示"的第一次正面相遇：<strong>你选的表示，决定了你的算法。</strong>第 11 节会把这件事说成一般理论（大 $O$），但它的种子在这里。</p>
+</div>
+
+<h3>工程落点：ECU 里的定点 $\sin$</h3>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 5 阶多项式、Q15 定点、误差预算</div>
+  <p><strong>需求：</strong>某电机控制器要在 Cortex-M0（无 FPU、无硬件除法）上算 $\sin\theta$，$\theta\in[0,2\pi)$，精度要求 $10^{-4}$，控制周期 $100\ \mu\text{s}$。</p>
+  <p><strong>第一步：区间缩减。</strong>先把 $\theta$ 归约到 $[-\pi/4,\pi/4]$。用整数运算求 $q=\lfloor\theta/(\pi/2)\rfloor\bmod 4$，然后按象限用对称性：第 1、3 象限算 $\sin$，第 2、4 象限算 $\cos$（即 $\sin(\pi/2-\cdot)$），再按 $q$ 查一张 4 项的符号表翻转。这一步把误差问题的定义域从 $[-\pi/2,\pi/2]$ 缩小到 $[-\pi/4,\pi/4]$——<strong>这是整个方案里最关键的一步，而它一行多项式都没有。</strong></p>
+  <p><strong>第二步：5 阶多项式。</strong>在 $[-\pi/4,\pi/4]$ 上取</p>
+  <script type="text/x-tex" data-display="1">\sin x\approx x-\frac{x^3}{6}+\frac{x^5}{120},</script>
+  <p>写成 Horner 形式 $x\left(1+x^2\left(-\frac16+\frac{x^2}{120}\right)\right)$，只需 4 次乘法、2 次加法。系数用 Q15 定点存：$1\to32768$，$-1/6\to-5461$，$1/120\to273$。</p>
+  <p><strong>第三步：误差预算。</strong></p>
+  <ul style="margin:.4rem 0">
+    <li><strong>截断误差：</strong>由 Lagrange 余项，$|R_5|\le\dfrac{(\pi/4)^7}{7!}=3.66\times10^{-5}$。实测最大误差 $3.63\times10^{-5}$，界是紧的。</li>
+    <li><strong>系数量化误差：</strong>Q15 的分辨率是 $2^{-15}=3.05\times10^{-5}$。系数误差乘上 $x^3$（$\le0.484$）与 $x^5$（$\le0.184$），合计约 $2\times10^{-5}$。</li>
+    <li><strong>合计：</strong>约 $5.7\times10^{-5}&lt;10^{-4}$，预算通过，余量约 40%。</li>
+  </ul>
+  <p><strong>对照方案：查表 + 线性插值。</strong>若用 256 项表（$2\pi/256$ 的步长，1 KB Flash），线性插值的误差约 $\dfrac{(\Delta\theta)^2}{8}\max|\sin''|=\dfrac{(0.0245)^2}{8}=7.5\times10^{-5}$。也能过关，但要 1 KB 表和一次索引。多项式方案不要表、不要分支预测、代码不到 100 字节。</p>
+  <p><strong>关键警告：</strong>如果把同一个 5 阶多项式直接用在 $[-\pi/2,\pi/2]$ 上，最大误差是 $4.5\times10^{-3}$——<strong>超出预算 45 倍。</strong>同一个多项式、同一批系数，只因为定义域大了一倍，误差就大了一百多倍。这就是为什么所有定点数学库都把"区间缩减"写在多项式之前。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>欧拉公式：指数与旋转是同一件事</h2>
+
+<h3>先问一个"非法"的问题</h3>
+
+<p>我们一直在写 $e^x$，其中 $x$ 是实数。现在问：$e^{i\theta}$ 是什么？</p>
+
+<p>这个问题乍看没有意义。"$e$ 自乘 $i\theta$ 次"——$i\theta$ 不是一个可以数数的次数。$e^2$ 是 $e\cdot e$，$e^{1/2}$ 是开方，$e^{-3}$ 是倒数，可 $e^{i}$ 呢？</p>
+
+<p>唯一合法的入口是级数。因为 $e^x$ 的幂级数只用到加法与乘法，而复数对加法与乘法是封闭的。所以把 $i\theta$ 代进去，不是"推广"，而是<strong>唯一不破坏已有规则的选择</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 复指数 <em>COMPLEX EXPONENTIAL</em></div>
+  <p>对复数 $z$，定义</p>
+  <script type="text/x-tex" data-display="1">e^z:=\sum_{n=0}^{\infty}\frac{z^n}{n!}.</script>
+  <p>这个级数对一切 $z\in\mathbb{C}$ 绝对收敛（因为 $\sum|z|^n/n!$ 收敛），所以定义是合法的。</p>
+</div>
+
+<p>现在把 $z=i\theta$ 代进去，做一次纯代数的手术。关键是 $i$ 的幂以 $4$ 为周期：</p>
+
+<script type="text/x-tex" data-display="1">i^0=1,\qquad i^1=i,\qquad i^2=-1,\qquad i^3=-i,\qquad i^4=1,\qquad\ldots</script>
+
+<p>所以级数的项会按 $n$ 的奇偶分成两组：偶次项的系数是实数 $(-1)^k$，奇次项的系数是纯虚数 $i(-1)^k$。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 欧拉公式 <em>EULER'S FORMULA</em></div>
+  <p>对一切实数 $\theta$，</p>
+  <script type="text/x-tex" data-display="1">e^{i\theta}=\cos\theta+i\sin\theta.</script>
+  <div class="proof">
+    <p>由定义，并利用绝对收敛级数可以任意分组（重排不变）：</p>
+    <script type="text/x-tex" data-display="1">\begin{aligned}
+    e^{i\theta}&=\sum_{n=0}^{\infty}\frac{(i\theta)^n}{n!}\\
+    &=\sum_{k=0}^{\infty}\frac{(i\theta)^{2k}}{(2k)!}+\sum_{k=0}^{\infty}\frac{(i\theta)^{2k+1}}{(2k+1)!}\\
+    &=\sum_{k=0}^{\infty}\frac{(-1)^k\theta^{2k}}{(2k)!}+i\sum_{k=0}^{\infty}\frac{(-1)^k\theta^{2k+1}}{(2k+1)!}\\
+    &=\cos\theta+i\sin\theta.
+    \end{aligned}</script>
+    <p>最后一步用了 $\cos$ 与 $\sin$ 的麦克劳林级数（第 7 节的表）。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明值得再看一遍，因为它<strong>没有用任何关于复数的"几何直觉"</strong>。它只做了三件事：把 $i\theta$ 代入级数、按 $i$ 的周期分组、认出两组分别是 $\cos$ 与 $\sin$ 的级数。整个推导是代数的，没有一个字提到"平面"或"角度"。</p>
+
+<p>而正是这种"纯代数"让它如此有力：几何结论被代数证明了。现在令 $\theta=\pi$。由 $\cos\pi=-1$、$\sin\pi=0$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">e^{i\pi}=\cos\pi+i\sin\pi=-1\qquad\implies\qquad e^{i\pi}+1=0</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>这就是那个被誉为"最美公式"的等式。下一小节我们来认真谈"美"这个字——因为通常的赞美是错的。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.47,1.47], "y":[-1.35,1.35], "w":460, "h":420, "grid":1,
+  "xlabel":"Re", "ylabel":"Im", "title":"e^(iθ) 在单位圆上：实部 = cos θ，虚部 = sin θ",
+  "series":[
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"teal", "width":2.2},
+    {"param":["0.32*cos(t)","0.32*sin(t)",0,2.0944], "color":"gold", "width":1.6},
+    {"arrow":[0,0,-0.5,0.866], "color":"crimson", "width":2},
+    {"seg":[[-0.5,0.866],[-0.5,0]], "color":"muted", "dash":1, "width":1.2},
+    {"seg":[[-0.5,0.866],[0,0.866]], "color":"muted", "dash":1, "width":1.2},
+    {"points":[[1,0],[-1,0],[0,1],[0,-1]], "mark":"dot", "color":"ink", "size":3.5},
+    {"text":[-0.76,0.99,"z = e^(iθ)"], "color":"crimson", "size":11.5},
+    {"text":[0.24,0.19,"θ"], "color":"gold", "size":12},
+    {"text":[-0.5,-0.14,"cos θ"], "color":"muted", "size":10.5},
+    {"text":[-0.25,0.95,"sin θ"], "color":"muted", "size":10.5},
+    {"text":[1.07,-0.13,"1"], "color":"ink", "size":11},
+    {"text":[-1.07,-0.13,"−1"], "color":"ink", "size":11},
+    {"text":[0.1,1.04,"i"], "color":"ink", "size":11},
+    {"text":[0.12,-1.1,"−i"], "color":"ink", "size":11},
+    {"text":[-1.04,-0.34,"e^(iπ) = −1"], "color":"ink", "size":10}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">青色是单位圆 $|z|=1$。红色箭头是 $z=e^{i\theta}$，这里取 $\theta=2\pi/3=120^\circ$。它的<strong>实部</strong>（投影到水平轴，虚线）是 $\cos\theta=-0.5$，<strong>虚部</strong>（投影到竖直轴，虚线）是 $\sin\theta=0.866$。</p>
+    <p>这张图说明了一件比公式更强的事：<em>$\cos$ 与 $\sin$ 不是两个独立的函数，它们是同一个点在两条轴上的两个影子。</em></p>
+    <p>当 $\theta$ 从 $0$ 走到 $\pi$，点沿上半圆走到 $(-1,0)$——这就是 $e^{i\pi}=-1$。当 $\theta$ 走到 $2\pi$，它回到起点：$e^{2\pi i}=1$。<strong>所以"指数函数"在虚轴上不增长，它只是转圈。</strong></p>
+  </div>
+</div>
+
+<h3>为什么它美：不是五个常数，是两条曲线的同一条骨架</h3>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪</div>
+  <p>最常见的赞美是："$e^{i\pi}+1=0$ 把 $e,i,\pi,1,0$ 五个最基本的常数放在了一个等式里，还用了加、乘、幂三种运算。" 这个说法是<strong>错的</strong>，至少是浅的。因为只要你愿意，你可以把任何常数塞进一个恒等式——符号的堆积本身不构成任何洞察。</p>
+  <p>真正的意外在这里：$e^{i\theta}$ 这个对象，在被定义之前，就已经被两股完全不同的力量拉扯。<strong>一股是指数的</strong>——每一步按固定比例增长，是"复利"、"衰变"、"人口"的形状；<strong>另一股是三角的</strong>——绕圈、往复、振动，是"钟摆"、"交流电"、"声波"的形状。这两件事在中学课本里属于两个不同的章节，用的是两套完全不同的公式。</p>
+  <p>级数把它们摊开在同一张纸上。$e^{i\theta}$ 的偶次项（$i$ 的偶次幂是实数）<em>自动</em>排成 $\cos$ 的级数，奇次项<em>自动</em>排成 $\sin$ 的级数。没有人为安排，没有事后凑配——只是 $i^2=-1$ 这一个条件，就把它们分好了类。<strong>这不是"指数恰好也能表示旋转"，而是"指数与旋转是同一个复值函数的实部与虚部"。</strong>我们之所以在实数世界里觉得它们不同，是因为我们只看到了这个函数的两个投影。</p>
+  <p>这个统一立刻带来三个"免费"的推论。</p>
+  <p><strong>其一，模长恒为 $1$。</strong>由 $\cos^2\theta+\sin^2\theta=1$ 得 $|e^{i\theta}|=1$。也可由指数律：$e^{i\theta}\cdot e^{-i\theta}=e^{0}=1$，而 $e^{-i\theta}$ 是 $e^{i\theta}$ 的共轭，故模长平方为 $1$。翻译成几何：<em>旋转不改变长度</em>。翻译成工程：一个纯虚的指数 $e^{i\omega t}$ 只振荡、不衰减；要衰减，必须给指数一个<strong>负实部</strong>。</p>
+  <p><strong>其二，乘法就是旋转的加法。</strong>由级数（绝对收敛级数的 Cauchy 乘积）可证 $e^{i\alpha}e^{i\beta}=e^{i(\alpha+\beta)}$。这不是"指数律的又一次应用"，而是"两个旋转叠加等于转角相加"。于是 de Moivre 公式 $(\cos\theta+i\sin\theta)^n=\cos n\theta+i\sin n\theta$ 只是它取 $n$ 次幂的特例；而 $\cos$ 与 $\sin$ 的和角公式，也只是把 $e^{i(\alpha+\beta)}$ 拆开再对比实虚部。</p>
+  <p><strong>其三，求导就是乘以 $i$。</strong></p>
+  <script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}\theta}e^{i\theta}=i\,e^{i\theta}.</script>
+  <p>乘以 $i$ 在复平面上就是逆时针转 $90^\circ$。所以这句话的几何翻译是：<strong>匀速圆周运动的速度，永远垂直于它的位置向量。</strong>你在物理课上背过的这个结论，在这里是一行代数。而"复指数求导后还是复指数"这件事，正是 u12 里线性微分方程的解法之所以能写成 $e^{\lambda t}$ 的根本原因。</p>
+  <p>所以 $e^{i\pi}+1=0$ 的美，不是"五个符号凑在一起"的美，而是<strong>"一个恒等式在 $\theta=\pi$ 处的一个快照"</strong>的美。它之所以震撼，是因为它让你第一次看见：原来"增长"与"旋转"从来不是两件事。</p>
+</div>
+
+<h3>这条恒等式是后面所有"频域"技术的语法</h3>
+
+<p>把指数写成 $s=\sigma+i\omega$，则</p>
+
+<script type="text/x-tex" data-display="1">e^{st}=e^{(\sigma+i\omega)t}=e^{\sigma t}\cdot e^{i\omega t}.</script>
+
+<p>这个分解是全站后面所有内容的地图：<strong>$e^{\sigma t}$ 管"增长或衰减"，$e^{i\omega t}$ 管"振荡"。</strong>$\sigma&gt;0$ 时信号指数增长（不稳定），$\sigma&lt;0$ 时指数衰减（稳定），$\sigma=0$ 时纯振荡（临界）。u13 的拉普拉斯变换会把 $s$ 当作复变量，而"极点实部决定稳定性"这条控制理论的核心结论，就是这句话的直接翻译。</p>
+
+<p>再看离散版本。DFT 的核是</p>
+
+<script type="text/x-tex" data-display="1">e^{-2\pi i kn/N}=\cos\frac{2\pi kn}{N}-i\sin\frac{2\pi kn}{N},</script>
+
+<p>它不过是把 $e^{i\theta}$ 在单位圆上等距取样。所以 FFT 的全部运算，本质上是"在单位圆上的一组点上，用旋转来比较信号的相位"。第 10 节的傅里叶级数，就是这件事的连续版本。</p>
+
+<h2 id="s10"><span class="num">10</span>傅里叶：把一个信号拆成纯音</h2>
+
+<h3>一个和弦、一段方波、一台电机</h3>
+
+<p>按下一个钢琴键，你听到的不是一个频率，而是一组频率的叠加：基频决定音高，泛音决定音色。用示波器看一个方波，你看到的是一串直角，可它听起来像"加了料的单音"——因为它确实是一组正弦的叠加。</p>
+
+<p>傅里叶（Fourier，1807）提出了一件当时被认为荒谬的事：<strong>任何周期函数，都可以写成一串正弦与余弦的和。</strong>数学界花了整个 19 世纪才把这句话的成立条件弄清楚，而工程界在 20 世纪把它变成了所有信号处理的默认语言。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>傅里叶级数的一句话版本</div>
+  <p>把周期函数看成"函数空间里的一个向量"，把 $\sin nt$、$\cos nt$ 看成一组<strong>互相垂直的坐标轴</strong>，那么傅里叶系数就是这个向量在各条轴上的<strong>投影</strong>。</p>
+  <p>"正交"在这里不是比喻：它有一个可以计算的定义，就是内积为零。</p>
+</div>
+
+<h3>正交：让坐标互不污染</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 函数的内积与正交 <em>INNER PRODUCT</em></div>
+  <p>对 $[-\pi,\pi]$ 上的两个（平方可积）函数 $f,g$，定义内积</p>
+  <script type="text/x-tex" data-display="1">\langle f,g\rangle:=\int_{-\pi}^{\pi}f(t)g(t)\,\mathrm{d}t.</script>
+  <p>若 $\langle f,g\rangle=0$，称 $f$ 与 $g$ <strong>正交</strong>（orthogonal）。</p>
+</div>
+
+<p>这个定义与你在中学见过的向量点积是同一个东西（u07 会把它正式化）：把"求和"换成"积分"，把"第 $k$ 个分量相乘"换成"每个点上的函数值相乘"。而下面这组恒等式说明，三角函数族是一组<strong>正交基</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_{-\pi}^{\pi}\sin(mt)\sin(nt)\,\mathrm{d}t=\pi\,\delta_{mn},\qquad
+\int_{-\pi}^{\pi}\cos(mt)\cos(nt)\,\mathrm{d}t=\pi\,\delta_{mn},\qquad
+\int_{-\pi}^{\pi}\sin(mt)\cos(nt)\,\mathrm{d}t=0</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>其中 $\delta_{mn}=1$（$m=n$）或 $0$（$m\ne n$）。第一条可以用积化和差证明：$\sin m t\sin n t=\frac12[\cos(m-n)t-\cos(m+n)t]$，在整周期上积分，$\cos$ 的积分在 $m\ne n$ 时为 $0$，在 $m=n$ 时为 $\pi$。第三条来自奇函数在对称区间上积分为零。</p>
+
+<p>正交性的价值在于：<strong>它让"求系数"变成"做投影"，而投影可以用一次积分算出来。</strong>设想</p>
+
+<script type="text/x-tex" data-display="1">f(t)=\frac{a_0}{2}+\sum_{n=1}^{\infty}\big(a_n\cos nt+b_n\sin nt\big).</script>
+
+<p>两边乘以 $\cos mt$ 再积分。由正交性，右边除了一项以外全部归零：</p>
+
+<script type="text/x-tex" data-display="1">\int_{-\pi}^{\pi}f(t)\cos mt\,\mathrm{d}t=a_m\int_{-\pi}^{\pi}\cos^2mt\,\mathrm{d}t=a_m\pi.</script>
+
+<p>于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">a_n=\frac{1}{\pi}\int_{-\pi}^{\pi}f(t)\cos nt\,\mathrm{d}t,\qquad
+b_n=\frac{1}{\pi}\int_{-\pi}^{\pi}f(t)\sin nt\,\mathrm{d}t</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>这就是<strong>傅里叶系数</strong>。请体会这个推导的结构：它和"在三维空间里求一个向量在 $x$ 轴上的分量"是同一件事——只是这里的"轴"是函数，而"点积"是积分。<em>正交性保证了"取第 $n$ 个系数"不会碰到第 $m$ 个系数</em>，这就是为什么可以一个一个独立地算。</p>
+
+<h3>方波：一个可以手算的例子</h3>
+
+<p>取 $f(t)=\operatorname{sign}(\sin t)$：在 $(0,\pi)$ 上等于 $+1$，在 $(-\pi,0)$ 上等于 $-1$。这是周期 $2\pi$ 的方波。它是奇函数，所以所有 $a_n=0$。计算 $b_n$：</p>
+
+<script type="text/x-tex" data-display="1">b_n=\frac{1}{\pi}\int_{-\pi}^{\pi}f(t)\sin nt\,\mathrm{d}t=\frac{2}{\pi}\int_0^{\pi}\sin nt\,\mathrm{d}t=\frac{2}{\pi}\cdot\frac{1-\cos n\pi}{n}.</script>
+
+<p>当 $n$ 为偶数，$\cos n\pi=1$，$b_n=0$；当 $n$ 为奇数，$\cos n\pi=-1$，$b_n=\dfrac{4}{n\pi}$。所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(t)=\frac{4}{\pi}\left(\sin t+\frac{\sin 3t}{3}+\frac{\sin 5t}{5}+\frac{\sin 7t}{7}+\cdots\right)
+=\frac{4}{\pi}\sum_{k=0}^{\infty}\frac{\sin(2k+1)t}{2k+1}</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>这个结果值得盯住看三件事。</p>
+
+<p><strong>第一，只有奇次谐波。</strong>因为方波有"半波对称"——把波形平移半个周期再翻转，等于自己。这个对称性让所有偶次谐波互相抵消。工程上这条性质非常有用：它意味着方波的频谱是稀疏的，能量集中在奇次谐波上。</p>
+
+<p><strong>第二，幅度按 $1/n$ 衰减。</strong>第 $n$ 次谐波的幅度是 $4/(n\pi)$。所以 3 次谐波比基波低 $20\log_{10}3\approx9.5\ \text{dB}$，5 次低 $14.0\ \text{dB}$，7 次低 $16.9\ \text{dB}$。这个 $1/n$ 的包络是"有跳变"的信号的指纹：跳变越陡，高频越丰富。</p>
+
+<p><strong>第三，收敛是逐点成立的（除跳变点）。</strong>在 $t$ 不等于 $0,\pm\pi$ 的地方，部分和收敛到 $f(t)$；在跳变点，它收敛到左右极限的平均值 $0$——这不是缺陷，而是傅里叶级数在跳变处的标准行为（Dirichlet 定理）。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-6.6,6.6], "y":[-1.7,1.7], "w":620, "h":340, "grid":1,
+  "xlabel":"t", "ylabel":"f", "title":"方波与它的部分和：1 / 3 / 5 / 7 个奇次谐波，边缘振铃越来越窄",
+  "series":[
+    {"seg":[[-6.2832,1],[-3.1416,1]], "color":"ink", "width":2.4},
+    {"seg":[[-3.1416,1],[-3.1416,-1]], "color":"ink", "width":2.4},
+    {"seg":[[-3.1416,-1],[0,-1]], "color":"ink", "width":2.4},
+    {"seg":[[0,-1],[0,1]], "color":"ink", "width":2.4},
+    {"seg":[[0,1],[3.1416,1]], "color":"ink", "width":2.4},
+    {"seg":[[3.1416,1],[3.1416,-1]], "color":"ink", "width":2.4},
+    {"seg":[[3.1416,-1],[6.2832,-1]], "color":"ink", "width":2.4},
+    {"fn":"4/pi*sin(x)", "color":"muted", "dash":1, "label":"1 项"},
+    {"fn":"4/pi*(sin(x)+sin(3x)/3)", "color":"gold", "label":"3 项"},
+    {"fn":"4/pi*(sin(x)+sin(3x)/3+sin(5x)/5)", "color":"teal", "label":"5 项"},
+    {"fn":"4/pi*(sin(x)+sin(3x)/3+sin(5x)/5+sin(7x)/7)", "color":"crimson", "label":"7 项"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">黑线是方波，四条彩线是只取 1、3、5、7 个奇次谐波的部分和。项数越多，平台越平、跳变越陡。</p>
+    <p>但请盯住跳变点（$t=0,\pm\pi$）附近：<strong>振铃永远存在，而且它的峰值不会随项数增加而消失。</strong>这就是 Gibbs 现象（Gibbs phenomenon）：部分和在跳变处的超调量始终约为跳变高度的 $9\%$（精确值约 $8.95\%$，对应峰值 $1.179$）。项数增加只是把振铃"挤"得更窄，不降低它的高度。</p>
+    <p>工程含义：任何用有限带宽去重建一个含跳变信号的做法，都会在边缘留下过冲。示波器上的"方波看起来有尖刺"、图像的"振铃伪影"、DAC 输出的过冲，都是同一件事。解决办法不是"多取几项"，而是承认带宽限制，或者用滤波器把振铃推到你不在乎的频段。</p>
+  </div>
+</div>
+
+<h3>"拆成纯音"：为什么这件事统治了工程</h3>
+
+<p>傅里叶级数的真正威力，不在于"能逼近方波"，而在于它把<strong>一个复杂对象拆成了一组简单对象的线性组合</strong>，而且每一件的"含量"可以独立计算。</p>
+
+<ul>
+  <li><strong>信号处理</strong>：任何周期信号 = 基波 + 各次谐波。频谱告诉你"这个信号里有哪些频率、各占多少能量"。滤波器的工作就是"保留某些坐标、扔掉另一些"。</li>
+  <li><strong>机械振动</strong>：发动机的"阶次分析"（order analysis）就是傅里叶级数。转速 $3000\ \text{r/min}=50\ \text{Hz}$ 的四缸机，点火频率是 $100\ \text{Hz}$，它的 2 阶、4 阶分量对应不同的扭振模式。工程师看的是"哪一阶的幅值超标"。</li>
+  <li><strong>电力电子</strong>：PWM 波形的谐波分析直接决定 EMC 与电机损耗。这是下面工程落点的内容。</li>
+  <li><strong>数据压缩</strong>：JPEG 用的是余弦基（DCT），MP3 用的是心理声学加频域量化。它们都在做同一件事——<em>换一组坐标，然后扔掉小的坐标</em>。</li>
+</ul>
+
+<p>还有一个漂亮的副产品。把 Parseval 恒等式（"能量守恒"的频域版本）用在方波上：</p>
+
+<script type="text/x-tex" data-display="1">\frac{1}{\pi}\int_{-\pi}^{\pi}f(t)^2\,\mathrm{d}t=\frac{a_0^2}{2}+\sum_{n=1}^{\infty}\left(a_n^2+b_n^2\right).</script>
+
+<p>左边是 $2$（方波的平方恒为 $1$，区间长为 $2\pi$，再除以 $\pi$）；右边只有奇次项，等于 $\dfrac{16}{\pi^2}\displaystyle\sum_{k=0}^{\infty}\dfrac{1}{(2k+1)^2}$。两边相等，解出</p>
+
+<script type="text/x-tex" data-display="1">\sum_{k=0}^{\infty}\frac{1}{(2k+1)^2}=\frac{\pi^2}{8}\qquad\implies\qquad\sum_{n=1}^{\infty}\frac{1}{n^2}=\frac{\pi^2}{6}.</script>
+
+<p>第二式是因为偶数项之和是奇数项之和的 $1/4$：设总和为 $S$，则 $S=\frac{\pi^2}{8}+\frac{S}{4}$，解得 $S=\pi^2/6$。Euler 1735 年首次算出这个和，用的正是类似的想法。<strong>一个关于级数的难题，被一个关于波形的物理解释解决了</strong>——这是"两种算法算同一件事"的又一次，也是本单元最优雅的一处交叉。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>这就是 u07 的"基"</div>
+  <p>你可能会问：为什么偏偏是 $\sin$ 和 $\cos$？为什么不是别的函数族？</p>
+  <p>因为它们是<strong>正交</strong>的，而正交让"求系数"变成"做投影"，一次积分就够，不需要解方程组。u07 会把这件事抽象成<strong>基</strong>（basis）与<strong>坐标</strong>的概念：一组线性无关的向量张成一个空间，任何向量都可以唯一地写成它们的线性组合，而系数就是投影。</p>
+  <p>傅里叶级数就是"函数空间里的一组正交基"。它不是类比，它是同一个定理在无穷维空间里的实例。<strong>你下一单元学的每一个关于基的结论，都可以原封不动地搬到函数上。</strong>而 u13 的傅里叶变换、u14 的复分析，都是在这组基上做微积分。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 1 kHz PWM 的谐波与 EMC</div>
+  <p>某 48 V 电机控制器用 $1\ \text{kHz}$ 的 PWM 驱动三相桥。占空比 $50\%$ 时，相电压是一个幅值 $\pm V_{\text{dc}}/2$ 的方波。由第 10 节的公式，它的谐波只出现在奇次：</p>
+  <table style="margin:.6rem 0">
+    <thead><tr><th>谐波次数</th><th class="num">频率</th><th class="num">相对基波幅度</th></tr></thead>
+    <tbody>
+      <tr><td>基波</td><td class="num">1 kHz</td><td class="num">0 dB</td></tr>
+      <tr><td>3 次</td><td class="num">3 kHz</td><td class="num">−9.5 dB</td></tr>
+      <tr><td>5 次</td><td class="num">5 kHz</td><td class="num">−14.0 dB</td></tr>
+      <tr><td>7 次</td><td class="num">7 kHz</td><td class="num">−16.9 dB</td></tr>
+    </tbody>
+  </table>
+  <p>低频的 3、5、7 次谐波主要影响两件事：<strong>转矩脉动</strong>（6 次转矩谐波会让电机发出"嗡嗡"声，1 kHz 的 6 倍正好是 $6\ \text{kHz}$，在人耳最敏感的频段）和<strong>电流纹波</strong>。它们是"听得见"的问题。</p>
+  <p>但 EMC 关心的是另一头。CISPR 25 的传导发射从 $150\ \text{kHz}$ 开始测，辐射发射一直到 GHz。对 $1\ \text{kHz}$ 的 PWM 来说，$150\ \text{kHz}$ 已经是第 <strong>150 次</strong>谐波。理想方波的第 $n$ 次幅度是 $1/n$，到 150 次只衰减 $43\ \text{dB}$——远远不够。<strong>这就是为什么"方波有丰富的高频"不是一句定性的话，而是一个可以算出来的数字。</strong></p>
+  <p>真实波形还有上升时间 $t_r$。有限边沿会让谐波包络在 $f\approx\dfrac{1}{\pi t_r}$ 之后额外以 $-40\ \text{dB/decade}$ 滚降。若 $t_r=50\ \text{ns}$，拐点在 $6.4\ \text{MHz}$；若把 $t_r$ 放慢到 $200\ \text{ns}$，拐点降到 $1.6\ \text{MHz}$，$30\ \text{MHz}$ 处的发射能降二十多 dB。这正是"用栅极电阻换 EMC"的物理依据。</p>
+  <p>还有两个常用的手段，都能用傅里叶的语言解释：<strong>随机抖动开关频率</strong>（spread spectrum）把一根根离散的谱线抹成一片噪声，峰值下降但总能量不变；<strong>死区与占空比偏移</strong>会引入偶次谐波，改变频谱的形状，必须一起评估。EMC 整改会议上说的"这个谐波压不下去"，翻译过来就是"这个频率上的傅里叶系数太大"。</p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>大 $O$：级数视角下的增长率</h2>
+
+<h3>把"多快"变成一个可比较的对象</h3>
+
+<p>第 8 节我们看到：同一个 $\pi$，Leibniz 公式要两万项，Machin 公式只要五项。这个差别不是常数因子，而是<strong>增长速度</strong>的差别。要把它说清楚，需要一种语言，能忽略常数、只比较"形状"。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 大 $O$ 与小 $o$ <em>ASYMPTOTIC NOTATION</em></div>
+  <p>设 $f,g$ 是正函数。称 $f(n)=O(g(n))$（读作"$f$ 是 $g$ 的大 $O$"），若存在常数 $C&gt;0$ 与 $N$，使得对一切 $n&gt;N$，</p>
+  <script type="text/x-tex" data-display="1">f(n)\le C\,g(n).</script>
+  <p>称 $f(n)=o(g(n))$，若 $\displaystyle\lim_{n\to\infty}\frac{f(n)}{g(n)}=0$。称 $f=\Theta(g)$，若 $f=O(g)$ 且 $g=O(f)$。</p>
+</div>
+
+<p>请注意这个定义的形式：它是一句<strong>量词句</strong>——"存在 $C$、存在 $N$、对所有 $n&gt;N$"。u01 的 $\forall\exists$ 在这里原样出现。$O$ 不是在说"$f$ 等于某个东西"，而是在说"$f$ 被 $g$ 的一个常数倍从上方压住，而且从某一项之后一直如此"。</p>
+
+<p>大 $O$ 丢掉的是常数因子与有限项，留下的是<strong>增长形状</strong>。这不是偷懒，而是因为当 $n\to\infty$ 时，常数因子终将被增长形状甩开。但工程上要小心：<strong>$O$ 是渐近陈述，$n$ 不够大时它可能完全反了。</strong>一个 $O(n^2)$ 的算法在小规模上经常打赢 $O(n\log n)$ 的算法，因为后者的常数因子大得多。</p>
+
+<h3>增长率阶梯</h3>
+
+<table>
+  <thead><tr><th style="width:22%">量级</th><th>典型来源</th><th>直觉</th></tr></thead>
+  <tbody>
+    <tr><td>$O(1)$</td><td>查表、闭式公式</td><td>一步到位</td></tr>
+    <tr><td>$O(\log n)$</td><td>二分法、几何级数求和</td><td>每步砍掉一半（或固定比例）</td></tr>
+    <tr><td>$O(\sqrt n)$</td><td>试除法、某些迭代</td><td>平方根级别的耐心</td></tr>
+    <tr><td>$O(n)$</td><td>一次遍历、梯形积分</td><td>线性</td></tr>
+    <tr><td>$O(n\log n)$</td><td>FFT、归并排序</td><td>线性乘一个"砍半"因子</td></tr>
+    <tr><td>$O(n^2)$</td><td>朴素矩阵乘向量、Simpson 的二维版</td><td>两两作用</td></tr>
+    <tr><td>$O(n^3)$</td><td>朴素矩阵乘法</td><td>三重循环</td></tr>
+    <tr><td>$O(2^n)$</td><td>子集枚举、穷举</td><td>每加一个元素翻一倍</td></tr>
+    <tr><td>$O(n!)$</td><td>全排列、旅行商穷举</td><td>灾难</td></tr>
+  </tbody>
+</table>
+
+<p>而这个阶梯的"分界"，和级数的收敛性完全同构。看这个对应：</p>
+
+<ul>
+  <li><strong>几何级数</strong>（$\sum r^n$，$|r|&lt;1$）：每多一项，误差乘一个固定比例 $r$。要精度 $\varepsilon$ 需要 $N=O(\log(1/\varepsilon))$ 项。这是最理想的情况——<em>对数级</em>。</li>
+  <li><strong>阶乘级数</strong>（如 $e^x=\sum x^n/n!$）：误差按 $1/N!$ 衰减，比任何几何级数都快。$N=20$ 就到机器精度。这是<em>超几何级</em>。</li>
+  <li><strong>交错调和级数</strong>（$\sum(-1)^{n-1}/n$）：误差 $\le1/N$。要精度 $\varepsilon$ 需要 $N=O(1/\varepsilon)$ 项。这是<em>多项式级</em>。</li>
+  <li><strong>调和级数</strong>（$\sum1/n$）：部分和像 $\ln N$ 增长。要让它增加 $1$，需要多加 $e\approx2.718$ 倍的项。要让它增加 $20$，需要 $e^{20}\approx5\times10^8$ 倍的项。</li>
+</ul>
+
+<p>最后一条给了一个惊人的具体数字：<strong>用调和级数求和来达到 20 的精度，需要约 $e^{20}$ 项</strong>。这解释了为什么"用级数算 $\ln2$"这件事，选哪个级数是生死攸关的。第 8 节的 Leibniz 公式（$O(1/\varepsilon)$ 项）要一百万项，而下面这个恒等式只要 17 项。</p>
+
+<p>由 $\operatorname{artanh}x=\frac12\ln\frac{1+x}{1-x}$ 在 $x=\frac13$ 处取值：$\frac{1+1/3}{1-1/3}=2$，所以 $\ln2=2\operatorname{artanh}\frac13$。而</p>
+
+<script type="text/x-tex" data-display="1">\operatorname{artanh}x=\sum_{n=0}^{\infty}\frac{x^{2n+1}}{2n+1}\qquad\implies\qquad \ln2=2\sum_{n=0}^{\infty}\frac{1}{(2n+1)\,3^{2n+1}}.</script>
+
+<p>每项按 $1/9$ 的比例衰减。若最后取到 $n=N$，则被丢掉的第一项是 $\dfrac{2}{(2N+3)\,3^{2N+3}}$。<strong>$N=16$（共 17 项）时这一项已经是 $1.1\times10^{-18}$，远低于双精度的 $2.2\times10^{-16}$。</strong>对比一下：交错调和级数要达到同样的精度，需要 $10^{16}$ 项——宇宙年龄也数不完。同一个 $\ln2$，一个 $O(\log(1/\varepsilon))$，一个 $O(1/\varepsilon)$，差距是天文数字。</p>
+
+<h3>二分法：$O(\log n)$ 的来源</h3>
+
+<p>要在区间 $[a,b]$ 里找一个根（或任何一个满足单调条件的值），二分法每次把区间砍一半。$k$ 次之后区间长度是 $(b-a)/2^k$。要它小于 $\varepsilon$，需要</p>
+
+<script type="text/x-tex" data-display="1">k>\log_2\frac{b-a}{\varepsilon}.</script>
+
+<p>若把 $n=(b-a)/\varepsilon$ 看成"问题的规模"，那么 $k=O(\log n)$。这个对数的来源和几何级数一模一样：<strong>每一步把误差乘一个固定比例</strong>（这里是 $1/2$），所以步数与 $\log$ 成正比。</p>
+
+<p>具体数字：在 $[2,3]$ 上找 $x^3-2x-5=0$ 的根，要区间长度小于 $10^{-6}$，需要 $\log_2(10^6)\approx20$ 次；要到双精度极限 $10^{-16}$，需要 $\log_2(10^{16})\approx54$ 次。每一次只需要算一次函数值、判一次符号——非常便宜，但次数是"线性于位数"的。</p>
+
+<h3>牛顿法：二次收敛，位数翻倍</h3>
+
+<p>牛顿法用切线代替割线。设当前猜测为 $x_k$，下一个猜测是切线与 $x$ 轴的交点：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x_{k+1}=x_k-\frac{f(x_k)}{f'(x_k)}</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>它的收敛速度不是"每步误差乘一个常数"，而是<strong>每步误差平方</strong>：在根附近，存在常数 $C$ 使</p>
+
+<script type="text/x-tex" data-display="1">|x_{k+1}-r|\le C\,|x_k-r|^2.</script>
+
+<p>这叫<strong>二次收敛</strong>（quadratic convergence）。它的含义极其具体：<strong>每迭代一次，正确的小数位数翻一倍。</strong>如果初始有 1 位正确，那么 1、2、4、8、16 位——五次迭代就到双精度。对比二分法：每次只多一位（误差减半），要 53 次。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 传感器非线性校正：二分 20 次 vs 牛顿 4 次</div>
+  <p><strong>场景：</strong>某温度传感器的输出电压与温度满足一条 5 次标定多项式 $V=p(T)$（由台架标定得到，在量程内严格单调）。ECU 读到电压 $V$ 后要反解温度 $T$，即求方程</p>
+  <script type="text/x-tex" data-display="1">p(T)-V=0</script>
+  <p>的根。$p$ 的系数是常数，可以预先求出解析导数 $p'(T)$，所以牛顿法几乎没有额外成本。</p>
+  <p>用一个同类型的方程做对照实验：$f(x)=x^3-2x-5=0$，根 $r=2.0945514815423265\ldots$，取初值 $x_0=2$。</p>
+  <table style="margin:.6rem 0">
+    <thead><tr><th class="num">迭代 $k$</th><th class="num">牛顿 $x_k$</th><th class="num">误差</th><th class="num">二分 20 次后的区间半宽</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0</td><td class="num">2.0000000000000000</td><td class="num">$9.46\times10^{-2}$</td><td class="num">—</td></tr>
+      <tr><td class="num">1</td><td class="num">2.1000000000000001</td><td class="num">$5.45\times10^{-3}$</td><td class="num">—</td></tr>
+      <tr><td class="num">2</td><td class="num">2.0945681211041851</td><td class="num">$1.66\times10^{-5}$</td><td class="num">—</td></tr>
+      <tr><td class="num">3</td><td class="num">2.0945514816981992</td><td class="num">$1.56\times10^{-10}$</td><td class="num">—</td></tr>
+      <tr><td class="num">4</td><td class="num">2.0945514815423265</td><td class="num">$0$（机器精度）</td><td class="num">$4.8\times10^{-7}$</td></tr>
+    </tbody>
+  </table>
+  <p>看第三列：$9.5\times10^{-2}\to5.4\times10^{-3}\to1.7\times10^{-5}\to1.6\times10^{-10}$。每步的指数在翻倍——这就是"位数翻倍"的字面意思。<strong>牛顿法 4 次就到了机器精度；二分法 20 次才到 $5\times10^{-7}$，要到同样的精度还得再走 30 多次。</strong></p>
+  <p><strong>但牛顿法不是免费的。</strong>它要求导数存在且不为零；它不保证全局收敛（初值不好时会跳到别的根，甚至发散）；分母 $f'(x_k)$ 接近零时会爆。工程上的标准做法是<strong>混合策略</strong>：先用几次二分法把根夹在一个小邻域里（保证全局性），再切到牛顿法快速收尾；或者用二分法的区间作为"安全网"，一旦牛顿步跳出区间就退回二分。这就是 <code>rtsafe</code> 一类求根器的结构。</p>
+  <p>回到传感器：整个反解在 4 次迭代内完成，每次 2 次多项式求值（$p$ 与 $p'$），在 100 MHz 的 M0 上约 $2\ \mu\text{s}$。若用二分法从整个量程开始，需要 $20$ 次、每次一次求值，约 $4\ \mu\text{s}$，而且精度还差三个数量级。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>矩阵乘法的 $O(n^3)$：一个"没有改进余地"的错觉</div>
+  <p>朴素的矩阵乘法是三重循环：对 $n\times n$ 的 $A,B$，每个 $C_{ij}=\sum_k A_{ik}B_{kj}$，共 $n^2$ 个元素、每个 $n$ 次乘加，总计 $O(n^3)$。$n=1000$ 时是 $10^9$ 次运算——在一台 3 GHz 的 CPU 上约 $0.3\ \text{s}$（单核、无向量化）。</p>
+  <p>很长一段时间里，人们以为 $O(n^3)$ 是"乘法本身"的代价。1969 年 Strassen 发现可以做到 $O(n^{2.807})$：他把 $2\times2$ 分块乘法从 8 次乘法降到 7 次，递归下去就得到更低的指数。此后这个指数被一路压到 $O(n^{2.373})$ 左右（理论结果，常数极大，工程上不用）。</p>
+  <p>这个故事的意义不在于"要用 Strassen"，而在于：<strong>"复杂度"是对算法的陈述，不是对问题的陈述。</strong>$\sum 1/n$ 发散不代表"求和应用一定慢"——$\ln2$ 换一个级数表示就从 $10^{16}$ 项降到 17 项。同样，$O(n^3)$ 不是矩阵乘法的宿命，只是"按定义硬算"的宿命。</p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>LAB：三段代码，验证三件事</h2>
+
+<p>前面的每一个结论，都可以用十行 Python 亲手验证。这一段不需要任何额外库，只需要 <code>math</code> 与 <code>numpy</code>——它们是离线环境里仅有的东西，而且够用了。</p>
+
+<div class="block ex">
+  <div class="label"><span class="ico">⚙</span>LAB · 泰勒误差、欧拉公式、方波频谱</div>
+  <p>把下面的代码存成 <code>lab_u06.py</code> 直接运行。三段分别验证：交错级数的误差界、$e^{i\theta}$ 的级数定义、以及方波的傅里叶系数。</p>
+<pre><code>import math
+import numpy as np
+
+print("== 1. sin(1)：泰勒部分和与交错级数误差界 ==")
+true = math.sin(1.0)
+for n in range(6):
+    S = sum((-1)**j / math.factorial(2*j + 1) for j in range(n + 1))
+    bound = 1 / math.factorial(2*n + 3)
+    print("项数 %d  S = %.12f  误差 = %.3e  下一项 = %.3e"
+          % (n + 1, S, abs(S - true), bound))
+
+print()
+print("== 2. e^(i*theta) 的级数 vs cos/sin ==")
+theta = 1.0
+z = sum((1j*theta)**k / math.factorial(k) for k in range(19))
+print("  级数    :", z)
+print("  cos+isin:", complex(math.cos(theta), math.sin(theta)))
+print("  实部差 = %.2e   虚部差 = %.2e"
+      % (z.real - math.cos(theta), z.imag - math.sin(theta)))
+
+print()
+print("== 3. 方波频谱：FFT vs 4/(pi n) ==")
+N = 1024
+t = np.arange(N) / N * 2 * np.pi
+sq = np.where(np.sin(t) &gt;= 0, 1.0, -1.0)
+amp = np.abs(np.fft.rfft(sq)) * 2 / N
+for n in [1, 3, 5, 7]:
+    print("  n=%d  FFT = %.5f   4/(pi n) = %.5f" % (n, amp[n], 4/(np.pi*n)))
+</code></pre>
+  <p><strong>预期输出：</strong></p>
+<pre><code>== 1. sin(1)：泰勒部分和与交错级数误差界 ==
+项数 1  S = 1.000000000000  误差 = 1.585e-01  下一项 = 1.667e-01
+项数 2  S = 0.833333333333  误差 = 8.138e-03  下一项 = 8.333e-03
+项数 3  S = 0.841666666667  误差 = 1.957e-04  下一项 = 1.984e-04
+项数 4  S = 0.841468253968  误差 = 2.731e-06  下一项 = 2.756e-06
+项数 5  S = 0.841471009700  误差 = 2.489e-08  下一项 = 2.505e-08
+项数 6  S = 0.841470984648  误差 = 1.598e-10  下一项 = 1.606e-10
+
+== 2. e^(i*theta) 的级数 vs cos/sin ==
+  级数    : (0.5403023058681397+0.8414709848078965j)
+  cos+isin: (0.5403023058681398+0.8414709848078965j)
+  实部差 = -1.11e-16   虚部差 = 0.00e+00
+
+== 3. 方波频谱：FFT vs 4/(pi n) ==
+  n=1  FFT = 1.27324   4/(pi n) = 1.27324
+  n=3  FFT = 0.42440   4/(pi n) = 0.42441
+  n=5  FFT = 0.25463   4/(pi n) = 0.25465
+  n=7  FFT = 0.18186   4/(pi n) = 0.18189
+</code></pre>
+  <p><strong>三段输出各有一句话要说。</strong></p>
+  <p><strong>第一段：</strong>误差按阶乘的速度往下掉（$10^{-1},10^{-3},10^{-4},10^{-6},10^{-8},10^{-10}$），并且每一项都紧贴着下一项的界。这正是 Lagrange 余项与交错级数界在说的事：<em>误差由第一个被丢掉的项决定。</em>把 <code>range(6)</code> 改成 <code>range(3)</code>，你会看到误差停在 $10^{-4}$——3 项不够，4 项才过 $10^{-5}$ 线。</p>
+  <p><strong>第二段：</strong>级数算出的复数与 <code>cos + i·sin</code> 在双精度下完全一致，实部只差最后一位（$1.1\times10^{-16}$，就是浮点的机器 epsilon 量级）。注意代码里<strong>没有用欧拉公式</strong>，它只是把一个复数的幂级数加了起来；欧拉公式是被验证出来的，而不是被使用的。</p>
+  <p><strong>第三段：</strong>FFT 给出的幅度与手算的 $4/(\pi n)$ 在前四位一致，差异来自"方波在离散网格上的跳变位置不精确"以及 $1/n$ 尾项的截断。把 $N$ 从 1024 加到 8192，$n=7$ 的比值会从 0.9998 变成 0.9999 以上。<strong>这条对照的意义是：FFT 不是魔法，它算的就是傅里叶系数。</strong></p>
+  <p>没有 Python 也能读：这三段分别证明了"误差按阶乘下降""复数级数等于旋转""FFT 的谱线高度是 $4/(\pi n)$"。你可以把它们当作三个可以口算验证的事实。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 求下列级数的和：
+    <br>（1）$\displaystyle\sum_{n=0}^{\infty}3\left(\frac23\right)^n$；
+    <br>（2）$\displaystyle\sum_{n=1}^{\infty}\frac{(-1)^{n-1}}{2^n}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）这是首项 $a=3$、公比 $r=\frac23$ 的几何级数。$|r|&lt;1$，故和为 $\dfrac{3}{1-\frac23}=3\cdot3=9$。</p>
+      <p>（2）首项是 $\frac12$，公比是 $-\frac12$。和为 $\dfrac{\frac12}{1-(-\frac12)}=\dfrac{\frac12}{\frac32}=\dfrac13$。</p>
+      <p>检验：$0.5-0.25+0.125-\cdots=0.333\ldots$，与 $\frac13$ 一致。注意公比为负时级数仍然收敛，只是部分和会左右横跳着逼近极限。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 计算下列反常积分，并指出它们各自落在 $p$-积分分界线的哪一侧：
+    <br>（1）$\displaystyle\int_1^\infty x^{-3/2}\,\mathrm{d}x$；
+    <br>（2）$\displaystyle\int_0^1 x^{-1/2}\,\mathrm{d}x$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$p=\frac32&gt;1$，属于"无穷区间收敛"的一侧。原函数是 $\dfrac{x^{-1/2}}{-1/2}=-2x^{-1/2}$，故</p>
+      <script type="text/x-tex" data-display="1">\int_1^\infty x^{-3/2}\mathrm{d}x=\left[-2x^{-1/2}\right]_1^\infty=0-(-2)=2.</script>
+      <p>（2）$p=\frac12&lt;1$，属于"奇点处收敛"的一侧。原函数是 $2\sqrt{x}$，故</p>
+      <script type="text/x-tex" data-display="1">\int_0^1 x^{-1/2}\mathrm{d}x=\left[2\sqrt{x}\right]_0^1=2.</script>
+      <p>两个积分都等于 $2$，但它们收敛的原因完全相反：一个是尾巴衰减得够快，一个是尖峰不够尖。这也说明<strong>数值相等不意味着机制相同</strong>。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 判断下列级数是否收敛，并说明用了哪条判别法：
+    <br>（1）$\displaystyle\sum_{n=1}^{\infty}\frac{n+1}{n^3}$；
+    <br>（2）$\displaystyle\sum_{n=1}^{\infty}\frac{2^n}{n!}$；
+    <br>（3）$\displaystyle\sum_{n=1}^{\infty}\frac{n!}{n^n}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$\dfrac{n+1}{n^3}=\dfrac{1}{n^2}+\dfrac{1}{n^3}\le\dfrac{2}{n^2}$。与 $p=2$ 的 $p$ 级数比较，由<strong>比较判别法</strong>收敛。</p>
+      <p>（2）$\dfrac{a_{n+1}}{a_n}=\dfrac{2}{n+1}\to0&lt;1$。由<strong>比值判别法</strong>收敛。（和是 $e^2-1$，因为 $e^2=\sum 2^n/n!$。）</p>
+      <p>（3）$\dfrac{a_{n+1}}{a_n}=\dfrac{n^n}{(n+1)^n}=\dfrac{1}{(1+1/n)^n}\to\dfrac1e&lt;1$。由<strong>比值判别法</strong>收敛。这里的关键是认出 $1/(1+1/n)^n\to1/e$，即 u03 的重要极限。</p>
+      <p>三条都用到了"正项"这个前提。若项有正有负，必须先用绝对收敛，或用交错级数判别。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 求幂级数 $\displaystyle\sum_{n=1}^{\infty}\frac{x^n}{n}$ 的收敛半径与收敛域，并在 $|x|&lt;1$ 时求和函数；再说明 $x=-1$ 处的值是什么。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>半径：</strong>$\left|\dfrac{c_n}{c_{n+1}}\right|=\dfrac{(n+1)}{n}\to1$，故 $R=1$。</p>
+      <p><strong>端点：</strong>$x=1$ 时是调和级数，发散；$x=-1$ 时是交错调和级数，由 Leibniz 判别收敛。故收敛域是 $[-1,1)$。</p>
+      <p><strong>和函数：</strong>由 $\dfrac{1}{1-x}=\sum x^n$ 逐项积分，得</p>
+      <script type="text/x-tex" data-display="1">\sum_{n=1}^{\infty}\frac{x^n}{n}=-\ln(1-x),\qquad |x|<1.</script>
+      <p><strong>在 $x=-1$：</strong>右边由 Abel 定理连续延拓，得 $\sum_{n\ge1}\dfrac{(-1)^n}{n}=-\ln2$。这与第 5 节的 $\sum(-1)^{n-1}/n=\ln2$ 一致（两者只差一个整体符号）。</p>
+      <p>这个例子把"半径管内部、端点单独查"演了一遍：同一个 $R=1$，两个端点一个收敛一个发散。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $f(x)=\ln(1+x)$。
+    <br>（1）写出它在 $0$ 处的泰勒级数与收敛半径；
+    <br>（2）取 $x=\frac12$、前 $6$ 项，求 $\ln 1.5$ 的近似值，并用交错级数误差界说明误差小于多少；
+    <br>（3）要用这个级数把误差压到 $10^{-4}$ 以下，至少需要几项？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$\ln(1+x)=\displaystyle\sum_{n=1}^{\infty}\frac{(-1)^{n-1}x^n}{n}$，$R=1$（$x=1$ 收敛，$x=-1$ 发散）。</p>
+      <p>（2）$x=\frac12$ 时，项为 $\frac{1}{2},\ -\frac18,\ +\frac{1}{24},\ -\frac{1}{64},\ +\frac{1}{160},\ -\frac{1}{384}$，前 6 项和为</p>
+      <script type="text/x-tex" data-display="1">S_6=0.5-0.125+0.0416667-0.015625+0.00625-0.0026042=0.4046875.</script>
+      <p>项单调递减到 $0$，故交错级数误差界给出 $|R|\le b_7=\dfrac{(1/2)^7}{7}=\dfrac{1}{896}\approx1.116\times10^{-3}$。真值 $\ln1.5=0.4054651\ldots$，实际误差 $7.78\times10^{-4}$，在界内。</p>
+      <p>（3）需 $\dfrac{(1/2)^{N+1}}{N+1}&lt;10^{-4}$。$N=8$ 时 $\dfrac{(1/2)^9}{9}=2.17\times10^{-4}$，不够；$N=9$ 时 $\dfrac{(1/2)^{10}}{10}=9.77\times10^{-5}$，够了。<strong>故至少 9 项。</strong>（实际 $S_9$ 的误差是 $6.7\times10^{-5}$。）</p>
+      <p>注意收敛速度：$x=\frac12$ 时每项乘 $\frac12$，要 9 项；若取 $x=1$（算 $\ln2$），每项只乘 $\frac{n}{n+1}\approx1$，要 $10^6$ 项。同一个公式，取不同的点，代价差五个数量级。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用交错级数 $\displaystyle\sum_{n=1}^{\infty}\frac{(-1)^{n-1}}{n}=\ln2$ 估计精度。
+    <br>（1）写出前 $N$ 项部分和 $S_N$ 的误差上界，并证明它；
+    <br>（2）要把误差压到 $10^{-6}$ 以下，需要多少项？
+    <br>（3）计算 $S_{100}$ 与 $\ln2$ 的实际误差，并解释为什么它大约是你给出的界的一半；
+    <br>（4）若要在一台 32 位浮点机器上算 $\ln2$，你会用这个级数吗？给出替代方案与项数估计。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$b_n=1/n$ 单调递减到 $0$，由 Leibniz 判别法，$|S-S_N|\le b_{N+1}=\dfrac{1}{N+1}$。证明要点：真值 $S$ 夹在 $S_N$ 与 $S_{N+1}$ 之间（偶数部分和从下方、奇数部分和从上方逼近），而这两个部分和的距离正是 $b_{N+1}$。</p>
+      <p>（2）需 $\dfrac{1}{N+1}&lt;10^{-6}$，即 $N+1&gt;10^6$，故 $N\ge999999$——<strong>约一百万项</strong>。</p>
+      <p>（3）$S_{100}=0.6881721793\ldots$，$\ln2=0.6931471806\ldots$，实际误差为 $4.975\times10^{-3}$；而界是 $1/101=9.90\times10^{-3}$。<strong>实际误差几乎正好是界的一半</strong>，因为真值大致落在 $S_{100}$ 与 $S_{101}$ 的正中间。一般地，$\dfrac{S_N+S_{N+1}}{2}$ 的误差不超过 $b_{N+1}/2$，这是一个更紧、几乎不可改进的估计（对这类单调项）。</p>
+      <p>（4）不会。一百万项换 $10^{-6}$，而且浮点舍入会把大项相减的误差放大（$S_N$ 在 $0.69$ 附近，而单项到 $10^{-6}$，有效位损失严重）。替代方案是用 $\ln2=2\operatorname{artanh}\frac13=2\displaystyle\sum_{n=0}^{\infty}\frac{1}{(2n+1)3^{2n+1}}$：每项按 $1/9$ 衰减，取到 $n=N$ 时被丢掉的第一项是 $\dfrac{2}{(2N+3)\,3^{2N+3}}$；$N=16$（共 17 项）时它是 $1.1\times10^{-18}$，已低于双精度的 $2.2\times10^{-16}$。</p>
+      <p>这道题的真正结论不是"ln2 等于多少"，而是：<strong>收敛性与收敛速度是两件事。</strong>Leibniz 级数证明了一个漂亮的恒等式，但作为算法它几乎不可用；工程上关心的是"多少项、多少误差"，那是另一个问题。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用级数证明 $e$ 是无理数。
+    <br><em>提示：反设 $e=p/q$。令 $N=q!\displaystyle\sum_{k=0}^{q}\frac{1}{k!}$，先证明 $N$ 是整数，再估计 $q!e-N$ 的大小，注意它必须也是一个整数。</em>
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>第一步：把 $e$ 写成一个收敛很快的级数。</strong>由 $e^x$ 的麦克劳林级数在 $x=1$ 取值，</p>
+      <script type="text/x-tex" data-display="1">e=\sum_{k=0}^{\infty}\frac{1}{k!}=1+1+\frac{1}{2!}+\frac{1}{3!}+\cdots</script>
+      <p>它收敛（比值 $1/(k+1)\to0$）。顺便有 $2&lt;e&lt;3$：因为 $\sum_{k\ge2}\frac{1}{k!}&lt;\sum_{k\ge2}\frac{1}{2^{k-1}}=1$。所以 $e$ 不是整数。</p>
+      <p><strong>第二步：反设 $e=p/q$</strong>，$p,q$ 为正整数，$q\ge2$。令</p>
+      <script type="text/x-tex" data-display="1">N=q!\sum_{k=0}^{q}\frac{1}{k!}.</script>
+      <p>对每个 $k\le q$，$\dfrac{q!}{k!}$ 是整数（它是 $k+1$ 到 $q$ 的连乘），故 $N$ 是整数。</p>
+      <p><strong>第三步：估计尾项。</strong>由假设 $q!\,e=q!\cdot\dfrac pq=(q-1)!\,p$，也是整数。于是</p>
+      <script type="text/x-tex" data-display="1">q!\,e-N=q!\sum_{k=q+1}^{\infty}\frac{1}{k!}=\sum_{j=1}^{\infty}\frac{1}{(q+1)(q+2)\cdots(q+j)}.</script>
+      <p>每一项都小于 $\dfrac{1}{(q+1)^j}$，故</p>
+      <script type="text/x-tex" data-display="1">0<q!\,e-N<\sum_{j=1}^{\infty}\frac{1}{(q+1)^j}=\frac{1}{q}\le1.</script>
+      <p><strong>第四步：矛盾。</strong>左边是两个整数之差，所以是整数；而它严格介于 $0$ 与 $1$ 之间。不存在这样的整数。故 $e$ 不能写成 $p/q$，即 $e$ 是无理数。$\square$</p>
+      <p><strong>这道题的美在哪：</strong>它没有用到任何"关于 $e$ 的深刻性质"，只用了两件事——级数收敛得足够快（分母是阶乘），以及"整数不能严格介于 0 与 1 之间"。<em>把"有理数"翻译成"乘以 $q!$ 后是整数"，再用级数的尾部制造一个夹在 0 和 1 之间的整数</em>——这正是 u01 里"反证法 + 构造一个不可能的对象"的套路，换了一个舞台。</p>
+      <p>同一条思路可以证明 $e^2$、$\pi$ 的无理性（后者要难得多，Lambert 1761 年用连分数证明），也可以证明 $\cos1$、$\sin1$ 是无理数。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">关于级数 $\displaystyle\sum_{n=1}^{\infty}\frac{(-1)^{n-1}}{n}=1-\frac12+\frac13-\cdots$，下列哪句正确？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>它绝对收敛，和为 $\ln2$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>它条件收敛，和为 $\ln2$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>它发散，因为调和级数发散</button>
+  <button class="opt" data-k="D"><span class="key">D</span>它条件收敛，和为 $0$</button>
+  <div class="fb">取绝对值后是调和级数，发散，所以不是绝对收敛；本身由 Leibniz 判别法收敛（$1/n$ 单调递减到 $0$），所以是条件收敛。和是 $\ln2$（第 5 节用几何级数积分推出）。C 的陷阱是"把绝对值的发散当成本身的发散"——这正是绝对收敛与条件收敛的区别存在的理由。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">幂级数 $\displaystyle\sum_{n=1}^{\infty}\frac{x^n}{n}$ 的收敛域是？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$(-1,1)$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$[-1,1)$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$(-1,1]$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$[-1,1]$</button>
+  <div class="fb">半径 $R=1$。$x=1$ 时是调和级数，发散；$x=-1$ 时是交错调和级数，收敛。所以 $x=-1$ 算进来、$x=1$ 不算，得到 $[-1,1)$。这道题考的就是"半径管内部、端点单独查"——A 忘了查端点，D 想当然地两端都收敛。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$e^x$ 的泰勒级数在整条实轴上收敛。由此能否推出：每个无穷次可导函数的泰勒级数都收敛到它自己？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>能，因为泰勒系数由导数唯一决定</button>
+  <button class="opt" data-k="B"><span class="key">B</span>不能；$e^{-1/x^2}$ 在 $0$ 处的泰勒级数恒为 $0$，却不等于该函数</button>
+  <button class="opt" data-k="C"><span class="key">C</span>不能；只有多项式才有泰勒级数</button>
+  <button class="opt" data-k="D"><span class="key">D</span>能，只要收敛半径大于零</button>
+  <div class="fb">"泰勒级数存在"只需要无穷次可导；"收敛到 $f$"还需要余项趋于零，这定义了"解析"。$f(x)=e^{-1/x^2}$（$x\ne0$）、$f(0)=0$ 的所有阶导数在 $0$ 处都是 $0$（因为 $e^{-1/x^2}$ 比任何多项式衰减得快），所以泰勒级数是恒为零的级数，收敛半径无穷，但它只在 $x=0$ 处等于 $f$。A 和 D 都把"系数唯一决定"误当成了"级数必然还原函数"。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:26%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>FTC 两部分</td><td>$\frac{\mathrm{d}}{\mathrm{d}x}\int_a^xf=f(x)$；$\int_a^bf=F(b)-F(a)$</td></tr>
+    <tr><td>$\ln$ 的定义</td><td>$\ln x=\int_1^x\frac{\mathrm{d}t}{t}$；$e$ 是使该积分为 $1$ 的 $x$</td></tr>
+    <tr><td>$p$-积分</td><td>$\int_1^\infty x^{-p}$ 收敛 $\iff p&gt;1$；$\int_0^1x^{-p}$ 收敛 $\iff p&lt;1$</td></tr>
+    <tr><td>几何级数</td><td>$\sum_{n=0}^\infty r^n=\frac{1}{1-r}$（$|r|&lt;1$）</td></tr>
+    <tr><td>$p$ 级数</td><td>$\sum\frac{1}{n^p}$ 收敛 $\iff p&gt;1$；$p=1$ 是调和级数</td></tr>
+    <tr><td>收敛的必要条件</td><td>$a_n\to0$（不充分：调和级数）</td></tr>
+    <tr><td>比较判别法</td><td>$0\le a_n\le b_n$：$\sum b_n$ 收敛 $\Rightarrow\sum a_n$ 收敛</td></tr>
+    <tr><td>比值判别法</td><td>$L=\lim\frac{a_{n+1}}{a_n}$：$L&lt;1$ 收敛，$L&gt;1$ 发散，$L=1$ 失效</td></tr>
+    <tr><td>Leibniz 判别</td><td>$b_n\downarrow0$：$\sum(-1)^{n-1}b_n$ 收敛，且 $|S-S_N|\le b_{N+1}$</td></tr>
+    <tr><td>绝对 vs 条件</td><td>绝对收敛 $\Rightarrow$ 收敛；条件收敛可被重排成任意和</td></tr>
+    <tr><td>幂级数</td><td>半径 $R=\lim|c_n/c_{n+1}|$；内部绝对收敛，端点单独查</td></tr>
+    <tr><td>逐项运算</td><td>在 $(-R,R)$ 内可逐项求导、逐项积分，半径不变</td></tr>
+    <tr><td>$e^x$</td><td>$\sum\frac{x^n}{n!}$，$R=\infty$</td></tr>
+    <tr><td>$\sin x$ / $\cos x$</td><td>$\sum\frac{(-1)^nx^{2n+1}}{(2n+1)!}$ / $\sum\frac{(-1)^nx^{2n}}{(2n)!}$，$R=\infty$</td></tr>
+    <tr><td>$\ln(1+x)$</td><td>$\sum\frac{(-1)^{n-1}x^n}{n}$，$R=1$（$x=1$ 收敛到 $\ln2$）</td></tr>
+    <tr><td>$(1+x)^\alpha$</td><td>$\sum\binom{\alpha}{n}x^n$，$R=1$</td></tr>
+    <tr><td>常用技巧</td><td>$\frac{1}{1-x}=\sum x^n$；求导得 $\sum nx^n=\frac{x}{(1-x)^2}$；积分得 $-\ln(1-x)$</td></tr>
+    <tr><td>欧拉公式</td><td>$e^{i\theta}=\cos\theta+i\sin\theta$；$e^{i\pi}+1=0$；$|e^{i\theta}|=1$</td></tr>
+    <tr><td>复指数的含义</td><td>$e^{(\sigma+i\omega)t}=e^{\sigma t}e^{i\omega t}$：实部管增长，虚部管振荡</td></tr>
+    <tr><td>傅里叶系数</td><td>$a_n=\frac1\pi\int_{-\pi}^\pi f\cos nt$，$b_n=\frac1\pi\int_{-\pi}^\pi f\sin nt$</td></tr>
+    <tr><td>方波</td><td>$f=\frac4\pi\sum_{k\ge0}\frac{\sin(2k+1)t}{2k+1}$；只有奇次谐波，幅度 $\propto1/n$</td></tr>
+    <tr><td>大 $O$</td><td>二分 $O(\log n)$；牛顿二次收敛（位数翻倍）；朴素矩阵乘 $O(n^3)$</td></tr>
+    <tr><td>Weierstrass</td><td>连续函数可被多项式一致逼近；但泰勒级数不一定是那个多项式</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>级数的核心不是"和"，是"误差界"。</strong>工程上真正决定可用性的是"加到第几项、误差多大"，而不是"极限等于几"。一个收敛但慢得像 $1/n$ 的级数，在算法上等于发散。</li>
+    <li><strong>同一个函数有无穷多种级数表示，选哪个决定了复杂度。</strong>$\ln2$ 可以是 $10^{16}$ 项的交错调和级数，也可以是 17 项的 $\operatorname{artanh}$ 级数。数学给"能不能"，表示给"快不快"。</li>
+    <li><strong>指数与旋转是同一件事的两种投影。</strong>$e^{i\theta}=\cos\theta+i\sin\theta$ 不是一个符号巧合，而是复指数函数的实部与虚部；实部管增长、虚部管振荡。整个频域方法（傅里叶、拉普拉斯、DFT）都建在这一句话上。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们回到最基本的问题：<strong>什么叫"一组坐标"？</strong>你会看到，向量不只是"带方向的箭头"，它是一个满足八条规则的代数对象；矩阵不只是"数字方阵"，它是<strong>线性映射的坐标表示</strong>。而这一单元里那个反复出现的词——<em>正交</em>——会在那里得到它的正式定义：内积、投影、基、维数。</p>
+
+<p>那时你会重新理解傅里叶级数：它不是"把信号拆成正弦"，而是"在函数空间里选了一组正交基，然后把信号投影上去"。$\sin$ 与 $\cos$ 是坐标轴，傅里叶系数是坐标，而"拆成纯音"就是"读出坐标"。<strong>u07 会把这句话从一个比喻变成一条定理。</strong></p>
+
+
+
+
+<script type="application/json" class="objectives">
+[
+  "判断反常积分 $\\int_1^\\infty x^{-p}\\,dx$ 与 $\\int_0^1 x^{-p}\\,dx$ 的收敛性",
+  "用比较、比值、交错判别法判断级数收敛，并区分绝对收敛与条件收敛",
+  "求幂级数的收敛半径，并用逐项求导/积分得到新的展开",
+  "用泰勒级数计算 $\\sin1$、$\\pi$，并给出误差上界",
+  "由级数推导欧拉公式，并解释「指数增长」与「旋转」为什么是同一件事",
+  "用正交基的观点解释傅里叶级数，并说出方波为什么只有奇次谐波"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

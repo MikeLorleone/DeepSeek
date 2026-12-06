@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数学工坊 · 从根上重建数学</title>
+<link rel="stylesheet" href="system/theme.css">
+<style>
+  /* 首页专用：大标题区与主线示意 */
+  .hero{ margin:1.2rem 0 3rem; }
+  .hero .motto{
+    font-family:var(--serif); font-size:1.6rem; line-height:1.6; color:var(--ink);
+    border-left:3px solid var(--gold); padding:.2rem 0 .2rem 1.3rem; margin:1.6rem 0;
+  }
+  .hero .motto em{ color:var(--gold); font-style:normal; }
+  .twin{ display:grid; grid-template-columns:1fr 1fr; gap:1.2rem; margin:2rem 0; }
+  .twin .axis{ border:1px solid var(--line); border-radius:3px; padding:1.1rem 1.2rem; background:var(--paper-2); }
+  .twin .axis h4{ margin-top:0; color:var(--muted); font-family:var(--sans); font-size:.7rem; letter-spacing:.16em; text-transform:uppercase; }
+  .twin .axis b{ display:block; font-size:1.05rem; margin:.2rem 0 .45rem; }
+  .twin .axis p{ margin:.3rem 0 0; font-size:.88rem; color:var(--ink-2); line-height:1.65; }
+  .converge{ text-align:center; font-family:var(--sans); font-size:.78rem; color:var(--muted); margin:.4rem 0 0; letter-spacing:.1em; }
+  @media (max-width:700px){ .twin{ grid-template-columns:1fr; } .hero .motto{ font-size:1.3rem; } }
+  .price{ font-family:var(--mono); font-size:.82rem; color:var(--teal); }
+</style>
+</head>
+<body>
+<main id="doc" data-page="index" data-root="">
+
+<p class="kicker">math · atelier — 为一位汽车软件工程师而写</p>
+<h1>你并没有忘掉数学。<br>你只是把它还给了老师。</h1>
+<p class="lede">一门为你重写的数学课：从「为什么可以这样做」开始，经过几张能看见的图、几个真正漂亮的证明，最后落回你的车上——落回标定、控制、通信与安全的那些具体问题。</p>
+
+<div class="hero">
+
+<p class="motto">数学不是一堆要背的公式，<br>而是<em>看清结构</em>之后，那些公式不得不长成的样子。</p>
+
+<p>先说一句可能不太中听的话：一个电子信息硕士、写了多年汽车软件的人，不可能"数学归零"。你天天在做的那些事——把一段信号滤掉高频、把一个个 ECU 的报文周期排进 10 ms 的槽、看着 PID 曲线从振荡收敛、把一组传感器读数拟合成一条直线——背后全是数学。你只是很久没有<strong>从数学那一侧</strong>再走过一次这些路，于是它们在你眼里变成了"工程惯例"而不是"必然如此"。</p>
+
+<p>所以这门课不打算从"第一章：函数"开始，像你大一那样按部就班地铺开。它打算做三件事：</p>
+
+<div class="cards">
+  <div class="card"><span class="n">01 · 重建</span><h4>把断掉的链条接上</h4><p>极限 → 导数 → 积分 → 级数；向量 → 矩阵 → 特征值 → 对角化。每一环都补上"为什么"，而不是"记住"。找不到漏洞就继续往前，找到漏洞就停下来补。</p></div>
+  <div class="card"><span class="n">02 · 看见</span><h4>让抽象变成图像</h4><p>每讲一个概念，配一张能自己解释自己的 SVG 图。你会看见导数就是切线斜率、积分就是面积累积、矩阵乘法就是网格的拉伸、傅里叶变换就是把信号拆成音叉。</p></div>
+  <div class="card"><span class="n">03 · 落地</span><h4>回到车上</h4><p>每个单元最后都有一个真实场景：CAN 负载率、雷达 FFT、卡尔曼滤波、最小二乘标定、状态空间稳定性、功能安全论证。数学不是装饰，是刀。</p></div>
+</div>
+
+<h2><span class="num">0.1</span>这门课的一句话主线</h2>
+
+<p>整个数学（至少你需要的这一半）可以看成沿着两条轴展开，最后在几个非常精确的点上合流：</p>
+
+<div class="twin">
+  <div class="axis">
+    <h4>轴一 · 线性</h4>
+    <b>空间与结构的语言</b>
+    <p>向量是"有方向的量"，矩阵是"把空间揉一下"的动作。特征值告诉你这个动作把哪些方向只是伸长、哪些方向被拧断。线性代数之所以是地基，是因为控制、优化、信号、统计最终都在解线性问题——或者被近似成线性问题。</p>
+  </div>
+  <div class="axis">
+    <h4>轴二 · 连续</h4>
+    <b>极限与变化的语言</b>
+    <p>导数问"此刻变多快"，积分问"累积了多少"，级数问"能不能用简单的碎片拼出复杂的形状"。极限是这两者共同的严格基础：所有"无限接近"的说法，最后都要翻译成一个 $\varepsilon$ 与一个 $\delta$。</p>
+  </div>
+</div>
+
+<p class="converge">↓ 它们在四个地方精确合流 ↓</p>
+
+<div class="twin" style="grid-template-columns:repeat(auto-fit,minmax(11rem,1fr));gap:.8rem">
+  <div class="axis"><b style="font-size:.95rem">泰勒展开</b><p>用多项式局部逼近函数——连续与代数在此握手。</p></div>
+  <div class="axis"><b style="font-size:.95rem">傅里叶变换</b><p>用正弦波作为基——线性代数与连续在此握手。</p></div>
+  <div class="axis"><b style="font-size:.95rem">微分方程</b><p>系统的演化写成 $\dot{x}=Ax$——分析与线性在此握手。</p></div>
+  <div class="axis"><b style="font-size:.95rem">最小二乘</b><p>在子空间里找最近点——几何、优化、统计三者同源。</p></div>
+</div>
+
+</div>
+
+<p>你在读这门课时会反复遇到同一个经验：<strong>两个看起来毫无关系的领域，其实在说同一句话。</strong>这个经验，就是"数学的美感"最可靠、也最不玄乎的来源。它不是抒情，它是"原来如此"。</p>
+
+<h2><span class="num">0.2</span>为什么先学逻辑和集合</h2>
+
+<p>你可能会想：我都写代码了，逻辑还不懂吗？懂，但那是<em>计算的</em>逻辑，不是<em>证明的</em>逻辑。区别在哪？</p>
+
+<p>计算的逻辑告诉你：给了输入，这行代码会输出什么。证明的逻辑告诉你：<strong>对所有可能的输入</strong>，这个断言都成立——以及，如果你要反驳它，只需要找到哪一个输入。这两件事的区别，就是 $\forall$ 和 $\exists$ 的区别；而量词的顺序——$\forall x\,\exists y$ 还是 $\exists y\,\forall x$——决定了"每个传感器都有一个备用"和"存在一个备用传感器给所有传感器用"是完全不同的两句话。</p>
+
+<p>再往后你会看到，整个微积分里最难的那个定义——$\varepsilon$-$\delta$——不过是"对每个误差要求，存在一个邻域"这个量词句式的直接翻译。你现在觉得它难，是因为你还没用逻辑的语言读它一次。第 1 单元就解决这件事。</p>
+
+<h2><span class="num">0.3</span>怎么用这套材料</h2>
+
+<table>
+  <thead><tr><th style="width:22%">步骤</th><th>做什么</th><th style="width:18%">时间</th></tr></thead>
+  <tbody>
+    <tr><td><b>第 0 步</b></td><td>先做 <a href="diagnostic/index.html">诊断测验</a>。约 40 分钟，不要查资料。它的目的不是打分，是找出哪些地方"生锈"、哪些地方"断了"。</td><td>40 分钟，一次</td></tr>
+    <tr><td><b>读</b></td><td>读一个单元的正文。遇到公式先遮住结论，自己推一步再看。读不懂的地方做标记，不要停在那里——很多时候下一节就回答了。</td><td>每周 3–4 小时</td></tr>
+    <tr><td><b>看</b></td><td>对着图，动手改一改参数（有交互的图会说明怎么改）。图是<a href="docs/roadmap.html">路线图</a>里说的"几何直觉"，别跳过。</td><td>每周 1 小时</td></tr>
+    <tr><td><b>算</b></td><td>做 A 组题（直接套定义）。A 组做不出来，说明这一节没读懂，回去读。B 组是正常的作业量；C 组是给"想再往前一步"的人。</td><td>每周 2 小时</td></tr>
+    <tr><td><b>跑</b></td><td>做 LAB。用 Python 把这一周的数学算一遍、画出来。看到数字和图上对上了，这个知识才真的属于你。</td><td>每周 1 小时</td></tr>
+    <tr><td><b>讲</b></td><td>合上页面，用三句话向一个不懂数学的同事解释本单元的核心。讲不清，就是没懂。</td><td>每周 15 分钟</td></tr>
+  </tbody>
+</table>
+
+<div class="block note">
+  <div class="label"><span class="ico">◷</span>关于节奏</div>
+  <p>你选的是每周 6–10 小时。建议拆成三个不连续的块：工作日晚上 1 小时读概念，周末上午 2–3 小时做题与实验。数学靠"间隔重复"而不是"连续轰炸"，睡一觉比多刷两小时有用。</p>
+</div>
+
+<h2><span class="num">0.4</span>这条路通向哪里</h2>
+
+<p>二十个单元、约 32 万字，全部写完。三十二周之后，你应该能做到这些具体的事（不是"掌握数学"，而是这些）：</p>
+
+<div class="cards">
+  <div class="card"><span class="n">第 8 周</span><h4>看得懂收敛</h4><p>能独立证明一个数列收敛、能写出 $\varepsilon$-$\delta$ 论证、能解释为什么中值定理让"导数恒为零则函数为常数"成立。能用矩阵语言描述一次坐标变换。</p></div>
+  <div class="card"><span class="n">第 16 周</span><h4>算得出最优</h4><p>能用最小二乘拟合一组标定数据并解释几何意义、能判断一个线性系统是否稳定、能从特征值读出振荡频率与阻尼比、能手推卡尔曼滤波的一步更新。</p></div>
+  <div class="card"><span class="n">第 24 周</span><h4>看得穿系统</h4><p>能把车辆纵向动力学写成状态空间、能用拉普拉斯变换分析闭环带宽、能用概率语言给出一条安全论证、能估计一个算法的复杂度。</p></div>
+  <div class="card"><span class="n">第 32 周</span><h4>用得上</h4><p>独立完成一个小项目：从真实（或仿真）数据出发，建模、求解、验证，并清楚说出每一步用了什么数学、为什么。</p></div>
+</div>
+
+<h2><span class="num">0.5</span>地图与工具箱</h2>
+
+<div class="cards">
+  <a class="card" href="diagnostic/index.html"><span class="n">现在</span><h4>诊断 · 你的数学地形图</h4><p>24 道题，覆盖 8 个领域。做完得到一张雷达图和一份返修清单。</p></a>
+  <a class="card" href="docs/roadmap.html"><span class="n">全局</span><h4>32 周路线图</h4><p>八个阶段、三条主线、书目与里程碑。想知道"为什么是这个顺序"，读它。</p></a>
+  <a class="card" href="docs/cheatsheet.html"><span class="n">速查</span><h4>一页纸公式表</h4><p>导数、积分、泰勒、矩阵、概率、变换对。做题卡住时翻它，不要背。</p></a>
+  <a class="card" href="docs/glossary.html"><span class="n">速查</span><h4>记号与术语表</h4><p>符号看不懂时先翻这里：读什么、什么意思、第一次出现在哪个单元。</p></a>
+  <a class="card" href="progress/index.html"><span class="n">追踪</span><h4>我的进度</h4><p>已完成几个单元、自测做了多少、诊断的地形图长什么样。</p></a>
+  <a class="card" href="units/u01.html"><span class="n">单元 1</span><h4>逻辑、量词与证明</h4><p>从这里开始。它不是"预备知识"，它是后面所有内容的地基。</p></a>
+  <a class="card" href="units/u19.html"><span class="n">专题</span><h4>卡尔曼滤波</h4><p>把概率、线性代数、动力系统三样东西，装进你车上那个 GPS/IMU 融合模块里。读完 u08 就可以看。</p></a>
+  <a class="card" href="units/u20.html"><span class="n">专题</span><h4>CAN 与实时调度</h4><p>一条 10 ms 的报文最坏要等多久？响应时间分析给你上界，而不是"仿真跑出来的一个样本"。</p></a>
+</div>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>给你的第一个思维习惯</div>
+  <p>以后每读到一个数学陈述，先问三个问题：<strong>它量化了什么？</strong>（对所有的，还是存在某个？）<strong>它的否定长什么样？</strong>（要推翻它，我需要造出什么？）<strong>最简的反例在哪？</strong>（边界情形、$n=1$、$x=0$、空集。）这三个问题几乎能替你解决一半的数学困惑，也能替你抓出一半的需求缺陷。</p>
+</div>
+
+<h2><span class="num">0.6</span>第一周：具体到天</h2>
+
+<p>不要"等有空再看"。下面这张表是为 6–10 小时/周设计的，第一天只花 25 分钟——先让它变成习惯，再谈深度。</p>
+
+<table>
+  <thead><tr><th style="width:14%">天</th><th style="width:20%">做什么</th><th>具体到哪一节</th><th style="width:12%">时长</th></tr></thead>
+  <tbody>
+    <tr><td><b>周一</b></td><td>只做一件事</td><td>打开 <a href="diagnostic/index.html">诊断测验</a>，做完，生成地形图。别查资料——"不确定"是有效信息。</td><td>40 分钟</td></tr>
+    <tr><td><b>周二</b></td><td>读 u01 前半</td><td><a href="units/u01.html#s1">§1 命题与真值表</a>、<a href="units/u01.html#s2">§2 逻辑等价</a>。读到"假推出真"时停下来，自己造一个例子。</td><td>60 分钟</td></tr>
+    <tr><td><b>周三</b></td><td>读 u01 后半</td><td><a href="units/u01.html#s3">§3 量词</a>、<a href="units/u01.html#s4">§4 五种证明</a>。<strong>只读到能复述</strong>，不求记住证明细节。</td><td>60 分钟</td></tr>
+    <tr><td><b>周四</b></td><td>做 A 组题</td><td>u01 的 <a href="units/u01.html#s9">§9 习题</a> 第 1、2 题。做不出来就回去读那一节，并记下卡在哪。</td><td>45 分钟</td></tr>
+    <tr><td><b>周五</b></td><td>做 B 组题 + 自测</td><td>习题第 3、4、5 题；再做 <a href="units/u01.html#s10">§10 自测</a> 的三道选择题。</td><td>60 分钟</td></tr>
+    <tr><td><b>周六</b></td><td>跑 LAB + 写日志</td><td>读 <a href="units/u01.html#s6">§6 归纳与不变式</a>，把 DTC 状态机的不变式补完；然后在 <a href="docs/log.html">学习日志</a> 里写三行：学了什么、三个"啊哈"、没懂的。</td><td>90 分钟</td></tr>
+    <tr><td><b>周日</b></td><td>复述，然后休息</td><td>合上页面，用三句话向一个同事解释"为什么'若门开则灯亮'不能说成'若灯亮则门开'"。讲不清就是没懂——下周重读 §2。</td><td>20 分钟</td></tr>
+  </tbody>
+</table>
+
+<p>第二周把 u01 换成 <a href="units/u02.html">u02</a>，第三周换成 <a href="units/u03.html">u03</a>。<strong>唯一不能省的是周五的习题和周六的日志</strong>——它们是把"读过"变成"会用"的那两个动作。</p>
+
+
+<p style="margin-top:3rem;color:var(--muted);font-size:.9rem;font-style:italic">准备好了就开始。诊断测验在左边第二个入口；不想测也行，直接从 <a href="units/u01.html">第 1 单元</a> 读起——只是你会少一张地图。</p>
+
+</main>
+<script src="system/course.js"></script>
+<script src="system/mj.js"></script>
+<script src="system/plot.js"></script>
+<script src="system/shell.js"></script>
+</body>
+</html>

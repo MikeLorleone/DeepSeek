@@ -1,0 +1,1434 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>导数：变化率的几何学 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u04" data-root="../">
+
+<p class="kicker">第一阶段 · 地基 · 第 4 单元</p>
+<h1>导数：变化率的几何学</h1>
+<p class="lede">ECU 里存着一张表，两个标定点之间用一条直线连起来。这条直线凭什么能代表一个复杂的物理量？因为光滑函数在足够小的邻域里，本来就近似是一条直线——而这条直线的斜率，就是导数。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">开场：ECU 里的一条直线</a></li>
+    <li><a href="#s2">差商、割线与切线</a></li>
+    <li><a href="#s3">可导必连续，连续未必可导</a></li>
+    <li><a href="#s4">求导法则：从极限里长出来的四条规则</a></li>
+    <li><a href="#s5">导数表、隐函数与反函数</a></li>
+    <li><a href="#s6">高阶导数：位置、速度、加速度与 jerk</a></li>
+    <li><a href="#s7">中值定理三兄弟</a></li>
+    <li><a href="#s8">中值定理的推论</a></li>
+    <li><a href="#s9">洛必达法则：条件比技巧重要</a></li>
+    <li><a href="#s10">用导数画图：单调、极值、凹凸、拐点</a></li>
+    <li><a href="#s11">泰勒公式：局部信息决定附近的一切</a></li>
+    <li><a href="#s12">数值微分：当导数只能用差分算</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>开场：ECU 里的一条直线</h2>
+
+<p>先看一个你每天都在用、但可能从没从数学角度看过的东西：查表。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一张表与一条直线</div>
+  <p>某型冷却液温度传感器的标定表，每隔 $10\ ^\circ\text{C}$ 存一个电压值：从 $-40\ ^\circ\text{C}$ 到 $150\ ^\circ\text{C}$，一共 20 个断点。ECU 读到某个电压后，先找到它落在哪两个断点之间，再用一条直线插值：</p>
+  <script type="text/x-tex" data-display="1">L(T)=V_i+\frac{V_{i+1}-V_i}{T_{i+1}-T_i}\,(T-T_i),\qquad T_i\le T\le T_{i+1}.</script>
+  <p>这条直线不是随便画的。若电压曲线的二阶导数满足 $|V''(T)|\le M$，则在区间长度 $h=T_{i+1}-T_i$ 内，线性插值的误差有一个硬上界：</p>
+  <script type="text/x-tex" data-display="1">|V(T)-L(T)|\le \frac{h^2}{8}\,M.</script>
+  <p>代入这张表的数字：$h=10\ ^\circ\text{C}$，设标定数据给出 $M=4\times10^{-4}\ \text{V}/^\circ\text{C}^2$，则误差不超过</p>
+  <script type="text/x-tex" data-display="1">\frac{10^2}{8}\times 4\times10^{-4}=5\times10^{-3}\ \text{V}=5\ \text{mV}.</script>
+  <p>5 mV 是什么概念？12 位 ADC、5 V 量程，1 个 LSB 约 $1.22\ \text{mV}$，所以 5 mV 大约是 4 个 LSB。如果精度规格要求 2 mV，那么 $h$ 必须缩到 $\sqrt{8\times0.002/(4\times10^{-4})}\approx6.3\ ^\circ\text{C}$ 以内——工程上就会取 $5\ ^\circ\text{C}$ 一个断点，表格从 20 行变成 39 行。</p>
+  <p><strong>这张表有多少行、断点放在哪里，不是标定工程师拍脑袋，而是由这个不等式算出来的。</strong>而那个 $M$，就是二阶导数。整个单元的内容，都从这个“误差由曲率决定”的事实长出来。</p>
+</div>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>本单元的核心洞见</div>
+  <p>导数只做一件事：<strong>在一点附近，把一个函数换成一条直线。</strong>这条直线的斜率是 $f'(a)$，它是对“函数在该点变化得多快”的精确回答。</p>
+  <p>但换直线是有代价的。直线没有弯曲，而函数会弯；弯曲的程度由二阶导数描述。于是整单元围绕三个问题展开：<strong>这条直线怎么定义？它能推多远？它什么时候会骗你？</strong></p>
+</div>
+
+<h3>先算一个数：$x^2$ 在 $2$ 附近</h3>
+
+<p>取 $f(x)=x^2$，在 $a=2$ 处。$f(2)=4$，$f'(2)=4$，所以切线是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y=4+4(x-2).</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>在 $x=2.1$ 处，切线给出 $4+4\times0.1=4.4$，而真值是 $2.1^2=4.41$。误差是 $0.01$，相对误差 $0.01/4.41\approx0.23\%$。用一次乘法和一次加法，就替代了一个平方运算；在定点 ECU 上，这个差别是几十个时钟周期，而且执行时间是确定的。</p>
+
+<p>但别急着高兴。把外推距离拉大，误差会迅速变脸：</p>
+
+<table style="max-width:44rem">
+  <thead><tr><th class="num">$x$</th><th class="num">切线值 $4+4(x-2)$</th><th class="num">真值 $x^2$</th><th class="num">绝对误差</th><th class="num">相对误差</th></tr></thead>
+  <tbody>
+    <tr><td class="num">2.1</td><td class="num">4.40</td><td class="num">4.41</td><td class="num">0.01</td><td class="num">0.23%</td></tr>
+    <tr><td class="num">2.5</td><td class="num">6.00</td><td class="num">6.25</td><td class="num">0.25</td><td class="num">4.0%</td></tr>
+    <tr><td class="num">3.0</td><td class="num">8.00</td><td class="num">9.00</td><td class="num">1.00</td><td class="num">11.1%</td></tr>
+  </tbody>
+</table>
+
+<p>为什么是这些数？因为对 $f(x)=x^2$，切线的误差可以精确算出来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x^2-\big[4+4(x-2)\big]=(x-2)^2.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>误差不是“差不多”，而是<strong>恰好等于距离的平方</strong>。距离 $0.1$ 时误差 $0.01$；距离 $0.5$ 时误差 $0.25$；距离 $1$ 时误差 $1$。这就是线性化的威力与代价：<strong>它在一个小窗口里极其便宜、极其准确；一旦走出窗口，误差按距离的平方爆炸。</strong></p>
+
+<p>一般地，若在 $a$ 附近 $|f''|\le M$，则切线（一阶泰勒多项式）的误差满足</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\big|f(x)-f(a)-f'(a)(x-a)\big|\le\frac{M}{2}(x-a)^2.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>这条不等式会在第 11 节以“泰勒公式”的身份重新出现。现在先记住它的工程含义：<strong>“局部”有多大，不由感觉决定，而由 $M$ 和你能容忍的误差共同决定。</strong>标定表的密度、ECU 里多项式近似的阶数、传感器分段线性的段数，全都由它算出来。</p>
+
+<h2 id="s2"><span class="num">2</span>差商、割线与切线</h2>
+
+<p>把上面的直觉变成定义，只需要三步：先算一段区间上的平均变化率，再让这段区间缩到一个点，最后取极限。</p>
+
+<h3>第一步：平均变化率与割线</h3>
+
+<p>设函数 $f$ 在 $a$ 附近有定义。在区间 $[a,a+h]$ 上，$f$ 的平均变化率是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\Delta y}{\Delta x}=\frac{f(a+h)-f(a)}{h}\qquad(h\ne0).</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>几何上，这是过两点 $(a,f(a))$ 与 $(a+h,f(a+h))$ 的<strong>割线</strong>（secant）的斜率。物理上，如果 $f(t)$ 是位置，这就是这段时间里的平均速度；如果 $f(t)$ 是电池 SOC，这就是平均放电速率。它很好算，但它回答的是“这一段的平均”，不是“这一刻的瞬时”。</p>
+
+<h3>第二步：让 $h$ 趋于零</h3>
+
+<p>让 $h$ 越来越小，割线的右端点沿着曲线滑向左端点。如果割线趋于一条确定的直线，这条直线就叫<strong>切线</strong>（tangent），它的斜率就是<strong>导数</strong>（derivative）。</p>
+
+<p>下图把 $h=1,\ 0.5,\ 0.1$ 三个割线画在一起。请盯住它们<strong>旋转</strong>的方式：三条割线都过同一点 $(2,4)$，但越来越贴近那条虚线切线。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[1.4,3.4], "y":[1.5,10.5], "w":560, "h":370, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"割线随 h→0 转成切线：f(x)=x² 在 a=2",
+  "series":[
+    {"fn":"x^2", "color":"ink", "width":2.2},
+    {"fn":"4+4*(x-2)", "color":"indigo", "dash":1, "width":1.8},
+    {"seg":[[2,4],[3,9]], "color":"gold", "width":1.6},
+    {"seg":[[2,4],[2.5,6.25]], "color":"teal", "width":1.6},
+    {"seg":[[2,4],[2.1,4.41]], "color":"crimson", "width":1.6},
+    {"points":[[2,4]], "mark":"dot", "color":"ink", "size":5},
+    {"points":[[3,9]], "mark":"dot", "color":"gold", "size":4},
+    {"points":[[2.5,6.25]], "mark":"dot", "color":"teal", "size":4},
+    {"points":[[2.1,4.41]], "mark":"dot", "color":"crimson", "size":4},
+    {"text":[2.62,8.2,"f(x)=x²"], "color":"ink", "size":11.5, "anchor":"start"},
+    {"text":[1.52,2.5,"切线：斜率 4"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[3.03,9.25,"h=1"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[2.55,6.55,"h=0.5"], "color":"teal", "size":10.5, "anchor":"start"},
+    {"text":[2.14,4.78,"h=0.1"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[1.92,3.5,"a=2"], "color":"muted", "size":10.5, "anchor":"middle"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">三条割线的斜率分别是 $5$、$4.5$、$4.1$，随着 $h$ 变小趋近于 $4$——也就是切线的斜率。</p>
+    <p>注意：割线永远过 $(2,4)$ 和另一个曲线上的点；切线只在 $(2,4)$ 与曲线相切。<strong>“相切”不是“只交于一点”</strong>（切线可能还与曲线别处相交），而是“割线的极限位置”。</p>
+  </div>
+</div>
+
+<h3>第三步：定义导数</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 导数 <em>DERIVATIVE</em></div>
+  <p>设函数 $f$ 在 $a$ 的某个邻域内有定义。若极限</p>
+  <script type="text/x-tex" data-display="1">f'(a)=\lim_{h\to0}\frac{f(a+h)-f(a)}{h}</script>
+  <p>存在且为有限数，则称 $f$ 在 $a$ 处<strong>可导</strong>（differentiable），这个极限称为 $f$ 在 $a$ 处的<strong>导数</strong>，记作 $f'(a)$，也记作</p>
+  <script type="text/x-tex" data-display="1">\left.\frac{\mathrm{d}f}{\mathrm{d}x}\right|_{x=a}\qquad\text{或}\qquad \left.\frac{\mathrm{d}y}{\mathrm{d}x}\right|_{x=a}.</script>
+  <p>若 $f$ 在区间 $I$ 的每一点都可导，则 $f'$ 本身也是 $I$ 上的函数，称为 $f$ 的<strong>导函数</strong>。若把 $a$ 换成变量 $x$，定义式写成</p>
+  <script type="text/x-tex" data-display="1">f'(x)=\lim_{h\to0}\frac{f(x+h)-f(x)}{h}.</script>
+</div>
+
+<p>请注意定义里两个容易被忽略的词：<strong>“极限存在”</strong>与<strong>“有限”</strong>。如果 $h$ 从正负两侧趋于 $0$ 给出不同的值，极限不存在，导数就不存在；如果差商趋于无穷大，我们也不把它当作有限导数（那时曲线有竖直切线，但函数在该点不可导）。</p>
+
+<p>于是曲线 $y=f(x)$ 在点 $(a,f(a))$ 处的切线方程是 $y=f(a)+f'(a)(x-a)$——这就是第 1 节里“把函数换成一条直线”的公式。</p>
+
+<h3>用定义算两个例子</h3>
+
+<p><strong>例 1：$f(x)=x^2$，求 $f'(2)$。</strong>直接代入：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{f(2+h)-f(2)}{h}=\frac{(2+h)^2-4}{h}=\frac{4h+h^2}{h}=4+h\;\longrightarrow\;4\quad(h\to0).</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>关键在于<strong>约分</strong>：$h$ 在分母上，但分子里也一定有因子 $h$，否则差商在 $h\to0$ 时会爆炸。对这些由幂函数拼成的函数，求导的代数动作就是“分子里的 $h$ 刚好能被分母消掉”。把 $2$ 换成一般的 $a$：</p>
+
+<script type="text/x-tex" data-display="1">\frac{(a+h)^2-a^2}{h}=2a+h\;\longrightarrow\;2a,</script>
+
+<p>所以 $(x^2)'=2x$。这也是第 1 节里 $f'(2)=4$ 的来源。</p>
+
+<p><strong>例 2：$f(x)=1/x$，求 $f'(2)$。</strong></p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{1}{h}\left(\frac{1}{2+h}-\frac{1}{2}\right)
+=\frac{1}{h}\cdot\frac{2-(2+h)}{2(2+h)}
+=\frac{-1}{2(2+h)}\;\longrightarrow\;-\frac14\quad(h\to0).</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>通分之后，$h$ 又被消掉了。这个“先通分、再约分、再取极限”的动作，是求导运算里最常见的代数套路。</p>
+
+<h3>记号：三种写法，一个意思</h3>
+
+<p>同一个导数有几种写法，各有各的用处：</p>
+
+<table>
+  <thead><tr><th style="width:26%">写法</th><th>读法 / 用途</th></tr></thead>
+  <tbody>
+    <tr><td>$f'(a)$</td><td>“$f$ 在 $a$ 处的导数”。最简洁，适合写公式与定理。</td></tr>
+    <tr><td>$\dfrac{\mathrm{d}f}{\mathrm{d}x}(a)$</td><td>“$f$ 对 $x$ 的导数在 $a$ 处的值”。强调<strong>对哪个变量</strong>求导，链式法则里特别有用。</td></tr>
+    <tr><td>$\dfrac{\mathrm{d}y}{\mathrm{d}x}$</td><td>把 $y=f(x)$ 看成变量之间的关系。物理里常见，但要知道 $y$ 依赖 $x$。</td></tr>
+  </tbody>
+</table>
+
+<p>本课程统一用 $f'(x)$ 与 $\dfrac{\mathrm{d}f}{\mathrm{d}x}$ 两种，不引入 $Df$ 或 $\dot f$（除非讲时间导数时先声明）。记号不是装饰：<strong>写错记号，往往意味着你心里对“对谁求导”还没想清楚。</strong></p>
+
+<h3>左右导数与一个先行的反例</h3>
+
+<p>极限有左右之分，导数也有。左导数与右导数分别定义为</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f'_-(a)=\lim_{h\to0^-}\frac{f(a+h)-f(a)}{h},\qquad
+f'_+(a)=\lim_{h\to0^+}\frac{f(a+h)-f(a)}{h}.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>$f$ 在 $a$ 可导<strong>当且仅当</strong>左右导数都存在且相等。这个判别法马上会用来处理 $|x|$。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>“$h$ 取很小”不是导数</div>
+  <p>数值上取 $h=10^{-8}$ 算 $\dfrac{f(a+h)-f(a)}{h}$，得到的是一个<strong>差商</strong>，不是导数。导数是<strong>极限</strong>：它要求所有趋于 $0$ 的方式（正的、负的、忽正忽负的）都给出同一个值。</p>
+  <p>反例就在眼前：$f(x)=|x|$ 在 $0$ 处，取 $h=10^{-8}&gt;0$ 得到差商 $1$，看起来“导数等于 $1$”；但取 $h=-10^{-8}$ 得到 $-1$。两个方向不一致，极限不存在。第 12 节会看到，这个区别在计算机里会变成“步长选错，结果全错”的具体问题。</p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>可导必连续，连续未必可导</h2>
+
+<p>可导与连续是微积分里最容易被混为一谈的一对概念。它们的关系是<strong>单向</strong>的：可导更强，连续更弱。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 可导蕴含连续 <em>DIFFERENTIABLE ⇒ CONTINUOUS</em></div>
+  <p>若 $f$ 在 $a$ 处可导，则 $f$ 在 $a$ 处连续。</p>
+  <div class="proof">
+    <p>设 $f'(a)=L$（有限）。对 $h\ne0$，把增量写成“$h$ 乘以差商”：</p>
+    <script type="text/x-tex" data-display="1">f(a+h)-f(a)=h\cdot\frac{f(a+h)-f(a)}{h}.</script>
+    <p>当 $h\to0$ 时，第一个因子 $h\to0$，第二个因子（差商）趋于 $L$。由极限的乘积法则，</p>
+    <script type="text/x-tex" data-display="1">\lim_{h\to0}\big[f(a+h)-f(a)\big]=0\cdot L=0,</script>
+    <p>即 $\lim_{h\to0}f(a+h)=f(a)$。这正是 $f$ 在 $a$ 处连续的定义（u03 已给过）。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明短得几乎不像证明，但它做了一件重要的事：<strong>把“可导”这个关于商的极限，翻译成了“连续”这个关于增量的极限。</strong>注意它没有假设 $f'$ 连续，只用了 $f'(a)$ 存在且有限。这个区别在第 7 节证中值定理时很关键。</p>
+
+<h3>反过来不成立：$|x|$ 在 $0$ 处</h3>
+
+<p>取 $f(x)=|x|$。它显然连续：$\lim_{h\to0}|0+h|=0=f(0)$。但左右差商是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">h>0:\ \frac{|h|-0}{h}=1,\qquad
+h<0:\ \frac{|h|-0}{h}=\frac{-h}{h}=-1.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>左导数是 $-1$，右导数是 $1$，两者不等，所以 $f'(0)$ 不存在。几何上，曲线在原点有一个尖角：从左边来斜率是 $-1$，从右边来斜率是 $+1$，没有一个唯一的“切线斜率”。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>连续曲线可以“处处没有切线”</div>
+  <p>$|x|$ 只有一个尖点，似乎还好接受。但 Weierstrass 构造过一条函数：它在每一点都连续，却在<strong>每一点都不可导</strong>。它的图像无限地自相似、无限地“起皱”，任何放大都看不到一段光滑的弧。</p>
+  <p>这个反例在 19 世纪让很多数学家很不舒服，因为它推翻了“连续曲线总该几乎处处有切线”的直觉。今天它有了新的意义：<strong>布朗运动、传感器噪声、股价曲线，常被建模成这种“处处连续、处处不可导”的对象。</strong>对它们直接求导，注定失败——这正是第 12 节要处理的现实。</p>
+</div>
+
+<h3>一个更细的反例：导数存在，但导数不连续</h3>
+
+<p>“可导”甚至不能保证“导数连续”。取</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(x)=\begin{cases}x^2\sin\dfrac1x, & x\ne0,\\ 0, & x=0.\end{cases}</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>在 $0$ 处，差商是 $h\sin(1/h)$，它的绝对值不超过 $|h|$，所以 $f'(0)=0$。但在 $x\ne0$ 处，</p>
+
+<script type="text/x-tex" data-display="1">f'(x)=2x\sin\frac1x-\cos\frac1x.</script>
+
+<p>当 $x\to0$ 时，第一项趋于 $0$，第二项 $\cos(1/x)$ 在 $-1$ 与 $1$ 之间无限振荡，<strong>没有极限</strong>。所以 $f'$ 在 $0$ 处不连续，尽管 $f'(0)$ 存在。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>这对中值定理意味着什么</div>
+  <p>中值定理的假设是“$f$ 在闭区间上连续、在开区间内可导”，而<strong>不要求 $f'$ 连续</strong>。这不是偷懒：如果要求 $f'$ 连续，定理会变弱，上面这类函数就被排除在外。数学定理的假设通常被压到“刚好够用”——这是下一节之后你会反复看到的一种精确。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>求导法则：从极限里长出来的四条规则</h2>
+
+<p>如果每求一个导数都要回到定义、通分、约分，微积分就没法用了。四条法则把求导变成代数：和、积、商、链。它们的证明都只用一件事——导数的定义，加上 u03 的极限运算法则。</p>
+
+<h3>和与数乘：线性性</h3>
+
+<p>若 $f,g$ 在 $a$ 可导，$c$ 是常数，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(f+g)'(a)=f'(a)+g'(a),\qquad (cf)'(a)=c\,f'(a).</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>证明只需把差商拆开：$\dfrac{(f+g)(a+h)-(f+g)(a)}{h}=\dfrac{f(a+h)-f(a)}{h}+\dfrac{g(a+h)-g(a)}{h}$，再取极限。数乘同理。这两个法则合起来叫<strong>线性性</strong>：求导是一个线性算子。第 7 单元讲线性代数时，你会看到“线性”这个词有多重的分量。</p>
+
+<h3>积法则：为什么不能分别求导再相乘</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 积法则 <em>PRODUCT RULE</em></div>
+  <p>若 $f,g$ 在 $a$ 可导，则 $fg$ 在 $a$ 可导，且</p>
+  <script type="text/x-tex" data-display="1">(fg)'(a)=f'(a)g(a)+f(a)g'(a).</script>
+  <div class="proof">
+    <p>从定义出发。为了制造出两个差商，我们在分子里<strong>加一项再减一项</strong> $f(a+h)g(a)$：</p>
+    <script type="text/x-tex" data-display="1">\frac{f(a+h)g(a+h)-f(a)g(a)}{h}
+    =\frac{f(a+h)\big[g(a+h)-g(a)\big]+g(a)\big[f(a+h)-f(a)\big]}{h}.</script>
+    <p>拆成两项：</p>
+    <script type="text/x-tex" data-display="1">f(a+h)\cdot\frac{g(a+h)-g(a)}{h}+g(a)\cdot\frac{f(a+h)-f(a)}{h}.</script>
+    <p>当 $h\to0$ 时，第一个因子 $f(a+h)\to f(a)$（因为可导必连续，第 3 节），第二个因子趋于 $g'(a)$；第二项里 $g(a)$ 是常数，差商趋于 $f'(a)$。由极限的乘积与加法法则，得到 $f(a)g'(a)+g(a)f'(a)$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明里最关键的动作是“加一项再减一项”。它不是技巧，而是<strong>把“两个东西同时变”拆成“先让一个变、再让另一个变”</strong>。你会在乘积的求导、分部积分、乘法法则的多元版本里反复看到它。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>$(fg)'\ne f'g'$</div>
+  <p>取 $f(x)=g(x)=x$。左边 $(x^2)'=2x$，右边 $1\cdot1=1$。两者只在 $x=1/2$ 碰巧相等。积法则多出来的那一项，正是“两个因子都在变”的交叉贡献；丢掉它，等于假设其中一个不变。</p>
+</div>
+
+<h3>商法则：从积法则推出来</h3>
+
+<p>若 $g(a)\ne0$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\left(\frac{f}{g}\right)'(a)=\frac{f'(a)g(a)-f(a)g'(a)}{g(a)^2}.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>推导：令 $h=f/g$，则 $f=hg$。两边求导，用积法则：$f'=h'g+hg'$，所以 $h'=(f'-hg')/g$。把 $h=f/g$ 代回，得 $h'=(f'g-fg')/g^2$。这里用了 $g(a)\ne0$ 以及 $g$ 在 $a$ 连续，保证 $h$ 在 $a$ 附近有定义。例：</p>
+
+<script type="text/x-tex" data-display="1">\left(\tan x\right)'=\left(\frac{\sin x}{\cos x}\right)'
+=\frac{\cos x\cos x-\sin x(-\sin x)}{\cos^2x}
+=\frac{1}{\cos^2x}=\sec^2x.</script>
+
+<h3>链式法则：变化率相乘</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 链式法则 <em>CHAIN RULE</em></div>
+  <p>若 $g$ 在 $a$ 可导，$f$ 在 $u=g(a)$ 可导，则复合函数 $f\circ g$ 在 $a$ 可导，且</p>
+  <script type="text/x-tex" data-display="1">(f\circ g)'(a)=f'\big(g(a)\big)\,g'(a).</script>
+  <p>用 Leibniz 记号写，就是</p>
+  <script type="text/x-tex" data-display="1">\frac{\mathrm{d}y}{\mathrm{d}x}=\frac{\mathrm{d}y}{\mathrm{d}u}\cdot\frac{\mathrm{d}u}{\mathrm{d}x}.</script>
+  <div class="proof">
+    <p>令 $u=g(a)$，$\Delta u=g(a+h)-g(a)$。因为 $f$ 在 $u$ 可导，我们可以把 $f$ 的增量写成“线性主部 + 高阶小量”：定义</p>
+    <div class="eq">
+    <script type="text/x-tex" data-display="1">\varepsilon(\Delta u)=\begin{cases}
+    \dfrac{f(u+\Delta u)-f(u)}{\Delta u}-f'(u), & \Delta u\ne0,\\
+    0, & \Delta u=0.\end{cases}</script>
+    </div>
+    <p>由 $f$ 在 $u$ 可导，$\lim_{\Delta u\to0}\varepsilon(\Delta u)=0$。于是对一切 $\Delta u$，</p>
+    <script type="text/x-tex" data-display="1">f(u+\Delta u)-f(u)=\big[f'(u)+\varepsilon(\Delta u)\big]\Delta u.</script>
+    <p>两边除以 $h\ne0$：</p>
+    <script type="text/x-tex" data-display="1">\frac{f(g(a+h))-f(g(a))}{h}
+    =\big[f'(u)+\varepsilon(\Delta u)\big]\cdot\frac{\Delta u}{h}.</script>
+    <p>当 $h\to0$ 时，$g$ 在 $a$ 可导故连续，所以 $\Delta u\to0$，从而 $\varepsilon(\Delta u)\to0$；同时 $\Delta u/h\to g'(a)$。由乘积法则，极限为 $f'(u)g'(a)$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p><strong>直觉：变化率相乘。</strong>如果 $u$ 相对 $x$ 的变化率是 $3$（$x$ 每动 $1$，$u$ 动 $3$），而 $y$ 相对 $u$ 的变化率是 $5$（$u$ 每动 $1$，$y$ 动 $5$），那么 $x$ 每动 $1$，$y$ 就动 $3\times5=15$。单位也在做乘法：</p>
+
+<script type="text/x-tex" data-display="1">\frac{\text{y 的单位}}{\text{u 的单位}}\times\frac{\text{u 的单位}}{\text{x 的单位}}
+=\frac{\text{y 的单位}}{\text{x 的单位}}.</script>
+
+<p>所以链式法则不是“把分母约掉”的魔术，而是<strong>两次变化的串联</strong>。Leibniz 记号把它写得像分数约分，正是为了让这个直觉一眼可见；但记住，$\mathrm{d}y/\mathrm{d}u$ 与 $\mathrm{d}u/\mathrm{d}x$ 不是真正的分数，是链式法则保证了这个“约分”成立。</p>
+
+<h3>一个复合四层的例子</h3>
+
+<p>求 $y=\sin^2(3x+1)$ 的导数。先把复合结构拆清楚，从外到内：</p>
+
+<table style="max-width:42rem">
+  <thead><tr><th>层</th><th>表达式</th><th>这层的导数</th></tr></thead>
+  <tbody>
+    <tr><td>最外层：平方</td><td>$y=w^2$</td><td>$2w$</td></tr>
+    <tr><td>第二层：正弦</td><td>$w=\sin v$</td><td>$\cos v$</td></tr>
+    <tr><td>第三层：线性</td><td>$v=3x+1$</td><td>$3$</td></tr>
+    <tr><td>最内层：自变量</td><td>$x$</td><td>$1$</td></tr>
+  </tbody>
+</table>
+
+<p>四层结构，三次相乘（最内层是 $x$，导数为 $1$，乘不乘都一样）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}y}{\mathrm{d}x}
+=2w\cdot\cos v\cdot 3
+=6\sin(3x+1)\cos(3x+1)
+=3\sin(6x+2).</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>最后一步用了倍角公式 $2\sin\theta\cos\theta=\sin2\theta$，其中 $\theta=3x+1$。这个化简不是必须的，但它给你一个自检的机会：用另一条路算一遍——</p>
+
+<script type="text/x-tex" data-display="1">\sin^2(3x+1)=\frac{1-\cos(6x+2)}{2},</script>
+
+<p>求导得 $\dfrac{1}{2}\cdot\sin(6x+2)\cdot6=3\sin(6x+2)$，与链式法则一致。<strong>两条不同的路给出同一个答案，这是最便宜的正确性检查。</strong></p>
+
+<h3>记号的正确用法：三种“看起来一样”的东西</h3>
+
+<p>链式法则最容易错的地方不是计算，而是记号。设 $f(u)=u^2$，$g(x)=3x+1$，在 $x=0$ 处：</p>
+
+<table>
+  <thead><tr><th style="width:30%">写法</th><th>含义</th><th class="num">在 $x=0$ 的值</th></tr></thead>
+  <tbody>
+    <tr><td>$f'(g(x))$</td><td>先算 $g(x)$，再对 $f$ 求导，把 $g(x)$ 代进去</td><td class="num">$2g(0)=2$</td></tr>
+    <tr><td>$(f\circ g)'(x)$</td><td>复合函数整体的导数，等于 $f'(g(x))g'(x)$</td><td class="num">$2\cdot3=6$</td></tr>
+    <tr><td>$f(g'(x))$</td><td>先对 $g$ 求导，再代入 $f$——通常<strong>没有意义</strong>，量纲也不对</td><td class="num">$f(3)=9$（不是导数）</td></tr>
+  </tbody>
+</table>
+
+<p>还有一个常见歧义：$\sin^2(3x+1)$ 读作 $\big[\sin(3x+1)\big]^2$，不是 $\sin\big(\sin(3x+1)\big)$。后者要写成 $\sin(\sin(3x+1))$。类似地，$\sin^{-1}x$ 在工程文献里常表示 $\arcsin x$，但也可以被读成 $1/\sin x$——<strong>本课程一律写 $\arcsin x$，不写 $\sin^{-1}x$。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>链式法则的三个典型错误</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>漏乘内层导数。</strong>把 $(\sin(3x+1))'$ 写成 $\cos(3x+1)$，漏了 $3$。检查方法：内层是 $3x+1$，它相对 $x$ 的变化率是 $3$，必须乘。</li>
+    <li><strong>把 $f'(g(x))$ 当成 $(f\circ g)'(x)$。</strong>前者只对“外层”求导，后者还要乘内层导数。</li>
+    <li><strong>对 $\frac{\mathrm{d}^2y}{\mathrm{d}x^2}$ 做“约分”。</strong>它不是 $({\mathrm{d}y}/{\mathrm{d}x})^2$，而是 $\frac{\mathrm{d}}{\mathrm{d}x}\left(\frac{\mathrm{d}y}{\mathrm{d}x}\right)$。第 6 节会专门说这件事。</li>
+  </ol>
+</div>
+
+<h2 id="s5"><span class="num">5</span>导数表、隐函数与反函数</h2>
+
+<p>有了四条法则，只需要一张很短的基本导数表，就能处理绝大多数初等函数。</p>
+
+<h3>基本导数表</h3>
+
+<table>
+  <thead><tr><th style="width:24%">函数</th><th style="width:34%">导数</th><th>条件 / 备注</th></tr></thead>
+  <tbody>
+    <tr><td>$x^n$</td><td>$nx^{n-1}$</td><td>正整数 $n$：所有 $x$；负整数 $n$：$x\ne0$；实数 $n$：$x&gt;0$（更一般地，在 $x^n$ 有定义的区间内）</td></tr>
+    <tr><td>$\sin x$</td><td>$\cos x$</td><td>所有 $x$</td></tr>
+    <tr><td>$\cos x$</td><td>$-\sin x$</td><td>所有 $x$</td></tr>
+    <tr><td>$\tan x$</td><td>$\sec^2x=1+\tan^2x$</td><td>$\cos x\ne0$</td></tr>
+    <tr><td>$e^x$</td><td>$e^x$</td><td>所有 $x$；这是它最独特的性质</td></tr>
+    <tr><td>$a^x$</td><td>$a^x\ln a$</td><td>$a&gt;0,\ a\ne1$</td></tr>
+    <tr><td>$\ln x$</td><td>$\dfrac1x$</td><td>$x&gt;0$；$\ln|x|$ 的导数也是 $1/x$（$x\ne0$）</td></tr>
+    <tr><td>$\log_a x$</td><td>$\dfrac{1}{x\ln a}$</td><td>$x&gt;0,\ a&gt;0,\ a\ne1$</td></tr>
+    <tr><td>$\arcsin x$</td><td>$\dfrac{1}{\sqrt{1-x^2}}$</td><td>$-1&lt;x&lt;1$；端点处导数不存在（竖直切线）</td></tr>
+    <tr><td>$\arctan x$</td><td>$\dfrac{1}{1+x^2}$</td><td>所有 $x$</td></tr>
+  </tbody>
+</table>
+
+<h3>$\sin$ 与 $e^x$ 的导数从哪来</h3>
+
+<p>这两个导数不是规定的，是从 u03 的两个重要极限推出来的。对 $\sin$，用和角公式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\sin(x+h)-\sin x}{h}
+=\sin x\cdot\frac{\cos h-1}{h}+\cos x\cdot\frac{\sin h}{h}.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>u03 已经证明 $\dfrac{\sin h}{h}\to1$、$\dfrac{\cos h-1}{h}\to0$。所以整个式子趋于 $\cos x$。同理，用 $\cos(x+h)=\cos x\cos h-\sin x\sin h$ 可得 $(\cos x)'=-\sin x$。</p>
+
+<p>对 $e^x$，用指数律：</p>
+
+<script type="text/x-tex" data-display="1">\frac{e^{x+h}-e^x}{h}=e^x\cdot\frac{e^h-1}{h}\;\longrightarrow\;e^x\cdot1=e^x,</script>
+
+<p>其中 $\dfrac{e^h-1}{h}\to1$ 是 $e$ 的定义的直接推论（u03）。这两个推导说明：<strong>基本导数表不是天上掉下来的，它是极限理论的第一次收获。</strong></p>
+
+<h3>隐函数求导：圆上的切线</h3>
+
+<p>有些曲线写成 $F(x,y)=0$ 比写成 $y=f(x)$ 方便，比如圆 $x^2+y^2=1$。在圆的上半部分，$y=\sqrt{1-x^2}$，可以显式求导；但下半部分要换号，在 $(1,0)$ 附近连“$y$ 是 $x$ 的函数”都不成立（一个 $x$ 对应两个 $y$）。隐函数求导绕开了解出 $y$ 这一步。</p>
+
+<p>做法是：把 $y$ 看成 $x$ 的函数 $y(x)$，对方程两边同时关于 $x$ 求导，遇到 $y$ 就用链式法则。对 $x^2+y^2=1$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">2x+2y\,y'=0
+\quad\implies\quad
+y'=-\frac{x}{y}\qquad(y\ne0).</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>在点 $\left(\frac35,\frac45\right)$ 处，$y'=-\frac{3/5}{4/5}=-\frac34$。切线方程是</p>
+
+<script type="text/x-tex" data-display="1">y-\frac45=-\frac34\left(x-\frac35\right)
+\quad\iff\quad
+3x+4y=5.</script>
+
+<p>代回检查：$3\cdot\frac35+4\cdot\frac45=\frac95+\frac{16}5=5$，切线确实过该点。斜率 $-3/4$ 也与“半径垂直于切线”一致：半径斜率是 $\frac{4/5}{3/5}=\frac43$，两者乘积 $-1$。</p>
+
+<p>但在 $(1,0)$ 处，$y=0$，公式 $y'=-x/y$ 失效。这不是公式错了，而是<strong>切线在那里是竖直的</strong>：$x=1$，斜率无穷大。此时把 $x$ 看成 $y$ 的函数更方便：$x=\sqrt{1-y^2}$，$\mathrm{d}x/\mathrm{d}y=-y/x$，在 $(1,0)$ 处为 $0$，所以 $\mathrm{d}y/\mathrm{d}x$ 为无穷大。隐函数求导的前提是“$y$ 能在该点附近写成 $x$ 的可导函数”；竖直切线处这个前提不成立。</p>
+
+<p>一般地，若 $F(x,y)=0$ 在点附近确定了一个可导的 $y(x)$，且 $F_y\ne0$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}y}{\mathrm{d}x}=-\frac{F_x}{F_y}.</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>这是隐函数定理的一维版本。严格证明需要多元微积分与存在性定理，超出本单元；但它的形式推导只用链式法则：$F(x,y(x))=0$ 两边对 $x$ 求导，得 $F_x+F_y\,y'=0$。第 11 单元讲最优化时，你会看到这个公式的多元版本。</p>
+
+<h3>反函数求导：斜率取倒数</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 反函数求导 <em>INVERSE FUNCTION</em></div>
+  <p>设 $f$ 在 $a$ 附近连续、严格单调，$f'(a)\ne0$，$b=f(a)$。则反函数 $f^{-1}$ 在 $b$ 处可导，且</p>
+  <script type="text/x-tex" data-display="1">\big(f^{-1}\big)'(b)=\frac{1}{f'(a)}=\frac{1}{f'\big(f^{-1}(b)\big)}.</script>
+  <div class="proof">
+    <p>令 $k=f(a+h)-f(a)$，则 $h=f^{-1}(b+k)-f^{-1}(b)$。由 $f$ 连续、严格单调，$h\to0$ 当且仅当 $k\to0$，且 $h\ne0$ 当 $k\ne0$。于是</p>
+    <script type="text/x-tex" data-display="1">\frac{f^{-1}(b+k)-f^{-1}(b)}{k}=\frac{1}{\dfrac{f(a+h)-f(a)}{h}}
+    \;\longrightarrow\;\frac{1}{f'(a)}.</script>
+    <p>这里用到 $f'(a)\ne0$，否则分母趋于 $0$，反函数的差商可能发散。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>几何上，反函数的图像是原函数关于直线 $y=x$ 的镜像；镜像会把斜率 $m$ 变成 $1/m$（只要 $m\ne0$）。这就是“斜率取倒数”的来源。</p>
+
+<p><strong>例：$\arcsin$。</strong>把 $\sin$ 限制在 $\left[-\frac\pi2,\frac\pi2\right]$ 上，它严格递增，值域是 $[-1,1]$，所以有反函数 $\arcsin:[-1,1]\to\left[-\frac\pi2,\frac\pi2\right]$。令 $x=\sin y$，则 $\mathrm{d}x/\mathrm{d}y=\cos y$。在 $-1&lt;x&lt;1$ 内，$y\in\left(-\frac\pi2,\frac\pi2\right)$，$\cos y&gt;0$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}x}\arcsin x
+=\frac{1}{\cos y}
+=\frac{1}{\sqrt{1-\sin^2y}}
+=\frac{1}{\sqrt{1-x^2}}.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>为什么必须限制在 $\left[-\frac\pi2,\frac\pi2\right]$？因为 $\sin$ 在整个 $\mathbb{R}$ 上不是单射，$x=\sin y$ 有无穷多个解。选这个分支，$\cos y\ge0$，开方取正号；如果选 $\left[\frac\pi2,\frac{3\pi}{2}\right]$，$\cos y\le0$，反函数变成 $\pi-\arcsin x$，导数变成负的 $1/\sqrt{1-x^2}$。<strong>同一个公式，分支不同，符号不同。</strong></p>
+
+<p>在端点 $x=\pm1$，$\cos y=0$，导数不存在（竖直切线）。所以 $\arcsin$ 的导数定义域是 $(-1,1)$，不是 $[-1,1]$。这个细节在数值实现里很重要：靠近端点时，$1/\sqrt{1-x^2}$ 会迅速变大，浮点误差也会被放大。</p>
+
+<p><strong>例：$\arctan$。</strong>令 $x=\tan y$，$y\in\left(-\frac\pi2,\frac\pi2\right)$，则 $\mathrm{d}x/\mathrm{d}y=\sec^2y=1+\tan^2y=1+x^2$，所以 $(\arctan x)'=1/(1+x^2)$。这个导数在整条实轴上都有界、光滑，数值上比 $\arcsin$ 好处理得多。</p>
+
+<h2 id="s6"><span class="num">6</span>高阶导数：位置、速度、加速度与 jerk</h2>
+
+<p>导数还是一个函数，所以可以对它再求导。这个看似机械的动作，在物理里打开了一整条链。</p>
+
+<h3>记号与一个必须澄清的写法</h3>
+
+<p>$f'$ 的导数记作 $f''$，再求导记作 $f'''$；从四阶开始，用括号表示阶数：$f^{(4)},f^{(5)},\dots$。Leibniz 记号写成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f''(x)=\frac{\mathrm{d}^2f}{\mathrm{d}x^2},\qquad
+f^{(n)}(x)=\frac{\mathrm{d}^nf}{\mathrm{d}x^n}.</script>
+<span class="tag">(17)</span>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>$\dfrac{\mathrm{d}^2y}{\mathrm{d}x^2}$ 不是 $({\mathrm{d}y}/{\mathrm{d}x})^2$</div>
+  <p>它是“对一阶导数再求一次导”的记号：$\dfrac{\mathrm{d}}{\mathrm{d}x}\left(\dfrac{\mathrm{d}y}{\mathrm{d}x}\right)$。分子上的 $2$ 表示求了两次导，分母上的 $2$ 表示 $x$ 被微分了两次；它不是平方，也不能把 $\mathrm{d}$ 与 $x$ 当普通因子约分。</p>
+  <p>反例：$y=x^2$，一阶导数是 $2x$，二阶导数是 $2$；而 $(2x)^2=4x^2$，两者完全不同。</p>
+</div>
+
+<h3>物理链：位置 → 速度 → 加速度 → jerk</h3>
+
+<p>设一辆车沿直线运动，位置 $s(t)$（单位 m）。逐次求导得到</p>
+
+<table style="max-width:46rem">
+  <thead><tr><th>量</th><th>记号</th><th>定义</th><th>单位</th><th>直觉</th></tr></thead>
+  <tbody>
+    <tr><td>位置</td><td>$s(t)$</td><td>—</td><td>$\text{m}$</td><td>车在哪</td></tr>
+    <tr><td>速度</td><td>$v(t)=s'(t)$</td><td>位置的变化率</td><td>$\text{m/s}$</td><td>车多快</td></tr>
+    <tr><td>加速度</td><td>$a(t)=v'(t)=s''(t)$</td><td>速度的变化率</td><td>$\text{m/s}^2$</td><td>推背感 / 刹车力度</td></tr>
+    <tr><td>加加速度</td><td>$j(t)=a'(t)=s'''(t)$</td><td>加速度的变化率</td><td>$\text{m/s}^3$</td><td>“顿挫”有多突然</td></tr>
+  </tbody>
+</table>
+
+<p>jerk（加加速度）这个词在汽车行业几乎是舒适性的同义词。原因不神秘：<strong>人感受到的是力，而力正比于加速度；但人对“力的变化”更敏感。</strong>加速度从 $0$ 突然跳到 $2\ \text{m/s}^2$，即使峰值不大，也会让头颈猛地后仰；如果花 4 秒缓慢建立，同样的 $2\ \text{m/s}^2$ 几乎察觉不到。</p>
+
+<p>工程上常用的量级是：舒适工况的纵向 jerk 控制在 $0.5\ \text{m/s}^3$ 以内；紧急制动（AEB、碰撞避免）可以到 $5$–$10\ \text{m/s}^3$。同样的 $2\ \text{m/s}^2$，用 4 秒建立是 $0.5\ \text{m/s}^3$；用 0.4 秒建立就是 $5\ \text{m/s}^3$——<strong>峰值加速度一样，乘坐感受差一个数量级。</strong></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 制动距离、jerk 与编码器</div>
+  <p><strong>制动距离对速度的灵敏度。</strong>在恒定减速度 $a$ 下，从初速度 $v$ 到停下的距离是</p>
+  <script type="text/x-tex" data-display="1">s=\frac{v^2}{2a}\qquad\implies\qquad \frac{\mathrm{d}s}{\mathrm{d}v}=\frac{v}{a}.</script>
+  <p>取 $a=8\ \text{m/s}^2$。$100\ \text{km/h}=27.78\ \text{m/s}$ 时，$s=48.2\ \text{m}$，$\mathrm{d}s/\mathrm{d}v=3.47$，即速度每增加 $1\ \text{m/s}$，制动距离增加 $3.47\ \text{m}$。换算成“每增加 $1\ \text{km/h}$”：$3.47/3.6\approx0.96\ \text{m}$。也就是说，<strong>100 km/h 时速度表多 1 km/h，制动距离多将近 1 米</strong>；50 km/h 时这个数只有 0.48 m。速度翻倍，制动距离变成 4 倍，因为 $s\propto v^2$；而灵敏度 $\mathrm{d}s/\mathrm{d}v\propto v$，也翻倍。相对灵敏度是 $\frac{1}{s}\frac{\mathrm{d}s}{\mathrm{d}v}=\frac{2}{v}$：在 100 km/h 时，速度每增加 1%，制动距离增加约 2%。</p>
+  <p><strong>jerk 对舒适性的影响。</strong>把减速度从 $0$ 线性建立到 $8\ \text{m/s}^2$：若用 1.6 秒，jerk 是 $5\ \text{m/s}^3$（紧急制动的量级）；若用 0.8 秒，jerk 是 $10\ \text{m/s}^3$。在“减速度线性上升”的简化模型里，100 km/h 的制动距离会从理想的 48.2 m 分别增加到约 69.6 m 和 59.1 m——<strong>越平滑，停得越远</strong>。舒适与安全在这里是直接冲突的；AEB 的策略必须在“撞得上”和“乘客受伤”之间选一个点。</p>
+  <p><strong>编码器测速为什么放大噪声。</strong>位置差分是最原始的测速：$\hat v_k=(x_k-x_{k-1})/h$。若每个位置读数有标准差 $\sigma$ 的噪声，两个读数相减使方差相加，差分噪声标准差是 $\sqrt2\sigma$；再除以采样周期 $h$，速度噪声标准差变成 $\sqrt2\sigma/h$。取分辨率 $2\ \text{mm}$、采样 $10\ \text{ms}$、噪声 $1$ 个计数：$\sqrt2\times2\ \text{mm}/10\ \text{ms}\approx283\ \text{mm/s}$。车速 $1\ \text{m/s}$ 时，这是 28% 的噪声。中心差分 $[x_{k+1}-x_{k-1}]/(2h)$ 把噪声降到 $\sigma/(\sqrt2 h)\approx141\ \text{mm/s}$，好一倍，但仍然很大。<strong>这就是为什么真实的轮速/电机转速很少直接对位置做差分，而是用滤波器、锁相环或状态观测器。</strong>第 12 节会把这条噪声公式推完整。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>中值定理三兄弟</h2>
+
+<p>先从一个几乎人人都经历过的现象说起。</p>
+
+<blockquote>一段 120 km 的路，开了 1.5 小时，平均速度是 80 km/h。只要速度表是连续变化的，那么在这 1.5 小时里，一定有那么一个瞬间，速度表恰好指在 80。</blockquote>
+
+<p>这句话几乎不需要证明：如果全程都低于 80，平均不可能到 80；如果全程都高于 80，平均也不可能到 80。所以要“平均”出 80，途中必然有某个时刻恰好等于 80。这个朴素的观察，就是<strong>中值定理</strong>（Mean Value Theorem）的全部内容。它把“区间上的平均变化率”与“某一点的瞬时变化率”钉在了一起。</p>
+
+<h3>Rolle 定理：先看一个特殊情形</h3>
+
+<div class="theorem">
+  <div class="head">定理 · Rolle <em>ROLLE'S THEOREM</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上连续，在 $(a,b)$ 内可导，且 $f(a)=f(b)$。则存在 $c\in(a,b)$，使</p>
+  <script type="text/x-tex" data-display="1">f'(c)=0.</script>
+  <div class="proof">
+    <p>由 u03 的<strong>最值定理</strong>，$f$ 在闭区间 $[a,b]$ 上取到最大值 $M$ 与最小值 $m$。</p>
+    <p><strong>情形一：$M=m$。</strong>此时 $f$ 恒等于常数，故对任意 $c\in(a,b)$ 都有 $f'(c)=0$。</p>
+    <p><strong>情形二：$M&gt;m$。</strong>因为 $f(a)=f(b)$，最大值与最小值不可能同时在两个端点上取到（否则两个端点值既相等又分别是最大和最小，导致 $M=m$）。所以至少有一个极值在某个内点 $c\in(a,b)$ 取到。</p>
+    <p>现在用<strong>Fermat 引理</strong>：若 $f$ 在内点 $c$ 取到局部极值且 $f'(c)$ 存在，则 $f'(c)=0$。证明如下：设 $c$ 是局部最大值。对足够小的 $h&gt;0$，$f(c+h)\le f(c)$，所以 $\dfrac{f(c+h)-f(c)}{h}\le0$，令 $h\to0^+$ 得 $f'(c)\le0$；对 $h&lt;0$，分母为负、分子 $\le0$，差商 $\ge0$，令 $h\to0^-$ 得 $f'(c)\ge0$。两者合起来 $f'(c)=0$。局部最小值同理。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明值得反复看。它用到的两件东西——<strong>闭区间上连续函数取到最值</strong>、<strong>内点极值处导数为零</strong>——正好是 u03 与本节各出一个。Rolle 定理不是“显然”的：如果函数在中间有一个尖角（比如 $|x|$ 在 $[-1,1]$ 上），最值虽然在内部取到，但导数不存在，结论就失效了。</p>
+
+<h3>Lagrange 中值定理：把 Rolle 斜过来</h3>
+
+<div class="theorem">
+  <div class="head">定理 · Lagrange 中值定理 <em>MEAN VALUE THEOREM</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上连续，在 $(a,b)$ 内可导。则存在 $c\in(a,b)$，使</p>
+  <script type="text/x-tex" data-display="1">f'(c)=\frac{f(b)-f(a)}{b-a}.</script>
+  <div class="proof">
+    <p>把割线“减掉”，问题就化成了 Rolle。定义辅助函数</p>
+    <script type="text/x-tex" data-display="1">g(x)=f(x)-f(a)-\frac{f(b)-f(a)}{b-a}(x-a).</script>
+    <p>它表示曲线与割线之间的竖直距离。$g$ 在 $[a,b]$ 上连续、在 $(a,b)$ 内可导，且</p>
+    <script type="text/x-tex" data-display="1">g(a)=0,\qquad g(b)=f(b)-f(a)-\frac{f(b)-f(a)}{b-a}(b-a)=0.</script>
+    <p>由 Rolle 定理，存在 $c\in(a,b)$ 使 $g'(c)=0$，即</p>
+    <script type="text/x-tex" data-display="1">f'(c)-\frac{f(b)-f(a)}{b-a}=0.</script>
+    <p>移项即得结论。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>几何上，这个定理说：<strong>在曲线的一段弧上，总能找到一点，它的切线与连接两端点的割线平行。</strong>下图是一个具体的例子。曲线是 $f(x)=x^3-3x$，从 $A(0,0)$ 到 $B(2,2)$ 的割线斜率是 $1$；在 $c=2/\sqrt3\approx1.155$ 处，切线斜率也恰好是 $1$。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.3,2.4], "y":[-2.4,2.6], "w":560, "h":390, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"中值定理：割线与某点切线平行",
+  "series":[
+    {"fn":"x^3-3*x", "color":"indigo", "width":2.2},
+    {"seg":[[0,0],[2,2]], "color":"gold", "width":1.8},
+    {"fn":"x-3.0792", "color":"crimson", "dash":1, "width":1.8},
+    {"seg":[[1.1547,0],[1.1547,-1.9245]], "color":"muted", "dash":1, "width":1},
+    {"points":[[0,0],[2,2]], "mark":"dot", "color":"ink", "size":4},
+    {"points":[[1.1547,-1.9245]], "mark":"dot", "color":"crimson", "size":5},
+    {"text":[-0.22,1.95,"f(x)=x³−3x"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[0.06,0.2,"A(0,0)"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[2.04,2.12,"B(2,2)"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[0.52,1.55,"割线斜率 1"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[1.55,-1.75,"切线斜率 1"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[1.2,-2.22,"c≈1.155"], "color":"crimson", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">金色割线从 $A$ 到 $B$，斜率 $1$；红色切线在 $c$ 处与它平行，斜率也是 $1$。</p>
+    <p>注意 $c$ 落在函数图像的“谷”里，而不是区间的中点。中值定理只保证“存在”，<strong>不保证 $c$ 在哪儿</strong>；它甚至可能不唯一（对 $\sin x$ 在 $[0,2\pi]$ 上，$c=\pi/2$ 与 $3\pi/2$ 都行）。</p>
+  </div>
+</div>
+
+<h3>Cauchy 中值定理：两个函数一起看</h3>
+
+<div class="theorem">
+  <div class="head">定理 · Cauchy 中值定理 <em>CAUCHY'S MEAN VALUE THEOREM</em></div>
+  <p>设 $f,g$ 在 $[a,b]$ 上连续，在 $(a,b)$ 内可导，且对一切 $x\in(a,b)$，$g'(x)\ne0$。则存在 $c\in(a,b)$，使</p>
+  <script type="text/x-tex" data-display="1">\frac{f(b)-f(a)}{g(b)-g(a)}=\frac{f'(c)}{g'(c)}.</script>
+  <div class="proof">
+    <p>首先 $g(b)\ne g(a)$：若相等，由 Rolle 定理存在 $c$ 使 $g'(c)=0$，与假设矛盾。所以分母不为零。</p>
+    <p>构造辅助函数</p>
+    <script type="text/x-tex" data-display="1">h(x)=\big[f(b)-f(a)\big]g(x)-\big[g(b)-g(a)\big]f(x).</script>
+    <p>则 $h$ 在 $[a,b]$ 上连续、在 $(a,b)$ 内可导，且</p>
+    <script type="text/x-tex" data-display="1">\begin{aligned}
+    h(a)&=\big[f(b)-f(a)\big]g(a)-\big[g(b)-g(a)\big]f(a),\\
+    h(b)&=\big[f(b)-f(a)\big]g(b)-\big[g(b)-g(a)\big]f(b).
+    \end{aligned}</script>
+    <p>两式相减（或直接代入）可得 $h(a)=h(b)$。由 Rolle 定理，存在 $c\in(a,b)$ 使 $h'(c)=0$：</p>
+    <script type="text/x-tex" data-display="1">\big[f(b)-f(a)\big]g'(c)-\big[g(b)-g(a)\big]f'(c)=0.</script>
+    <p>移项并除以 $[g(b)-g(a)]g'(c)$（两者都不为零），即得结论。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>Cauchy 不是“两个 Lagrange 相除”</div>
+  <p>你可能会想：对 $f$ 用一次 Lagrange 得到 $f'(c_1)$，对 $g$ 用一次得到 $g'(c_2)$，然后相除。但 $c_1$ 与 $c_2$ 不一定相同，相除得到的是 $f'(c_1)/g'(c_2)$，不是 $f'(c)/g'(c)$。</p>
+  <p>Cauchy 定理的力量恰恰在于：<strong>它保证分子分母的导数在同一个 $c$ 处取值。</strong>这个“同一个点”是洛必达法则与泰勒余项证明的关键，不能省。</p>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：一个不知道点在哪的定理，却足够推出大量结论</div>
+  <p>中值定理只告诉你“存在一个 $c$”，不告诉你 $c$ 是几，也不给你找它的算法。按常理，这是一个很弱的信息。但数学的很多结论<strong>只需要存在，不需要构造</strong>：</p>
+  <ul style="margin:.3rem 0">
+    <li>若 $f'\equiv0$，取任意两点用中值定理，立刻得到 $f$ 是常数；</li>
+    <li>若 $f'&gt;0$，立刻得到 $f$ 严格递增；</li>
+    <li>洛必达法则的证明，用的正是 Cauchy 中值定理；</li>
+    <li>泰勒公式的余项估计，也靠它把 $f(x)-P_n(x)$ 写成某个中间点的导数；</li>
+    <li>u05 的微积分基本定理，第一部分同样要用它。</li>
+  </ul>
+  <p>这就是它的美：<strong>它把“整体”（区间上的平均）与“局部”（某点的瞬时）缝在一起，而缝合的方式是一个只讲存在性的量词 $\exists c$。</strong>你不知道点在哪，却能用它证明一长串结构性的结论。一个看似弱的信息，竟然足够——这不是修辞，而是“存在性证明”这种数学武器的第一次完整亮相。</p>
+  <p>后面你会习惯这种句式：“存在某个中间点，使得……”。它不提供计算，却提供<strong>结构</strong>；而结构往往比计算更值钱。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>中值定理的推论</h2>
+
+<p>中值定理本身只是一个等式，但它对“导数符号”与“函数形状”的连接，几乎立刻给出三条常用推论。</p>
+
+<h3>推论一：导数为零，函数为常数</h3>
+
+<div class="theorem">
+  <div class="head">推论 <em>ZERO DERIVATIVE</em></div>
+  <p>若 $f$ 在区间 $I$ 上连续、在 $I$ 内部可导，且对一切内部点 $f'(x)=0$，则 $f$ 在 $I$ 上为常数。</p>
+  <div class="proof">
+    <p>任取 $x_1&lt;x_2\in I$。在 $[x_1,x_2]$ 上用 Lagrange 中值定理：存在 $c\in(x_1,x_2)$ 使</p>
+    <script type="text/x-tex" data-display="1">f(x_2)-f(x_1)=f'(c)(x_2-x_1)=0\cdot(x_2-x_1)=0.</script>
+    <p>所以 $f(x_2)=f(x_1)$。由 $x_1,x_2$ 的任意性，$f$ 为常数。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这条推论看起来平凡，但它是整个积分学的脚手架。u05 会用它证明“同一个导数的原函数只差一个常数”；u06 会用它证明“幂级数在收敛区间内可以逐项求导”。<strong>“导数为零 ⇒ 常数”是微积分里最便宜、也最常用的一条结构定理。</strong></p>
+
+<h3>推论二：导数相同，函数只差一个常数</h3>
+
+<p>若 $f'(x)=g'(x)$ 在区间 $I$ 上处处成立，令 $h=f-g$，则 $h'=f'-g'=0$，由推论一，$h$ 是常数。所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f'(x)=g'(x)\ \text{在 }I\text{ 上}\quad\implies\quad f(x)=g(x)+C.</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>换句话说，<strong>一个函数的导数，不能唯一确定这个函数，只能确定它“差一个竖直平移”。</strong>这个常数 $C$ 就是不定积分里的 $+C$。很多人第一次学积分时觉得 $+C$ 是个形式，其实它是这条推论的直接结论：导数丢掉了“整体平移”这一维信息。</p>
+
+<h3>推论三：导数的符号决定单调性</h3>
+
+<div class="theorem">
+  <div class="head">推论 <em>MONOTONICITY</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上连续、在 $(a,b)$ 内可导。</p>
+  <ul style="margin:.4rem 0">
+    <li>若对一切 $x\in(a,b)$，$f'(x)&gt;0$，则 $f$ 在 $[a,b]$ 上严格递增；</li>
+    <li>若对一切 $x\in(a,b)$，$f'(x)&lt;0$，则 $f$ 在 $[a,b]$ 上严格递减。</li>
+  </ul>
+  <div class="proof">
+    <p>只证递增。任取 $x_1&lt;x_2$，由 Lagrange 中值定理，存在 $c\in(x_1,x_2)$ 使</p>
+    <script type="text/x-tex" data-display="1">f(x_2)-f(x_1)=f'(c)(x_2-x_1).</script>
+    <p>$f'(c)&gt;0$ 且 $x_2-x_1&gt;0$，所以 $f(x_2)&gt;f(x_1)$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>反过来不成立：严格递增的函数可以有导数为零的点。$f(x)=x^3$ 在 $0$ 处 $f'(0)=0$，但它在整条实轴上严格递增。所以正确的说法是</p>
+
+<script type="text/x-tex" data-display="1">f\text{ 严格递增}\ \implies\ f'\ge0\quad(\text{在可导处}),</script>
+
+<p>而不是 $f'&gt;0$。这个细节在判断极值时很重要：$f'=0$ 只是“候选点”，不是“极值点”，更不是“单调性改变点”。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>导数丢掉了什么，又留下了什么</div>
+  <p>导数留下了“每一点的局部斜率”，丢掉了“整体的竖直平移”。所以：给定导数，函数被确定到相差一个常数；给定函数，导数被完全确定。这个不对称，是微分与积分互为逆运算（u05）的根源，也是所有“解微分方程”问题的起点：你只能确定到常数，要靠初始条件把常数钉死。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>洛必达法则：条件比技巧重要</h2>
+
+<p>中值定理最著名的应用，是计算不定式极限。你大概记得“分子分母分别求导”的口诀；这一节要把它背后的条件说清楚，因为<strong>洛必达法则被滥用的程度，远超它被正确使用的程度</strong>。</p>
+
+<h3>陈述与证明（$0/0$ 型）</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 洛必达法则（$0/0$） <em>L'HÔPITAL</em></div>
+  <p>设 $f,g$ 在 $a$ 的某去心邻域内可导，$g'(x)\ne0$，$g(x)\ne0$，且</p>
+  <script type="text/x-tex" data-display="1">\lim_{x\to a}f(x)=\lim_{x\to a}g(x)=0.</script>
+  <p>若 $\displaystyle\lim_{x\to a}\frac{f'(x)}{g'(x)}=L$（$L$ 为有限数或 $\pm\infty$），则</p>
+  <script type="text/x-tex" data-display="1">\lim_{x\to a}\frac{f(x)}{g(x)}=L.</script>
+  <div class="proof">
+    <p>先补定义：令 $F(a)=G(a)=0$，$F(x)=f(x),G(x)=g(x)$（$x\ne a$）。则 $F,G$ 在 $a$ 处连续，在去心邻域内可导。</p>
+    <p>取足够小的 $h\ne0$，在区间 $[a,a+h]$（或 $[a+h,a]$）上用 Cauchy 中值定理：存在 $c$ 介于 $a$ 与 $a+h$ 之间，使</p>
+    <script type="text/x-tex" data-display="1">\frac{F(a+h)-F(a)}{G(a+h)-G(a)}=\frac{F'(c)}{G'(c)}.</script>
+    <p>左边就是 $\dfrac{f(a+h)}{g(a+h)}$（因为 $F(a)=G(a)=0$），右边是 $\dfrac{f'(c)}{g'(c)}$。当 $h\to0$ 时，$c\to a$，由假设右边趋于 $L$。所以左边也趋于 $L$，即 $\lim_{x\to a}f(x)/g(x)=L$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>$x\to a^+$、$x\to a^-$、$x\to\pm\infty$ 的情形类似；$\infty/\infty$ 型也有对应的版本，证明稍复杂，但结论相同。实际使用时，我们几乎总是直接套公式，但<strong>每次套之前都要检查三件事</strong>：</p>
+
+<ol>
+  <li><strong>是不是真的 $0/0$ 或 $\infty/\infty$？</strong>不是不定式，绝不能用法则。</li>
+  <li><strong>分子分母在去心邻域内是否可导，$g'$ 是否恒不为零？</strong>否则 Cauchy 中值定理的前提不成立。</li>
+  <li><strong>$\lim f'/g'$ 是否存在？</strong>如果它振荡不收敛，法则给不出结论——但这不代表原极限不存在。</li>
+</ol>
+
+<h3>三个正确的例子</h3>
+
+<p><strong>例 1：$\displaystyle\lim_{x\to0}\frac{e^x-1}{x}$。</strong>这是 $0/0$。求导后分子 $e^x$、分母 $1$，极限 $1$。所以 $e^x\approx1+x$ 在 $0$ 附近成立——这正是一阶泰勒展开。</p>
+
+<p><strong>例 2：$\displaystyle\lim_{x\to0}\frac{1-\cos x}{x^2}$。</strong>这是 $0/0$。第一次求导得 $\dfrac{\sin x}{2x}$，仍是 $0/0$；再求导得 $\dfrac{\cos x}{2}\to\dfrac12$。所以极限是 $1/2$。这也解释了为什么 $\cos x\approx1-x^2/2$。</p>
+
+<p><strong>例 3：$\displaystyle\lim_{x\to0^+}x\ln x$。</strong>这是 $0\cdot(-\infty)$，不是 $0/0$。先改写成 $\dfrac{\ln x}{1/x}$，变成 $-\infty/\infty$；求导得 $\dfrac{1/x}{-1/x^2}=-x\to0$。所以极限是 $0$。</p>
+
+<h3>三个经典的误用</h3>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>洛必达不是“看到分数就求导”</div>
+  <p><strong>误用一：对非不定式用。</strong>$\displaystyle\lim_{x\to0}\frac{x+1}{x+2}=\frac12$，但分子分母分别求导得到 $1/1=1$。错在 $x=0$ 处分子是 $1$、分母是 $2$，根本不是 $0/0$。</p>
+  <p><strong>误用二：对振荡的比值用。</strong>$\displaystyle\lim_{x\to\infty}\frac{x+\sin x}{x}=1$，但 $\dfrac{(x+\sin x)'}{x'}=1+\cos x$ 不收敛。洛必达的假设“$f'/g'$ 的极限存在”不满足，所以它<strong>不能用来下结论</strong>；原极限仍然存在，只是不能用这个工具算。</p>
+  <p><strong>误用三：循环论证。</strong>用洛必达算 $\displaystyle\lim_{x\to0}\frac{\sin x}{x}$ 会得到 $\cos0=1$，但 $\sin$ 的导数公式本身依赖这个极限（第 5 节）。这是一个循环。u03 用几何夹逼证明它，才是正确的顺序。</p>
+</div>
+
+<p>洛必达法则是“中值定理 + 导数”的一次漂亮合作：它把函数之比的极限，转化成了导数之比的极限。但它不是万能的；很多时候，<strong>泰勒展开比洛必达更透明</strong>——因为泰勒直接告诉你分子分母各阶的“主部”，而不需要反复求导。</p>
+
+<h2 id="s10"><span class="num">10</span>用导数画图：单调、极值、凹凸、拐点</h2>
+
+<p>现在把前面的工具合起来。给你一个函数，不靠描点，靠导数，能不能把它的图像画出来？能。而且这套流程是机械的：先看一阶导数管“升降”，再看二阶导数管“弯曲”，最后把关键点连起来。</p>
+
+<h3>单调性与极值</h3>
+
+<p>第 8 节的推论三已经给出：$f'&gt;0$ 则增，$f'&lt;0$ 则减。由此得到<strong>一阶判别法</strong>：</p>
+
+<ul>
+  <li>若 $f'$ 在 $c$ 左侧为正、右侧为负，则 $f(c)$ 是<strong>局部最大值</strong>；</li>
+  <li>若 $f'$ 在 $c$ 左侧为负、右侧为正，则 $f(c)$ 是<strong>局部最小值</strong>；</li>
+  <li>若 $f'$ 在 $c$ 两侧同号，则 $c$ 不是极值点（哪怕 $f'(c)=0$）。</li>
+</ul>
+
+<p>这正是 $x^3$ 在 $0$ 处的故事：$f'(0)=0$，但 $f'=3x^2$ 在两侧都为正，函数一路递增，$0$ 只是一个“瞬时平坦”的点，不是极值。第 13 节的 C 组第一题会把这个反例完整写一遍。</p>
+
+<p>如果 $f$ 二阶可导，还有一个更快的<strong>二阶判别法</strong>：设 $f'(c)=0$。</p>
+
+<ul>
+  <li>若 $f''(c)&lt;0$，则 $f(c)$ 是局部最大值；</li>
+  <li>若 $f''(c)&gt;0$，则 $f(c)$ 是局部最小值；</li>
+  <li>若 $f''(c)=0$，判别法失效，必须回到一阶判别法或更高阶导数。</li>
+</ul>
+
+<p>为什么？$f''(c)&lt;0$ 意味着 $f'$ 在 $c$ 附近严格递减；而 $f'(c)=0$，所以 $f'$ 在左侧为正、右侧为负——正是一阶判别法里的“峰”。$f''(c)&gt;0$ 同理。$f''(c)=0$ 时，$f'$ 可能不变号（$x^3$），也可能变号（$x^4$），所以不能一概而论。</p>
+
+<h3>凹凸与拐点：二阶导数的几何</h3>
+
+<p>“凹凸”这两个字在中文教材里并不统一：有的书把 $f''&gt;0$ 叫“凹”，有的叫“凸”。为了避免误解，我们<strong>只用“向上弯 / 向下弯”和符号</strong>：</p>
+
+<table>
+  <thead><tr><th style="width:22%">条件</th><th>几何形状</th><th>切线与弦的位置</th></tr></thead>
+  <tbody>
+    <tr><td>$f''&gt;0$（convex，下凸 / 向上弯）</td><td>斜率在增大，曲线像碗一样向上张开</td><td>切线在曲线<strong>下方</strong>；两点间的弦在曲线<strong>上方</strong></td></tr>
+    <tr><td>$f''&lt;0$（concave，上凸 / 向下弯）</td><td>斜率在减小，曲线像拱门一样向下弯</td><td>切线在曲线<strong>上方</strong>；两点间的弦在曲线<strong>下方</strong></td></tr>
+  </tbody>
+</table>
+
+<p>判断凹凸，只需要看 $f''$ 的符号；但要注意，$f''$ 的符号必须在区间上<strong>保持一致</strong>。如果 $f''$ 在某点变号，那一点就是<strong>拐点</strong>（inflection point）的候选：曲线从向上弯切换成向下弯（或反过来）。</p>
+
+<p>这里有两个必须记住的反例：</p>
+
+<ul>
+  <li>$f'(c)=0$ 不一定是极值：$x^3$ 在 $0$ 处。</li>
+  <li>$f''(c)=0$ 不一定是拐点：$x^4$ 在 $0$ 处，$f''(0)=0$，但 $f''=12x^2&gt;0$ 在两侧都为正，曲线一直向上弯，没有拐点。</li>
+</ul>
+
+<p>所以“$f''=0$”只是拐点的<strong>必要条件</strong>（在二阶可导的前提下），真正的判据是<strong>$f''$ 在两侧变号</strong>。</p>
+
+<h3>完整例子：$f(x)=x^3-3x^2+1$</h3>
+
+<p>按流程走一遍。</p>
+
+<p><strong>第一步：定义域与边界。</strong>多项式，定义域是 $\mathbb{R}$；$\lim_{x\to-\infty}f(x)=-\infty$，$\lim_{x\to+\infty}f(x)=+\infty$。没有竖直或水平渐近线。</p>
+
+<p><strong>第二步：一阶导数与临界点。</strong></p>
+
+<script type="text/x-tex" data-display="1">f'(x)=3x^2-6x=3x(x-2).</script>
+
+<p>临界点是 $x=0$ 与 $x=2$。符号：$x&lt;0$ 时 $f'&gt;0$；$0&lt;x&lt;2$ 时 $f'&lt;0$；$x&gt;2$ 时 $f'&gt;0$。</p>
+
+<p><strong>第三步：二阶导数与拐点候选。</strong></p>
+
+<script type="text/x-tex" data-display="1">f''(x)=6x-6=6(x-1).</script>
+
+<p>$x&lt;1$ 时 $f''&lt;0$（向下弯），$x&gt;1$ 时 $f''&gt;0$（向上弯），所以 $x=1$ 是拐点。</p>
+
+<p><strong>第四步：列符号表。</strong></p>
+
+<table>
+  <thead><tr><th>区间</th><th class="num">$f'$</th><th class="num">$f''$</th><th>形状</th></tr></thead>
+  <tbody>
+    <tr><td>$(-\infty,0)$</td><td class="num">$+$</td><td class="num">$-$</td><td>递增，向下弯</td></tr>
+    <tr><td>$(0,1)$</td><td class="num">$-$</td><td class="num">$-$</td><td>递减，向下弯</td></tr>
+    <tr><td>$(1,2)$</td><td class="num">$-$</td><td class="num">$+$</td><td>递减，向上弯</td></tr>
+    <tr><td>$(2,+\infty)$</td><td class="num">$+$</td><td class="num">$+$</td><td>递增，向上弯</td></tr>
+  </tbody>
+</table>
+
+<p><strong>第五步：关键点。</strong></p>
+
+<ul>
+  <li>$f(0)=1$：$f'$ 从正变负，局部最大值 $(0,1)$；</li>
+  <li>$f(1)=1-3+1=-1$：拐点 $(1,-1)$；</li>
+  <li>$f(2)=8-12+1=-3$：$f'$ 从负变正，局部最小值 $(2,-3)$。</li>
+</ul>
+
+<p><strong>第六步：与 $x$ 轴的交点。</strong>由介值定理（u03）：$f(-1)=-3&lt;0$，$f(0)=1&gt;0$，所以在 $(-1,0)$ 内有一个根；$f(0)=1&gt;0$，$f(1)=-1&lt;0$，所以在 $(0,1)$ 内有一个根；$f(2)=-3&lt;0$，$f(3)=1&gt;0$，所以在 $(2,3)$ 内有一个根。三个实根约为</p>
+
+<script type="text/x-tex" data-display="1">x\approx-0.532,\qquad x\approx0.653,\qquad x\approx2.879.</script>
+
+<p>把以上信息合起来，图像就是：从 $-\infty$ 上升，在点 $(0,1)$ 处转向，穿过拐点 $(1,-1)$ 继续下降，在 $(2,-3)$ 处再次转向，然后一路上升，穿过三个根。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.0,3.2], "y":[-4,3], "w":560, "h":390, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"f(x)=x³−3x²+1：由 f′ 与 f″ 的符号画出的图",
+  "series":[
+    {"fn":"x^3-3*x^2+1", "color":"indigo", "width":2.3},
+    {"seg":[[0,0],[0,1]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[1,0],[1,-1]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[2,0],[2,-3]], "color":"muted", "dash":1, "width":1},
+    {"points":[[0,1]], "mark":"dot", "color":"gold", "size":5},
+    {"points":[[1,-1]], "mark":"dot", "color":"muted", "size":5},
+    {"points":[[2,-3]], "mark":"dot", "color":"teal", "size":5},
+    {"text":[0.1,1.36,"局部最大 (0,1)"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[1.1,-0.6,"拐点 (1,-1)"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[2.08,-2.72,"局部最小 (2,-3)"], "color":"teal", "size":10.5, "anchor":"start"},
+    {"text":[-0.92,2.55,"f(x)=x³−3x²+1"], "color":"indigo", "size":11, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">金色点是局部最大，青色点是局部最小，灰色点是拐点。注意拐点不是极值点：曲线在 $(1,-1)$ 处只是从向下弯切换成向上弯，仍在下降。</p>
+    <p>这张图完全由符号表决定：$f'$ 的两个零点给出“峰”和“谷”，$f''$ 的一个零点给出“弯曲方向的切换”。<strong>画图不是描点，是读符号。</strong></p>
+  </div>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个容易混的点</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>极值点 $\ne$ 导数为零的点。</strong>$x^3$ 在 $0$ 处导数为零但不是极值；$|x|$ 在 $0$ 处是极值但导数不存在。极值的定义只看“附近的值都大/都小”，与导数是否存在无关。</li>
+    <li><strong>拐点 $\ne$ 二阶导数为零的点。</strong>$x^4$ 在 $0$ 处二阶导数为零，但两侧都向上弯，不是拐点。必须看变号。</li>
+    <li><strong>“凹凸”的名字不重要，符号才重要。</strong>不同教材的“凹/凸”可能正好相反；看到这两个字，先问：$f''&gt;0$ 还是 $f''&lt;0$？</li>
+  </ol>
+</div>
+
+<h2 id="s11"><span class="num">11</span>泰勒公式：局部信息决定附近的一切</h2>
+
+<p>线性化只匹配了函数值和一阶导数：$P_1(x)=f(a)+f'(a)(x-a)$。它是一条直线，所以只能模仿“不弯”的函数。如果函数弯得很厉害，一条直线不够用。能不能用抛物线？三次曲线？$n$ 次多项式？</p>
+
+<p>多项式是工程计算里最可爱的函数：只有加法、减法、乘法，没有 $\sin$、$\exp$、$\log$ 这些需要查表或迭代的东西。如果能把一个复杂函数在一点附近换成多项式，ECU 就能用很少的指令算出足够准的值。<strong>泰勒公式就是“怎样换”与“换得有多准”的答案。</strong></p>
+
+<h3>原则：让多项式的导数与 $f$ 逐阶匹配</h3>
+
+<p>设</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P_n(x)=a_0+a_1(x-a)+a_2(x-a)^2+\cdots+a_n(x-a)^n.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>我们希望 $P_n$ 在 $a$ 处不仅函数值等于 $f$，而且一阶、二阶、直到 $n$ 阶导数都等于 $f$ 的对应导数。逐阶求值：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{aligned}
+P_n(a)&=a_0,\\
+P_n'(a)&=a_1,\\
+P_n''(a)&=2!\,a_2,\\
+P_n'''(a)&=3!\,a_3,\\
+&\ \vdots\\
+P_n^{(n)}(a)&=n!\,a_n.
+\end{aligned}</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>原因很简单：$(x-a)^k$ 求 $j$ 次导，在 $x=a$ 处，只有当 $k=j$ 时才留下 $j!$，其余项都含因子 $(x-a)$，代入 $a$ 后为零。于是令 $P_n^{(j)}(a)=f^{(j)}(a)$，就得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">a_j=\frac{f^{(j)}(a)}{j!},\qquad j=0,1,\dots,n.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P_n(x)=f(a)+f'(a)(x-a)+\frac{f''(a)}{2!}(x-a)^2+\cdots+\frac{f^{(n)}(a)}{n!}(x-a)^n.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>这个多项式称为 $f$ 在 $a$ 处的<strong>$n$ 阶泰勒多项式</strong>（Taylor polynomial）。注意推导里没有用到任何极限；它只是“逐阶匹配”。真正困难的问题是：<strong>匹配了 $n$ 阶导数，误差还有多大？</strong></p>
+
+<p>先看唯一性：如果两个次数不超过 $n$ 的多项式在 $a$ 处的 $0,1,\dots,n$ 阶导数都相同，它们的差是一个次数不超过 $n$、以 $a$ 为 $n+1$ 重根的多项式，只能是零多项式。所以泰勒多项式是<strong>唯一</strong>的：在“匹配到 $n$ 阶导数”这个标准下，没有别的选择。</p>
+
+<h3>Peano 余项：误差比 $(x-a)^n$ 还小</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 带 Peano 余项的泰勒公式 <em>PEANO REMAINDER</em></div>
+  <p>设 $f$ 在 $a$ 的某邻域内有直到 $n$ 阶的导数，且 $f^{(n)}$ 在 $a$ 处连续。则</p>
+  <script type="text/x-tex" data-display="1">f(x)=P_n(x)+o\big((x-a)^n\big)\qquad(x\to a),</script>
+  <p>也就是说，余项 $R_n(x)=f(x)-P_n(x)$ 满足</p>
+  <script type="text/x-tex" data-display="1">\lim_{x\to a}\frac{R_n(x)}{(x-a)^n}=0.</script>
+  <div class="proof">
+    <p>由构造，$R_n(a)=R_n'(a)=\cdots=R_n^{(n)}(a)=0$。对 $\dfrac{R_n(x)}{(x-a)^n}$ 反复用洛必达法则 $n$ 次（每次都是 $0/0$，且分母的导数不为零），得到</p>
+    <script type="text/x-tex" data-display="1">\lim_{x\to a}\frac{R_n(x)}{(x-a)^n}
+    =\frac{1}{n!}\lim_{x\to a}R_n^{(n)}(x)
+    =\frac{1}{n!}\lim_{x\to a}\big[f^{(n)}(x)-f^{(n)}(a)\big]=0,</script>
+    <p>最后一步用了 $f^{(n)}$ 在 $a$ 处连续。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>Peano 余项告诉你误差的<strong>阶</strong>：当 $x\to a$ 时，误差比任何固定的 $(x-a)^n$ 倍数都小。但它不给你一个具体的常数，也不告诉你对多大的 $x$ 有效。做数值估计时，我们还需要另一种余项——Lagrange 余项，稍后给。</p>
+
+<h3>五个必须记住的展开</h3>
+
+<table>
+  <thead><tr><th style="width:20%">函数</th><th>展开（带 Peano 余项）</th><th style="width:22%">说明</th></tr></thead>
+  <tbody>
+    <tr><td>$e^x$</td><td>$1+x+\dfrac{x^2}{2!}+\cdots+\dfrac{x^n}{n!}+o(x^n)$</td><td>对所有 $x$；系数全为正</td></tr>
+    <tr><td>$\sin x$</td><td>$x-\dfrac{x^3}{3!}+\dfrac{x^5}{5!}-\cdots+(-1)^m\dfrac{x^{2m+1}}{(2m+1)!}+o(x^{2m+1})$</td><td>只含奇次项；交替符号</td></tr>
+    <tr><td>$\cos x$</td><td>$1-\dfrac{x^2}{2!}+\dfrac{x^4}{4!}-\cdots+(-1)^m\dfrac{x^{2m}}{(2m)!}+o(x^{2m})$</td><td>只含偶次项；交替符号</td></tr>
+    <tr><td>$\ln(1+x)$</td><td>$x-\dfrac{x^2}{2}+\dfrac{x^3}{3}-\cdots+(-1)^{n-1}\dfrac{x^n}{n}+o(x^n)$</td><td>局部在 $0$；幂级数在 $|x|&lt;1$ 收敛</td></tr>
+    <tr><td>$(1+x)^\alpha$</td><td>$1+\alpha x+\dfrac{\alpha(\alpha-1)}{2!}x^2+\cdots+\binom{\alpha}{n}x^n+o(x^n)$</td><td>局部在 $0$；$\alpha$ 非自然数时幂级数在 $|x|&lt;1$ 收敛</td></tr>
+  </tbody>
+</table>
+
+<p>这五个展开是“母版”。绝大多数工程近似都能由它们拼出来：$\sqrt{1+x}=(1+x)^{1/2}$，$\dfrac{1}{1-x}=(1-x)^{-1}$，$e^{-x^2}$ 把 $e^u$ 的 $u$ 换成 $-x^2$，$\sin(3x)$ 把 $x$ 换成 $3x$。换元之后，<strong>阶数要跟着变</strong>：$\sin(3x)=3x-\dfrac{(3x)^3}{6}+o(x^3)=3x-\dfrac{9}{2}x^3+o(x^3)$，不是 $3x-\dfrac{3x^3}{6}$。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.4,3.4], "y":[-2.0,3.2], "w":620, "h":420, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"泰勒多项式一步步贴合 sin x（在 0 点匹配导数）",
+  "series":[
+    {"fn":"sin(x)", "color":"ink", "width":2.6, "label":"sin x"},
+    {"fn":"x", "color":"muted", "dash":1, "width":1.4, "label":"P1 = x"},
+    {"fn":"x-x^3/6", "color":"teal", "width":1.8, "label":"P3"},
+    {"fn":"x-x^3/6+x^5/120", "color":"gold", "width":1.8, "label":"P5"},
+    {"fn":"x-x^3/6+x^5/120-x^7/5040", "color":"indigo", "width":2, "label":"P7"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">黑线是 $\sin x$；虚线 $P_1=x$ 只在 $0$ 附近贴合；$P_3$、$P_5$、$P_7$ 一层层把曲线“抱住”。</p>
+    <p>$P_7$ 在 $[-\pi/2,\pi/2]$ 上已经几乎与 $\sin x$ 重合；到 $\pm\pi$ 附近开始偏离，出了这个区间会迅速跑掉。<strong>泰勒多项式是局部的：阶数越高，贴合的窗口越宽，但不是无限宽。</strong>这个窗口的边界，就是 u06 要讲的收敛半径。</p>
+  </div>
+</div>
+
+<h3>用泰勒做误差估计：$\sin x\approx x$ 到底差多少</h3>
+
+<p>Peano 余项只说“误差是 $o(x^n)$”，做工程估算不够。我们需要一个带常数的余项。<strong>Lagrange 余项</strong>说：若 $f$ 在 $a$ 与 $x$ 之间有 $n+1$ 阶导数，则存在 $\xi$ 介于 $a$ 与 $x$ 之间，使</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">R_n(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}(x-a)^{n+1}.</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>它的证明要用 Cauchy 中值定理反复迭代，u06 会正式给出；这里先把它当作误差估计的工具。对 $\sin x$，所有阶导数都被 $1$ 界住。注意 $\sin$ 的偶次项系数为零，所以 $P_1=P_2$、$P_3=P_4$、$P_5=P_6$；用 Lagrange 余项时，$n$ 要取到第一个非零遗漏项的前一阶。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|\sin x-P_1(x)|\le\frac{|x|^3}{6},\qquad
+|\sin x-P_3(x)|\le\frac{|x|^5}{120},\qquad
+|\sin x-P_5(x)|\le\frac{|x|^7}{5040}.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>在 $x=0.1$ 处，逐阶看：</p>
+
+<table>
+  <thead><tr><th style="width:26%">近似</th><th class="num">数值</th><th class="num">实际误差</th><th class="num">误差界</th></tr></thead>
+  <tbody>
+    <tr><td>$P_1=x$</td><td class="num">$0.1$</td><td class="num">$1.666\times10^{-4}$</td><td class="num">$0.1^3/6=1.667\times10^{-4}$</td></tr>
+    <tr><td>$P_3=x-\dfrac{x^3}{6}$</td><td class="num">$0.0998333333$</td><td class="num">$8.331\times10^{-8}$</td><td class="num">$0.1^5/120=8.333\times10^{-8}$</td></tr>
+    <tr><td>$P_5=x-\dfrac{x^3}{6}+\dfrac{x^5}{120}$</td><td class="num">$0.09983341667$</td><td class="num">$1.984\times10^{-11}$</td><td class="num">$0.1^7/5040=1.984\times10^{-11}$</td></tr>
+  </tbody>
+</table>
+
+<p>真值是 $\sin0.1=0.0998334166468\dots$。用 $x$ 近似，误差约 $1.67\times10^{-4}$，相对误差 $0.167\%$；加一项 $x^3/6$，误差掉到 $8.3\times10^{-8}$；再加 $x^5/120$，误差掉到 $2\times10^{-11}$。<strong>每加一项，有效数字大约多三到四位。</strong></p>
+
+<p>为什么误差界刚好等于实际误差？因为 $\sin$ 的展开是交替级数，且下一项的绝对值正好是误差的主部；$x=0.1$ 时，$x^3/6$、$x^5/120$、$x^7/5040$ 迅速变小，后面的项可以忽略。这个“交替、递减”的性质在 $|x|\le1$ 时成立，u06 会正式证明。</p>
+
+<p>回到第 1 节的线性化：一阶泰勒就是切线，误差界是 $\frac{M}{2}(x-a)^2$。对 $f(x)=x^2$ 在 $a=2$，$M=2$，所以在 $x=2.1$ 处误差不超过 $0.01$，而实际误差恰好是 $0.01$——界是紧的。<strong>泰勒公式不是新东西，它是把“切线误差”推广到任意阶的同一个思想。</strong></p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：一点上的无穷多信息，决定了附近的一切</div>
+  <p>一个函数是无穷维的对象：要知道它，似乎得知道它在每一点的值。但泰勒公式说，<strong>只要知道它在一点 $a$ 的全部导数</strong></p>
+  <script type="text/x-tex" data-display="1">f(a),\ f'(a),\ f''(a),\ f'''(a),\dots,</script>
+  <p>就能在 $a$ 附近把它重建出来（至少对“足够好”的函数）。这是一个惊人的压缩：无穷维的对象，被一个可数的数列编码了。</p>
+  <p>为什么这美？因为它把“局部”与“整体”的关系说到了极致：<strong>你不需要看整条曲线，只需要在一个点上做无穷多次测量。</strong>用一句话说：<strong>局部信息决定整体行为</strong>——这里的“整体”是函数在 $a$ 附近的行为；对解析函数，它可以延伸到收敛半径内。而且这个思想不是空洞的——它直接给出了工程上最常用的近似方法：取前几项，就是多项式逼近；误差由下一项控制，就是要标定多少阶、表要多密。</p>
+  <p>但必须加一个条件，否则这句话是假的。存在这样的函数：$f(x)=e^{-1/x^2}$（$x\ne0$），$f(0)=0$。它在 $0$ 处<strong>所有阶导数都等于 $0$</strong>，泰勒多项式恒为 $0$，但 $f(x)&gt;0$ 对一切 $x\ne0$ 成立。也就是说，“全部导数”并没有决定函数本身。泰勒公式真正保证的是：<strong>对解析函数</strong>（幂级数在附近收敛到自身的函数），局部导数决定局部行为；对一般光滑函数，它只决定泰勒多项式。</p>
+  <p>这个反例不是拆台，而是让美更精确：<strong>“局部信息足够”不是无条件成立的，它需要函数“足够好”。</strong>而判断“够不够好”，正是 u06 的收敛半径要回答的问题。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>泰勒展开不是恒等式</div>
+  <ul style="margin:.3rem 0">
+    <li><strong>Peano 余项只描述 $x\to a$ 的局部。</strong>它不保证在某个固定的区间上一致地小；$x$ 离 $a$ 远了，误差可能很大。</li>
+    <li><strong>阶数越高不一定越好。</strong>如果 $x$ 超出了收敛半径，增加阶数可能让近似变得更糟（例如 $\ln(1+x)$ 在 $x=2$ 处，级数根本不收敛）。</li>
+    <li><strong>余项不是装饰。</strong>写 $f(x)\approx P_n(x)$ 时，必须同时给出误差界或适用区间，否则这个“约等于”没有工程意义。</li>
+  </ul>
+</div>
+
+<h2 id="s12"><span class="num">12</span>数值微分：当导数只能用差分算</h2>
+
+<p>到目前为止，导数都是“先写差商，再取极限”。但计算机不会取极限：它只会做有限次加减乘除。ECU 里要算加速度、要算灵敏度、要从位置算速度，都只能用<strong>有限差分</strong>去近似导数。</p>
+
+<p>这一节有两个反直觉的结论。第一，<strong>公式的阶数越高，步长不一定能取得越小</strong>；第二，<strong>微分会把噪声放大</strong>，而且放大倍数与步长成反比。两者合起来，逼出一个“最优步长”的存在。</p>
+
+<h3>前向差分与中心差分</h3>
+
+<p>由泰勒展开，</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(x+h)=f(x)+hf'(x)+\frac{h^2}{2}f''(x)+O(h^3).</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>移项并除以 $h$，得到<strong>前向差分</strong>（forward difference）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">D_+f(x)=\frac{f(x+h)-f(x)}{h}
+=f'(x)+\frac{h}{2}f''(x)+O(h^2).</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>误差的主部是 $\frac{h}{2}f''(x)$，所以它是<strong>一阶</strong>方法：$h$ 减半，误差大约减半。</p>
+
+<p>如果把 $f(x-h)$ 也展开，并两式相减：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(x+h)-f(x-h)=2hf'(x)+\frac{h^3}{3}f'''(x)+O(h^5),</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>除以 $2h$，得到<strong>中心差分</strong>（central difference）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">D_cf(x)=\frac{f(x+h)-f(x-h)}{2h}
+=f'(x)+\frac{h^2}{6}f'''(x)+O(h^4).</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>误差的主部是 $\frac{h^2}{6}f'''(x)$，所以它是<strong>二阶</strong>方法：$h$ 减半，误差大约减到四分之一。在“截断误差”这一侧，中心差分明显更划算。</p>
+
+<h3>噪声放大：为什么 $h$ 不能无限小</h3>
+
+<p>上面的分析假设 $f(x+h)$ 与 $f(x-h)$ 可以精确计算。现实不是这样：浮点数有舍入误差，传感器有噪声。设每次函数值的绝对误差不超过 $\epsilon_f$。前向差分的分子是两个带误差的数相减，误差最多 $2\epsilon_f$，再除以 $h$，误差变成 $2\epsilon_f/h$；中心差分的分子误差也是 $2\epsilon_f$，但除以 $2h$，误差是 $\epsilon_f/h$。</p>
+
+<p>于是总误差大致是“截断 + 舍入”两段之和：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E_+(h)\approx\frac{h}{2}|f''|+\frac{2\epsilon_f}{h},\qquad
+E_c(h)\approx\frac{h^2}{6}|f'''|+\frac{\epsilon_f}{h}.</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>第一项随 $h$ 增大而增大，第二项随 $h$ 减小而增大，所以总误差是一条<strong>U 形曲线</strong>，最低点就是最优步长。对 $h$ 求极小：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">h_+\approx\sqrt{\frac{4\epsilon_f}{|f''|}},\qquad
+h_c\approx\left(\frac{3\epsilon_f}{|f'''|}\right)^{1/3}.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>若 $\epsilon_f\approx\epsilon|f|$，其中 $\epsilon$ 是双精度的单位舍入误差（约 $2.2\times10^{-16}$），则前向差分的最优步长是 $O(\sqrt{\epsilon})\approx10^{-8}$，中心差分是 $O(\epsilon^{1/3})\approx6\times10^{-6}$。很多教材只写“$h\approx\sqrt{\epsilon}\approx10^{-8}$”，那是对<strong>前向差分</strong>的结论；中心差分的截断是 $O(h^2)$，最优步长被推到 $10^{-5}$ 附近。下面的实验会把这个差别直接打出来。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-12.2,0.2], "y":[-17.2,-0.8], "w":620, "h":430, "grid":1,
+  "xlabel":"log10 h", "ylabel":"log10 |误差|", "title":"中心差分误差的 U 形：截断与舍入的拉锯（sin x, x=1）",
+  "legend":0,
+  "series":[
+    {"fn":"ln(abs((sin(1+10^x)-sin(1-10^x))/(2*10^x)-cos(1)))/ln(10)", "color":"indigo", "width":2.4},
+    {"fn":"2*x-1.0455", "color":"gold", "dash":1, "width":1.4},
+    {"fn":"-15.7286-x", "color":"crimson", "dash":1, "width":1.4},
+    {"seg":[[-5,-17.2],[-5,-0.8]], "color":"muted", "dash":1, "width":1},
+    {"text":[-6.6,-12.4,"总误差"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[-0.25,-3.15,"截断误差 ∼ h²"], "color":"gold", "size":10.5, "anchor":"end"},
+    {"text":[-11.9,-7.4,"舍入误差 ∼ ε/h"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[-4.85,-16.35,"h*≈10⁻⁵"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是 $\log_{10}h$，纵轴是 $\log_{10}$（误差的绝对值）。蓝线是实际总误差，金色虚线是截断误差模型 $\frac{h^2}{6}|f'''|$，红色虚线是舍入误差模型 $\epsilon_f/h$。</p>
+    <p>左侧（$h$ 太小）红线占优，右侧（$h$ 太大）金线占优，蓝线在两者交点附近达到最低。<strong>这就是 U 形曲线的全部秘密：不是公式不好，是两种误差在拉锯。</strong></p>
+  </div>
+</div>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 扫描 $h$，找出中心差分的最优步长</div>
+  <p>对 $f(x)=\sin x$ 在 $x=1$ 处，用前向与中心差分计算 $f'(1)=\cos1$，扫描 $h=10^0,10^{-1},\dots,10^{-12}$，打印误差并找最小值。</p>
+<pre><code>import numpy as np
+
+x = 1.0
+true = np.cos(x)
+hs = 10.0 ** np.arange(0, -13, -1)   # 1, 0.1, ..., 1e-12
+
+print(f"{'h':>8} {'central':>14} {'forward':>14}")
+best_c = (np.inf, 0.0); best_f = (np.inf, 0.0)
+for h in hs:
+    c = (np.sin(x + h) - np.sin(x - h)) / (2 * h)
+    f = (np.sin(x + h) - np.sin(x)) / h
+    ec = abs(c - true); ef = abs(f - true)
+    if ec &lt; best_c[0]: best_c = (ec, h)
+    if ef &lt; best_f[0]: best_f = (ef, h)
+    print(f"{h:8.0e} {ec:14.3e} {ef:14.3e}")
+
+print("\ncentral best: h=%.0e err=%.2e" % (best_c[1], best_c[0]))
+print("forward best: h=%.0e err=%.2e" % (best_f[1], best_f[0]))</code></pre>
+  <p><strong>预期输出：</strong></p>
+<pre><code>       h        central        forward
+   1e+00      8.565e-02      4.725e-01
+   1e-01      9.001e-04      4.294e-02
+   1e-02      9.005e-06      4.216e-03
+   1e-03      9.005e-08      4.208e-04
+   1e-04      9.004e-10      4.207e-05
+   1e-05      1.114e-11      4.207e-06
+   1e-06      2.772e-11      4.207e-07
+   1e-07      1.943e-10      4.183e-08
+   1e-08      2.581e-09      2.970e-09
+   1e-09      2.970e-09      5.254e-08
+   1e-10      5.848e-08      5.848e-08
+   1e-11      1.169e-06      1.169e-06
+   1e-12      1.227e-05      4.324e-05
+
+central best: h=1e-05 err=1.11e-11
+forward best: h=1e-08 err=2.97e-09</code></pre>
+  <p><strong>怎么读这张表：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><strong>右侧（$h$ 大）：截断误差占优。</strong>中心差分的误差每缩小 10 倍 $h$ 就缩小约 100 倍（$9.0\times10^{-2}\to9.0\times10^{-4}\to9.0\times10^{-6}$），说明它是 $O(h^2)$；前向差分每次只缩小 10 倍，是 $O(h)$。</li>
+    <li><strong>左侧（$h$ 小）：舍入误差占优。</strong>$h=10^{-12}$ 时，中心差分的误差反而涨回 $1.23\times10^{-5}$——比最优值差了六个数量级。分子里的两个 $\sin$ 值几乎相等，相减后只剩下浮点噪声。</li>
+    <li><strong>中心差分最优：$h\approx10^{-5}$，误差 $1.1\times10^{-11}$。</strong>这符合 $\epsilon^{1/3}\approx6\times10^{-6}$ 的量级。<strong>前向差分最优：$h\approx10^{-8}$，误差 $3.0\times10^{-9}$。</strong>这符合 $\sqrt{\epsilon}\approx1.5\times10^{-8}$。</li>
+    <li><strong>把前向差分的经验法则套到中心差分上会怎样？</strong>取 $h=\sqrt{\epsilon}\approx10^{-8}$，中心差分误差是 $2.6\times10^{-9}$，比最优的 $1.1\times10^{-11}$ 差约 200 倍。公式的阶数变了，最优步长的量级也跟着变——这就是为什么“记住 $h\approx\sqrt{\epsilon}$”不够，必须知道它属于哪个公式。</li>
+    <li><strong>最好的导数误差是 $10^{-11}$，不是 $10^{-16}$。</strong>微分比函数求值多丢了大约 5 位有效数字。这不是代码写得不好，是微分本身的条件数。</li>
+  </ul>
+</div>
+
+<p>如果 $f$ 的误差不是浮点舍入，而是<strong>测量噪声</strong>（标准差 $\sigma$），公式完全一样，只需把 $\epsilon_f$ 换成 $\sigma$。取 $\sigma=10^{-6}$，中心差分的最优步长约 $(3\sigma)^{1/3}\approx1.4\times10^{-2}$，最优误差约 $10^{-4}$ 量级。换句话说：<strong>函数值只差 $10^{-6}$，导数却只能准到 $10^{-4}$——放大了 100 倍。</strong>这就是为什么“对编码器位置直接差分测速”在低速时噪声大得没法看。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>数值微分的三条纪律</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>不要在没有误差模型时把 $h$ 取到极小。</strong>公式的截断阶数高，不代表 $h=10^{-16}$ 更好；到了舍入区，越小越糟。</li>
+    <li><strong>不要对噪声信号直接差分。</strong>先滤波、先建模、或者用积分形式（u05）绕开微分。控制里的微分项总配一个低通滤波器，就是这个原因。</li>
+    <li><strong>报告结果时带上 $h$ 和误差界。</strong>“导数是 0.5403”没有意义；“用中心差分，$h=10^{-5}$，误差约 $10^{-11}$”才是可复现的工程结论。</li>
+  </ol>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>微分放大噪声，积分平均噪声</div>
+  <p>这是同一枚硬币的两面，也是 u05 的入口。对信号做积分，相当于把许多采样加起来再平均，零均值噪声会互相抵消，标准差按 $1/\sqrt{N}$ 下降（方差按 $1/N$ 下降）；做微分，相当于把相邻采样相减再除以 $h$，噪声不但不抵消，还被 $1/h$ 放大。</p>
+  <p>所以工程系统里，<strong>微分环节总是“危险”的，积分环节总是“迟钝但稳”的</strong>。PID 里的 D 项要滤波、I 项会饱和，根子都在这里。u05 会从“累积”这一侧把这件事讲完。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 用导数的定义求 $f(x)=\dfrac1x$ 在 $x=2$ 处的导数。
+    <details><summary>提示与解答</summary><div class="body">
+      <script type="text/x-tex" data-display="1">\frac{f(2+h)-f(2)}{h}
+      =\frac{1}{h}\left(\frac{1}{2+h}-\frac{1}{2}\right)
+      =\frac{2-(2+h)}{2h(2+h)}
+      =-\frac{1}{2(2+h)}.</script>
+      <p>令 $h\to0$，得 $f'(2)=-\dfrac14$。</p>
+      <p>检查：$f'(x)=-1/x^2$，代入 $x=2$ 得 $-1/4$，一致。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 设 $f(x)=x^3-3x^2+1$。求 $f'$、$f''$、临界点，并写出 $x=1$ 处的切线方程。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$f'(x)=3x^2-6x=3x(x-2)$，临界点为 $x=0$ 与 $x=2$。</p>
+      <p>$f''(x)=6x-6=6(x-1)$。</p>
+      <p>$f(1)=1-3+1=-1$，$f'(1)=3-6=-3$。切线：$y-(-1)=-3(x-1)$，即 $y=-3x+2$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $f(x)=\dfrac{x^2+1}{x-1}$。求 $f'(x)$，并求 $x=2$ 处的切线方程。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>用商法则：</p>
+      <script type="text/x-tex" data-display="1">f'(x)=\frac{2x(x-1)-(x^2+1)\cdot1}{(x-1)^2}
+      =\frac{2x^2-2x-x^2-1}{(x-1)^2}
+      =\frac{x^2-2x-1}{(x-1)^2}.</script>
+      <p>$f(2)=\dfrac{4+1}{1}=5$，$f'(2)=\dfrac{4-4-1}{1}=-1$。切线：$y-5=-(x-2)$，即 $y=-x+7$。</p>
+      <p>注意定义域 $x\ne1$；在 $x=1$ 处函数有竖直渐近线，切线无从谈起。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用中值定理证明：对任意实数 $x,y$，
+    <script type="text/x-tex" data-display="1">\big|\sin x-\sin y\big|\le|x-y|.</script>
+    并说明这个不等式在工程上意味着什么。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>若 $x=y$，两边为 $0$，显然。若 $x\ne y$，不妨设 $x&lt;y$。对 $f(t)=\sin t$ 在 $[x,y]$ 上用 Lagrange 中值定理：存在 $c\in(x,y)$ 使</p>
+      <script type="text/x-tex" data-display="1">\sin y-\sin x=\cos c\,(y-x).</script>
+      <p>两边取绝对值，并用 $|\cos c|\le1$：</p>
+      <script type="text/x-tex" data-display="1">|\sin y-\sin x|=|\cos c|\,|y-x|\le|y-x|.</script>
+      <p>工程含义：正弦映射是 $1$-Lipschitz 的，输入误差不会被放大（最多等量传递）。这对角度传感器、相位同步、查表插值都是好消息：<strong>输入差 $0.01$ rad，输出差不会超过 $0.01$。</strong>但注意这个界在 $x,y$ 接近 $0$ 时是紧的（$\cos0=1$），在 $\pi/2$ 附近则偏松（$\cos\approx0$）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用洛必达法则求下列极限，并说明每一步用之前是否仍是 $0/0$ 或 $\infty/\infty$：
+    <br>（1）$\displaystyle\lim_{x\to0}\frac{e^x-1-x}{x^2}$；
+    <br>（2）$\displaystyle\lim_{x\to0^+}x\ln x$；
+    <br>（3）$\displaystyle\lim_{x\to\infty}\frac{\ln x}{x}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$x\to0$ 时分子分母都趋于 $0$，是 $0/0$。第一次求导：$\dfrac{e^x-1}{2x}$，仍是 $0/0$；第二次求导：$\dfrac{e^x}{2}\to\dfrac12$。所以极限是 $\dfrac12$。这也给出 $e^x\approx1+x+x^2/2$。</p>
+      <p>（2）这是 $0\cdot(-\infty)$，不是 $0/0$。改写为 $\dfrac{\ln x}{1/x}$，变成 $-\infty/\infty$；求导得 $\dfrac{1/x}{-1/x^2}=-x\to0$。所以极限是 $0$。</p>
+      <p>（3）$\infty/\infty$。求导得 $\dfrac{1/x}{1}=\dfrac1x\to0$。所以极限是 $0$，即 $\ln x$ 增长得比 $x$ 慢。</p>
+      <p>三个题都体现了同一条纪律：<strong>先确认形式，再求导</strong>；不能看到分数就套公式。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明：$f(x)=x^3$ 在 $x=0$ 处满足 $f'(0)=0$，但 $x=0$ 不是极值点。由此说明“$f'(c)=0$”只是极值的必要条件，并讨论二阶判别法在这里为什么失效。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>导数：</strong>由定义，</p>
+      <script type="text/x-tex" data-display="1">f'(0)=\lim_{h\to0}\frac{h^3-0}{h}=\lim_{h\to0}h^2=0.</script>
+      <p><strong>不是极值：</strong>对任意 $\delta&gt;0$，取 $x_1=\delta/2&gt;0$，则 $f(x_1)=x_1^3&gt;0=f(0)$；取 $x_2=-\delta/2&lt;0$，则 $f(x_2)=x_2^3&lt;0=f(0)$。所以 $0$ 的任意邻域内既有比 $f(0)$ 大的值，也有比它小的值，$0$ 既不是局部最大也不是局部最小。</p>
+      <p><strong>为什么二阶判别法失效：</strong>$f''(x)=6x$，$f''(0)=0$，判别法要求 $f''(0)\ne0$，这里不满足。此时 $f'=3x^2$ 在 $0$ 两侧都为正，函数一路严格递增，只是在 $0$ 处“瞬时平坦”。</p>
+      <p><strong>教训：</strong>$f'(c)=0$ 只说明切线水平，不说明函数在 $c$ 处转向。要判断极值，必须看 $f'$ 在 $c$ 两侧是否变号（一阶判别法），或者用更高阶导数（$x^3$ 的三阶导数为 $6\ne0$，是拐点）。同样的反例可以推广到 $x^{2k+1}$：导数在 $0$ 处为零，但函数严格递增，$0$ 不是极值。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 某进气压力传感器的传递函数近似为
+<script type="text/x-tex" data-display="1">V(p)=5\sqrt{1+\frac{p}{100}}\quad(\text{V}),\qquad 0\le p\le100\ \text{kPa}.</script>
+    （1）在 $p=0$ 处做一阶泰勒线性化，求 $p=100\ \text{kPa}$ 处的线性度误差（绝对值和相对满量程）。
+    <br>（2）若规格要求线性度误差不超过满量程的 $1\%$，用二阶余项估计单段线性化能覆盖的最大 $p$ 范围。
+    <br>（3）若改成每 $50\ \text{kPa}$ 一个断点的分段线性插值，用二阶余项估计最大插值误差，并判断是否满足 $1\%$ 满量程。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>记 $x=p/100$，则 $V=5\sqrt{1+x}$。在 $0$ 处：$V(0)=5$，</p>
+      <script type="text/x-tex" data-display="1">V'(p)=\frac{5}{2\cdot100\sqrt{1+p/100}}=\frac{0.025}{\sqrt{1+x}},\qquad V'(0)=0.025.</script>
+      <p>所以线性化是 $L(p)=5+0.025p$。</p>
+      <p><strong>（1）</strong>$p=100$ 时，$V(100)=5\sqrt2=7.0711\ \text{V}$，$L(100)=7.5\ \text{V}$，误差</p>
+      <script type="text/x-tex" data-display="1">e=7.0711-7.5=-0.4289\ \text{V}.</script>
+      <p>相对满量程：$|e|/V(100)=0.4289/7.0711=6.07\%$。这远超 $1\%$，说明单段线性化在全程不可用。</p>
+      <p><strong>（2）</strong>求二阶导：</p>
+      <script type="text/x-tex" data-display="1">V''(p)=-1.25\times10^{-4}\,(1+p/100)^{-3/2},</script>
+      <p>在 $[0,100]$ 上 $|V''|$ 的最大值在 $p=0$，为 $M=1.25\times10^{-4}\ \text{V/kPa}^2$。一阶泰勒的余项界是</p>
+      <script type="text/x-tex" data-display="1">|e(p)|\le\frac{M}{2}p^2=6.25\times10^{-5}p^2.</script>
+      <p>$1\%$ 满量程是 $0.01\times7.0711=0.07071\ \text{V}$。令 $6.25\times10^{-5}p^2\le0.07071$，得 $p\le33.6\ \text{kPa}$。所以单段线性化最多只能保证到约 $34\ \text{kPa}$（实际误差在 $33.6\ \text{kPa}$ 处约 $0.0607\ \text{V}$，确实在 $1\%$ 内）。</p>
+      <p><strong>（3）</strong>分段线性插值的误差界是 $\dfrac{Mh^2}{8}$，其中 $h$ 是断点间距。取 $h=50\ \text{kPa}$：</p>
+      <script type="text/x-tex" data-display="1">|e|\le\frac{1.25\times10^{-4}\times50^2}{8}=0.0391\ \text{V}.</script>
+      <p>这小于 $0.07071\ \text{V}$，所以按保守界也满足 $1\%$ 满量程。实际最大误差出现在每段中点附近，约为 $0.0284\ \text{V}$（$0.40\%$ 满量程），比界更小。</p>
+      <p>结论：<strong>同样是 $0$–$100\ \text{kPa}$，单段切线误差 $6.1\%$，每 $50\ \text{kPa}$ 一段的分段线性误差 $0.4\%$。</strong>表的密度不是拍脑袋，是由 $|V''|$ 和容差算出来的——这正是第 1 节那条不等式的工程用法。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$f(x)=|x|$ 在 $x=0$ 处：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>可导，且 $f'(0)=0$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>连续，但不可导</button>
+  <button class="opt" data-k="C"><span class="key">C</span>不连续</button>
+  <button class="opt" data-k="D"><span class="key">D</span>可导，但导数不连续</button>
+  <div class="fb">B 正确。$|x|$ 在 $0$ 连续；但 $h&gt;0$ 时差商为 $1$，$h&lt;0$ 时为 $-1$，左右导数不等，所以不可导。A 错在把“尖点”当成“水平切线”；C 错在把可导与连续的方向搞反；D 描述的是另一个反例（如 $x^2\sin(1/x)$），不是 $|x|$。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$\dfrac{\mathrm{d}}{\mathrm{d}x}\sin^2(3x+1)$ 等于：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$2\sin(3x+1)$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$6\sin(3x+1)\cos(3x+1)$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$3\cos^2(3x+1)$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$2\sin(3x+1)\cos(3x+1)$</button>
+  <div class="fb">B 正确。链式法则三次相乘：平方给出 $2\sin(3x+1)$，正弦给出 $\cos(3x+1)$，线性层给出 $3$，乘起来是 $6\sin(3x+1)\cos(3x+1)$。用倍角公式它还等于 $3\sin(6x+2)$。A 漏了正弦层与线性层；C 把外层平方的导数写成了 $\cos^2$；D 漏了内层的 $3$。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">关于中心差分 $\dfrac{f(x+h)-f(x-h)}{2h}$，下列说法正确的是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>截断误差是 $O(h)$，所以 $h$ 越小越好</button>
+  <button class="opt" data-k="B"><span class="key">B</span>截断误差是 $O(h^2)$，但 $h$ 太小时舍入误差 $\sim\epsilon/h$ 占优，最优 $h$ 约为 $\epsilon^{1/3}$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>截断误差是 $O(h^2)$，所以 $h$ 可以取到 $10^{-16}$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>它没有截断误差，只有舍入误差</button>
+  <div class="fb">B 正确。中心差分的截断主部是 $\frac{h^2}{6}f'''$，是二阶；但分母 $2h$ 会把函数值的舍入误差放大成 $\sim\epsilon/h$。两者平衡给出 $h\sim\epsilon^{1/3}\approx6\times10^{-6}$，实验中最优在 $10^{-5}$ 附近。A 把中心差分误当成前向差分；C 忽略了舍入；D 忽略了截断。前向差分的最优步长才是 $\sim\sqrt{\epsilon}\approx10^{-8}$。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<h4>导数与法则</h4>
+
+<table>
+  <thead><tr><th style="width:28%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>导数定义</td><td>$f'(a)=\lim_{h\to0}\dfrac{f(a+h)-f(a)}{h}$；左右导数存在且相等才可导</td></tr>
+    <tr><td>切线</td><td>$y=f(a)+f'(a)(x-a)$</td></tr>
+    <tr><td>线性化误差</td><td>$|f(x)-f(a)-f'(a)(x-a)|\le\dfrac{M}{2}(x-a)^2$，$M=\sup|f''|$</td></tr>
+    <tr><td>和 / 数乘</td><td>$(f+g)'=f'+g'$；$(cf)'=cf'$</td></tr>
+    <tr><td>积</td><td>$(fg)'=f'g+fg'$</td></tr>
+    <tr><td>商</td><td>$\left(\dfrac fg\right)'=\dfrac{f'g-fg'}{g^2}$，$g\ne0$</td></tr>
+    <tr><td>链</td><td>$(f\circ g)'=f'(g(x))\,g'(x)$</td></tr>
+    <tr><td>基本导数</td><td>$(x^n)'=nx^{n-1}$；$(\sin x)'=\cos x$；$(\cos x)'=-\sin x$；$(e^x)'=e^x$；$(\ln x)'=1/x$；$(\arcsin x)'=1/\sqrt{1-x^2}$；$(\arctan x)'=1/(1+x^2)$</td></tr>
+    <tr><td>隐函数</td><td>$F(x,y)=0\Rightarrow y'=-F_x/F_y$（$F_y\ne0$）</td></tr>
+    <tr><td>反函数</td><td>$\big(f^{-1}\big)'(b)=1/f'(a)$，$b=f(a)$，$f'(a)\ne0$</td></tr>
+  </tbody>
+</table>
+
+<h4>中值定理与洛必达</h4>
+
+<table>
+  <thead><tr><th style="width:28%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>Rolle</td><td>$f$ 在 $[a,b]$ 连续、$(a,b)$ 可导、$f(a)=f(b)$ $\Rightarrow$ $\exists c,\ f'(c)=0$</td></tr>
+    <tr><td>Lagrange</td><td>$f'(c)=\dfrac{f(b)-f(a)}{b-a}$</td></tr>
+    <tr><td>Cauchy</td><td>$\dfrac{f(b)-f(a)}{g(b)-g(a)}=\dfrac{f'(c)}{g'(c)}$，$g'\ne0$；同一个 $c$</td></tr>
+    <tr><td>导数为零</td><td>$f'\equiv0\Rightarrow f$ 为常数；$f'=g'\Rightarrow f=g+C$</td></tr>
+    <tr><td>单调</td><td>$f'&gt;0\Rightarrow$ 严格递增；$f'&lt;0\Rightarrow$ 严格递减（反之不成立）</td></tr>
+    <tr><td>极值</td><td>$f'$ 变号：$+$ 到 $-$ 为极大，$-$ 到 $+$ 为极小；$f'=0$ 只是候选</td></tr>
+    <tr><td>凹凸</td><td>$f''&gt;0$ 向上弯（convex），$f''&lt;0$ 向下弯（concave）；拐点处 $f''$ 变号</td></tr>
+    <tr><td>洛必达</td><td>只对 $0/0$ 或 $\infty/\infty$；$g'\ne0$；$\lim f'/g'$ 必须存在。否则不能下结论</td></tr>
+  </tbody>
+</table>
+
+<h4>泰勒与数值微分</h4>
+
+<table>
+  <thead><tr><th style="width:28%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>泰勒多项式</td><td>$P_n(x)=f(a)+f'(a)(x-a)+\cdots+\dfrac{f^{(n)}(a)}{n!}(x-a)^n$</td></tr>
+    <tr><td>Peano 余项</td><td>$f(x)=P_n(x)+o((x-a)^n)$（$x\to a$）</td></tr>
+    <tr><td>Lagrange 余项</td><td>$R_n(x)=\dfrac{f^{(n+1)}(\xi)}{(n+1)!}(x-a)^{n+1}$</td></tr>
+    <tr><td>$e^x$</td><td>$1+x+\dfrac{x^2}{2!}+\cdots+\dfrac{x^n}{n!}+o(x^n)$</td></tr>
+    <tr><td>$\sin x$</td><td>$x-\dfrac{x^3}{3!}+\dfrac{x^5}{5!}-\cdots+(-1)^m\dfrac{x^{2m+1}}{(2m+1)!}+o(x^{2m+1})$</td></tr>
+    <tr><td>$\cos x$</td><td>$1-\dfrac{x^2}{2!}+\dfrac{x^4}{4!}-\cdots+(-1)^m\dfrac{x^{2m}}{(2m)!}+o(x^{2m})$</td></tr>
+    <tr><td>$\ln(1+x)$</td><td>$x-\dfrac{x^2}{2}+\dfrac{x^3}{3}-\cdots+(-1)^{n-1}\dfrac{x^n}{n}+o(x^n)$</td></tr>
+    <tr><td>$(1+x)^\alpha$</td><td>$1+\alpha x+\dfrac{\alpha(\alpha-1)}{2!}x^2+\cdots+\binom{\alpha}{n}x^n+o(x^n)$</td></tr>
+    <tr><td>前向差分</td><td>$\dfrac{f(x+h)-f(x)}{h}=f'(x)+O(h)$；噪声 $\sim2\sigma/h$；最优 $h\sim\sqrt{\epsilon}$</td></tr>
+    <tr><td>中心差分</td><td>$\dfrac{f(x+h)-f(x-h)}{2h}=f'(x)+O(h^2)$；噪声 $\sim\sigma/(\sqrt2 h)$；最优 $h\sim\epsilon^{1/3}$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>导数是在一点把函数换成直线的斜率。</strong>线性化的误差由二阶导数控制；表要多密、多项式要几阶，都是这条不等式的工程结果。</li>
+    <li><strong>中值定理把“平均”与“瞬时”缝在一起。</strong>它只保证存在一个点，不告诉你在哪；但“导数为零 ⇒ 常数”“导数符号 ⇒ 单调”“洛必达”“泰勒余项”全从它长出来。</li>
+    <li><strong>泰勒说局部导数决定局部行为，数值微分则提醒你别忘了噪声。</strong>阶数越高，公式越准；但 $h$ 太小，舍入与噪声会把你打回原形。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们把方向反过来：不再问“这一点变化多快”，而问“把这些变化率一点点累积起来，总共变了多少”。速度乘以微小时间再相加，就是路程；电流乘以微小时间再相加，就是电荷；功率乘以时间再相加，就是能量。微积分基本定理会告诉你，这个“累积”恰恰是“求导”的逆运算——而它的证明，要用到这一单元的中值定理。u05 见。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "由导数定义推出求导法则，并用链式法则处理三层以上的复合函数",
+  "证明「可导 $\\Rightarrow$ 连续」，并举出「连续但不可导」的例子",
+  "叙述 Rolle、Lagrange、Cauchy 中值定理，并说明它们各自能推出什么",
+  "正确使用洛必达法则（包括判断它是否适用），并说出循环论证的陷阱",
+  "写出 $\\sin x$、$e^x$、$\\ln(1+x)$ 的泰勒展开并用它做线性化与误差估计",
+  "解释数值微分的最优步长为什么是 $\\sqrt{\\epsilon}$（前向）与 $\\epsilon^{1/3}$（中心）"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

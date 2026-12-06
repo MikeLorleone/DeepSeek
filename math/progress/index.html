@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>我的进度 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+<style>
+  .stat-row{ display:grid; grid-template-columns:repeat(auto-fit,minmax(9rem,1fr)); gap:.9rem; margin:1.6rem 0 2rem; }
+  .stat{ border:1px solid var(--line); background:var(--paper-2); border-radius:3px; padding:.9rem 1rem; }
+  .stat .k{ font-family:var(--sans); font-size:.68rem; letter-spacing:.14em; text-transform:uppercase; color:var(--muted); }
+  .stat .v{ font-family:var(--serif); font-size:1.7rem; line-height:1.2; margin-top:.2rem; color:var(--ink); }
+  .stat .v small{ font-size:.8rem; color:var(--muted); font-family:var(--sans); }
+  .bar{ height:8px; background:var(--paper-3); border-radius:99px; overflow:hidden; margin:.5rem 0 .3rem; }
+  .bar > i{ display:block; height:100%; background:linear-gradient(90deg,var(--gold),var(--indigo)); border-radius:99px; transition:width .4s; }
+  .unit-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(13.5rem,1fr)); gap:.7rem; margin:1.2rem 0; }
+  .unit-card{ border:1px solid var(--line); border-radius:3px; padding:.7rem .8rem; background:var(--paper-2); font-family:var(--sans); }
+  .unit-card.done{ border-color:#a9d1cb; background:var(--teal-soft); }
+  .unit-card.soon{ opacity:.55; }
+  .unit-card .u{ font-size:.68rem; letter-spacing:.12em; color:var(--muted); }
+  .unit-card .t{ font-size:.86rem; color:var(--ink); margin:.15rem 0 .35rem; font-weight:600; line-height:1.4; }
+  .unit-card .m{ font-size:.72rem; color:var(--muted); display:flex; justify-content:space-between; gap:.5rem; }
+  .unit-card a{ border:0; color:inherit; display:block; }
+  .radar-wrap{ display:flex; flex-wrap:wrap; gap:1.6rem; align-items:flex-start; margin:1.2rem 0 2rem; }
+  .radar-wrap svg{ max-width:100%; }
+  .legend{ font-family:var(--sans); font-size:.78rem; color:var(--ink-2); line-height:1.9; }
+  .legend .sw{ display:inline-block; width:.9rem; height:.2rem; vertical-align:.1em; margin-right:.4rem; border-radius:2px; }
+  .empty{ border:1px dashed var(--line); border-radius:3px; padding:1.2rem 1.3rem; color:var(--muted); font-size:.88rem; }
+  .nextbox{ border:1px solid #e0c98f; background:var(--gold-soft); border-radius:3px; padding:1rem 1.2rem; margin:1.6rem 0; }
+  .nextbox .k{ font-family:var(--sans); font-size:.68rem; letter-spacing:.15em; text-transform:uppercase; color:var(--gold); }
+  .nextbox b{ font-size:1.02rem; }
+  .reset{ font-family:var(--sans); font-size:.75rem; color:var(--muted); background:none; border:1px solid var(--line);
+          border-radius:3px; padding:.3rem .7rem; cursor:pointer; margin-top:1rem; }
+  .reset:hover{ color:var(--crimson); border-color:var(--crimson); }
+</style>
+</head>
+<body>
+<main id="doc" data-page="progress" data-root="../">
+
+<p class="kicker">备忘 · 看得见的进度</p>
+<h1>我的进度</h1>
+<p class="lede">这张页只读你自己浏览器里的记录：哪些单元标了「已完成」、哪个单元的自测做过、诊断的地形图长什么样。没有云端、没有账号。</p>
+
+<div class="stat-row" id="stats"></div>
+
+<h2><span class="num">1</span>八块地形</h2>
+<div id="radar-area"></div>
+
+<h2><span class="num">2</span>全部单元</h2>
+<div id="unit-area"></div>
+
+<h2><span class="num">3</span>下一步</h2>
+<div id="next-area"></div>
+
+<h2><span class="num">4</span>关于这些数字</h2>
+<div class="block note">
+  <div class="label"><span class="ico">◷</span>怎么算的</div>
+  <p>「已完成」是你在每个单元页底部勾选的复选框；「自测做过」记录的是你第一次答对某道自测题；地形图来自诊断页最后一次「生成地形图」的结果。所有数据都存在浏览器的 localStorage 里（键名以 <code>math-atelier-</code> 开头），换浏览器或清缓存会丢。如果你愿意，导出成文本再贴进学习日志更稳妥。</p>
+  <button class="reset" id="reset">清空全部记录</button>
+</div>
+
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+  var DOMAINS = [
+    { id: 'alg',  name: '代数与函数' },
+    { id: 'trig', name: '三角与几何' },
+    { id: 'calc', name: '微积分' },
+    { id: 'lin',  name: '线性代数' },
+    { id: 'prob', name: '概率统计' },
+    { id: 'disc', name: '离散数学' },
+    { id: 'ode',  name: '微分方程与系统' },
+    { id: 'eng',  name: '工程直觉' }
+  ];
+
+  function read(key, dflt) {
+    try { return JSON.parse(localStorage.getItem(key) || JSON.stringify(dflt)); }
+    catch (e) { return dflt; }
+  }
+  var done = read('math-atelier-progress', {});
+  var quiz = read('math-atelier-quiz', {});
+  var diag = read('math-atelier-diagnostic', null);
+
+  var units = [];
+  (window.MATH_COURSE || []).forEach(function (g) {
+    g.items.forEach(function (it) { if (/^u\d+$/.test(it.id)) units.push(it); });
+  });
+
+  /* ---------- 概览 ---------- */
+  var doneCount = units.filter(function (u) { return done[u.id]; }).length;
+  var quizCount = units.filter(function (u) { return quiz[u.id]; }).length;
+  var pct = units.length ? Math.round(doneCount / units.length * 100) : 0;
+  var available = units.filter(function (u) { return !u.soon; }).length;
+
+  var stats = document.getElementById('stats');
+  stats.innerHTML =
+    '<div class="stat"><div class="k">已完成单元</div><div class="v">' + doneCount + ' <small>/ ' + units.length + '</small></div>' +
+      '<div class="bar"><i style="width:' + pct + '%"></i></div><div class="k">' + pct + '% · 当前开放 ' + available + ' 个</div></div>' +
+    '<div class="stat"><div class="k">自测做过</div><div class="v">' + quizCount + ' <small>个单元</small></div><div class="k">每单元至少答对一题即计入</div></div>' +
+    '<div class="stat"><div class="k">诊断正确</div><div class="v">' + (diag ? diag.total : '—') + ' <small>/ 24</small></div>' +
+      '<div class="k">' + (diag ? '记录于 ' + diag.date : '还没做过诊断') + '</div></div>' +
+    '<div class="stat"><div class="k">建议节奏</div><div class="v">' + (doneCount < 8 ? '每周 1 个' : '每周 1–2 个') + '</div><div class="k">6–10 小时 / 周</div></div>';
+
+  /* ---------- 雷达图 ---------- */
+  var radarArea = document.getElementById('radar-area');
+  var W = 520, H = 440, CX = W / 2, CY = H / 2 + 8, R = 150;
+  function pt(i, r) {
+    var a = -Math.PI / 2 + i * Math.PI * 2 / DOMAINS.length;
+    return [CX + Math.cos(a) * r, CY + Math.sin(a) * r];
+  }
+  function poly(r, cls, fill) {
+    var p = DOMAINS.map(function (_, i) { return pt(i, r).join(','); }).join(' ');
+    return '<polygon points="' + p + '" fill="' + (fill || 'none') + '" stroke="#ded6c7" stroke-width="1"' + (cls ? ' class="' + cls + '"' : '') + '/>';
+  }
+  function axisLabels() {
+    return DOMAINS.map(function (d, i) {
+      var p = pt(i, R + 22);
+      var anchor = Math.abs(p[0] - CX) < 6 ? 'middle' : (p[0] > CX ? 'start' : 'end');
+      return '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 4).toFixed(1) + '" text-anchor="' + anchor +
+             '" font-size="11.5" fill="#7a8394" font-family="Inter, \'Segoe UI\', \'PingFang SC\', sans-serif">' + d.name + '</text>';
+    }).join('');
+  }
+  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="八领域诊断雷达图">';
+  [1, 2, 3].forEach(function (k) { svg += poly(R * k / 3); });
+  DOMAINS.forEach(function (_, i) {
+    var p = pt(i, R);
+    svg += '<line x1="' + CX + '" y1="' + CY + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="#ded6c7" stroke-width="1"/>';
+  });
+  if (diag && diag.scores) {
+    var sp = DOMAINS.map(function (d, i) {
+      var s = diag.scores[d.id] || 0;
+      return pt(i, R * s / 3).join(',');
+    }).join(' ');
+    svg += '<polygon points="' + sp + '" fill="#2f4b8f" fill-opacity=".14" stroke="#2f4b8f" stroke-width="2"/>';
+    DOMAINS.forEach(function (d, i) {
+      var s = diag.scores[d.id] || 0;
+      var p = pt(i, R * s / 3);
+      svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.6" fill="#a8761a"/>';
+    });
+  }
+  svg += axisLabels();
+  svg += '<text x="' + CX + '" y="' + (H - 12) + '" text-anchor="middle" font-size="10.5" fill="#a09786" font-family="Inter, sans-serif">内圈到外圈：0 → 3 分（每领域 3 题）</text>';
+  svg += '</svg>';
+
+  if (!diag) {
+    radarArea.innerHTML = '<div class="empty">还没有诊断数据。先去 <a href="../diagnostic/index.html">诊断页</a> 做一次（约 40 分钟），回来这里就会有一张地形图。</div>';
+  } else {
+    var weak = DOMAINS.filter(function (d) { return (diag.scores[d.id] || 0) <= 1; });
+    var strong = DOMAINS.filter(function (d) { return (diag.scores[d.id] || 0) === 3; });
+    radarArea.innerHTML =
+      '<div class="radar-wrap">' + svg +
+      '<div class="legend">' +
+        '<div><span class="sw" style="background:#2f4b8f"></span>你的得分（' + diag.date + '）</div>' +
+        '<div style="margin-top:.7rem"><b>断点/薄弱：</b>' + (weak.length ? weak.map(function (d) { return d.name + '（' + (diag.scores[d.id] || 0) + '/3）'; }).join('、') : '无') + '</div>' +
+        '<div style="margin-top:.5rem"><b>完好：</b>' + (strong.length ? strong.map(function (d) { return d.name; }).join('、') : '无') + '</div>' +
+        '<div style="margin-top:1rem;color:var(--muted);font-size:.75rem;line-height:1.7">重做诊断会覆盖这张图。<br>想留下对比，先把数字抄进学习日志。</div>' +
+      '</div></div>';
+  }
+
+  /* ---------- 单元卡片 ---------- */
+  var unitArea = document.getElementById('unit-area');
+  var groups = window.MATH_COURSE || [];
+  var html = '';
+  groups.forEach(function (g) {
+    var us = g.items.filter(function (it) { return /^u\d+$/.test(it.id); });
+    if (!us.length) return;
+    html += '<h3>' + g.group + '</h3><div class="unit-grid">';
+    us.forEach(function (u) {
+      var cls = 'unit-card' + (done[u.id] ? ' done' : '') + (u.soon ? ' soon' : '');
+      var inner = '<div class="u">' + (u.tag.length < 10 ? (u.tag.length === 1 ? '0' + u.tag : u.tag) : u.tag) + ' · ' + (done[u.id] ? '已完成' : (u.soon ? '待解锁' : '未开始')) + '</div>' +
+                  '<div class="t">' + u.title + '</div>' +
+                  '<div class="m"><span>自测 ' + (quiz[u.id] || 0) + ' 题</span><span>' + (done[u.id] ? '✓' : '') + '</span></div>';
+      html += '<div class="' + cls + '">' + (u.soon ? inner : '<a href="../' + u.file + '">' + inner + '</a>') + '</div>';
+    });
+    html += '</div>';
+  });
+  unitArea.innerHTML = html || '<div class="empty">目录没有加载成功（检查 course.js 是否被引用）。</div>';
+
+  /* ---------- 下一步 ---------- */
+  var nextArea = document.getElementById('next-area');
+  var next = units.filter(function (u) { return !u.soon && !done[u.id]; })[0];
+  if (!next) {
+    nextArea.innerHTML = '<div class="nextbox"><div class="k">全部完成</div><p style="margin:.4rem 0 0">所有单元都标了已完成。<strong>现在该做的是回头</strong>：打开 <a href="../docs/log.html">学习日志</a>，把所有 C 组题重做一遍；打开 <a href="../docs/cheatsheet.html">速查表</a>，盖住右半边，自己把每个公式的"什么时候用"说出来。</p></div>';
+  } else {
+    var stage = '';
+    groups.forEach(function (g) { if (g.items.some(function (it) { return it.id === next.id; })) stage = g.group.split('·')[1] || ''; });
+    nextArea.innerHTML = '<div class="nextbox"><div class="k">下一个单元</div>' +
+      '<p style="margin:.4rem 0 .2rem"><b>' + next.title + '</b>　<span style="color:var(--muted);font-size:.85rem">' + (stage.trim() || '') + '</span></p>' +
+      '<p style="margin:.3rem 0 0;font-size:.9rem">顺序不用硬守。如果诊断里"线性代数"是断点，直接跳到 u07 也完全可以——u02 的映射与 u03 的极限会在那里被反复用到，缺什么再回来补。</p>' +
+      '<p style="margin:.7rem 0 0"><a href="../' + next.file + '" style="font-family:var(--sans);font-size:.8rem">开始 →</a></p></div>';
+  }
+
+  document.getElementById('reset').addEventListener('click', function () {
+    if (!confirm('确定清空「已完成」「自测」「诊断」三类记录吗？此操作不可撤销。')) return;
+    ['math-atelier-progress', 'math-atelier-quiz', 'math-atelier-diagnostic'].forEach(function (k) {
+      try { localStorage.removeItem(k); } catch (e) {}
+    });
+    location.reload();
+  });
+})();
+</script>
+</body>
+</html>

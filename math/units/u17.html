@@ -1,0 +1,1581 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>数值方法与计算思维 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u17" data-root="../">
+
+<p class="kicker">第三阶段 · 数值与计算 · 第 17 单元</p>
+<h1>数值方法与计算思维</h1>
+<p class="lede">你在标定工具里写下 <code>if (0.1 + 0.2 == 0.3)</code>，这个条件永远为假。换到定点 ECU，把同样的比较写成整数形式，它也永远为假——但差的原因完全不同。数学里的那个等号从来没有在机器里成立过，可我们每天都在用它算喷油量、算车速、算扭矩。本单元要回答的不是"怎么近似"，而是一个更硬的问题：<strong>既然每一步都在错，凭什么还敢用这些结果？</strong></p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">开场：三个 0.3</a></li>
+    <li><a href="#s2">IEEE 754：间距从哪里来</a></li>
+    <li><a href="#s3">两类误差：截断与舍入</a></li>
+    <li><a href="#s4">误差传播与条件数</a></li>
+    <li><a href="#s5">求根 I：二分法，用区间换确定性</a></li>
+    <li><a href="#s6">求根 II：牛顿法与二次收敛</a></li>
+    <li><a href="#s7">求根 III：割线法与方法对比</a></li>
+    <li><a href="#s8">线性方程组：消元与主元</a></li>
+    <li><a href="#s9">LU 分解：为什么不该求逆</a></li>
+    <li><a href="#s10">QR 与最小二乘的数值解法</a></li>
+    <li><a href="#s11">插值：拉格朗日与龙格现象</a></li>
+    <li><a href="#s12">数值积分：误差阶的算术</a></li>
+    <li><a href="#s13">数值微分：为什么它不稳定</a></li>
+    <li><a href="#s14">迭代、收敛与停止准则</a></li>
+    <li><a href="#s15">工程现场：定点、查表、反解与少做除法</a></li>
+    <li><a href="#s16">LAB：用 numpy 看见误差</a></li>
+    <li><a href="#s17">习题</a></li>
+    <li><a href="#s18">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>开场：三个 0.3</h2>
+
+<p>先把同一个数在三个世界里写出来：</p>
+
+<table style="max-width:52rem">
+  <thead><tr><th style="width:22%">世界</th><th style="width:34%">$0.1+0.2$ 的结果</th><th>与 $0.3$ 的差</th></tr></thead>
+  <tbody>
+    <tr><td>数学</td><td>$0.3$，精确等于</td><td>$0$</td></tr>
+    <tr><td>IEEE 754 双精度（PC、Simulink、Python）</td><td><code>0.30000000000000004</code></td><td>$5.55\times10^{-17}$，恰好 1 个 ulp</td></tr>
+    <tr><td>16 位定点 Q15（很多 ECU 的算法）</td><td><code>9831/32768</code> $=0.3000183105$</td><td>$3.05\times10^{-5}$，恰好 1 个 LSB</td></tr>
+  </tbody>
+</table>
+
+<p>三个结果，三个不同的差。浮点那一行差 $5.55\times10^{-17}$，是 $2^{-54}$——0.3 所在区间 $[0.25,0.5)$ 内两个相邻浮点数之间的距离。定点那一行差 $3.05\times10^{-5}$，是 $2^{-15}$——Q15 的最小刻度。数学那一行差 $0$。</p>
+
+<p>现在做一个工程师最本能的反应：哪一个"错得最少"，就用哪一个？这个反应本身就是本单元要拆掉的东西。<strong>数值方法里没有"错得最少"，只有"错得可控"。</strong>三个结果都可以用，因为它们各自的误差都有<strong>事先能算出的界</strong>：浮点的界是 $|x|\cdot2^{-53}$（略小于 1 ulp 的一半），定点的界是半个 LSB，数学的界是 $0$。而如果有一天你写了一段代码，它给出的结果误差<em>没有任何上界</em>——那它无论输出什么漂亮数字，都是不可用的。</p>
+
+<p>这就是"计算思维"与"会算"的分界线。会算，是知道 $x_{k+1}=x_k-f(x_k)/f'(x_k)$；计算思维，是能事先说出：从哪个初值保证收敛、几步收敛、每步损失多少位、何时该停、停下来的答案最多错多少。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>有限精度下的算术，不是"真算术的劣化版"，而是<strong>另一套有自己定理的算术</strong>。它有加法不满足结合律，有 $\varepsilon$ 这样一个"最小的相对刻度"，有"每一步最多错半个 ulp"的严格保证；它有算法的稳定性，有问题的条件数，有"这个答案最多错多少"的可证明上界。</p>
+  <p>所以本单元的每个算法，我们都会带着三个问题看它：<strong>它凭什么收敛？它收得多快？它的误差界是多少？</strong> 一个回答不了第三问的算法，在汽车控制器里是不能上线的——因为你没法给功能安全论证写"够准"。</p>
+</div>
+
+<h3>先看一个你很可能遇到的现场</h3>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一个"偶发"的比较失败</div>
+  <p>某 HMI 里有一段逻辑：当车速传感器积分出的里程达到 100.0 km 时，弹出保养提示。测试在台架上跑了一周，提示一次也没弹出来。日志里里程一直是 <code>100.00000000000001</code> 之类的值，比较条件 <code>== 100.0</code> 永远不成立。</p>
+  <p>这不是段子。只要里程是由浮点累加得到的，落到 100 这个数上的概率就近似为零——它落在某个浮点格点上，而这个格点几乎肯定<strong>不等于</strong> 100 这个格点。修法有三种，代价不同：</p>
+  <p>① <strong>改比较方式</strong>：用 <code>fabs(mileage - 100.0) &lt; 0.01</code>。一行代码，但引入了"绝对容差"，里程很小时相对精度就浪费了。</p>
+  <p>② <strong>改类型</strong>：里程用 32 位整数累计"厘米"，只在显示时除以 $10^5$。整数加法没有误差，这是车厂里最常见的做法。</p>
+  <p>③ <strong>改结构</strong>：阈值判断不放在累加变量上，而放在一个由事件触发的状态机里——累计量只用于显示，触发由"跨过阈值"的差分符号决定。</p>
+  <p>三种修法背后是同一个认识：<strong>浮点数不是实数，它是一组离散格点；判断"相等"在这组格点上没有意义。</strong>这一节之后你会知道，这些格点的间距怎么算、在哪里变大、为什么在 100 附近是 $1.4\times10^{-14}$。</p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>IEEE 754：间距从哪里来</h2>
+
+<p>浮点数的想法和科学计数法完全一样：把一个数写成"尾数 $\times$ 2 的幂"。$1234.5$ 写成 $1.2055664\times2^{10}$。尾数只保留小数点后固定的位数，指数单独存。这样，<strong>无论数多大，相对精度都是同一个常数</strong>——这就是浮点的好处，也是它所有麻烦的来源。</p>
+
+<div class="theorem">
+  <div class="head">定义 · IEEE 754 双精度浮点数 <em>FLOATING POINT</em></div>
+  <p>一个 64 位双精度浮点数由三段组成：$1$ 位符号 $s$、$11$ 位偏置指数 $e$、$52$ 位小数域 $m$。当 $1\le e\le 2046$（正规数）时，它表示</p>
+  <script type="text/x-tex" data-display="1">x=(-1)^{s}\left(1+\frac{m}{2^{52}}\right)2^{\,e-1023},\qquad m\in\{0,1,\dots,2^{52}-1\}.</script>
+  <p>关键在括号里：那个 $1$ 是"隐含的"最高位，不存进内存。所以双精度有 $53$ 位有效二进制数字，而内存里只用 52 位存它们。</p>
+  <p>由此定义两个数。相邻两个可表示浮点数之间的距离叫 <strong>ulp</strong>（unit in the last place）：</p>
+  <script type="text/x-tex" data-display="1">\operatorname{ulp}(x)=2^{\lfloor\log_2|x|\rfloor-52}.</script>
+  <p>在 $1$ 附近的这个间距叫<strong>机器精度</strong>（machine epsilon）$\varepsilon$：</p>
+  <script type="text/x-tex" data-display="1">\varepsilon=2^{-52}\approx2.220446049250313\times10^{-16}.</script>
+  <p>四舍五入到最近的可表示数，保证相对误差不超过 $\varepsilon/2$，即</p>
+  <script type="text/x-tex" data-display="1">\left|\operatorname{fl}(x)-x\right|\le\frac{\varepsilon}{2}|x|\quad(\text{不溢出、不下溢时}).</script>
+  <p>单精度是 $1+8+23$ 位，$\varepsilon=2^{-23}\approx1.19\times10^{-7}$。</p>
+</div>
+
+<p>这个定义里有三处需要较真。</p>
+
+<p><strong>第一，$\varepsilon$ 不是"机器能表示的最小数"。</strong>那个数小得多（正规数下限 $2.2\times10^{-308}$）。$\varepsilon$ 说的是<strong>相对分辨力</strong>：$1$ 与旁边那个数的距离。混淆二者会导致"我的数很小所以精度很高"这种致命错觉——数小，ulp 也小，但<em>相对</em>精度永远是 $10^{-16}$ 量级。</p>
+
+<p><strong>第二，间距随指数增长。</strong>$x$ 每翻一倍，ulp 就翻一倍。下表是实际算出来的（<code>np.spacing</code>）：</p>
+
+<table style="max-width:44rem">
+  <thead><tr><th class="num">$x$</th><th class="num">$\operatorname{ulp}(x)$</th><th class="num">$=2$ 的几次方</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$1$</td><td class="num">$2.220\times10^{-16}$</td><td class="num">$2^{-52}$</td><td>机器精度 $\varepsilon$</td></tr>
+    <tr><td class="num">$2$</td><td class="num">$4.441\times10^{-16}$</td><td class="num">$2^{-51}$</td><td>翻倍了</td></tr>
+    <tr><td class="num">$1024$</td><td class="num">$2.274\times10^{-13}$</td><td class="num">$2^{-42}$</td><td>$10$ 个 2 的幂次之后</td></tr>
+    <tr><td class="num">$10^{6}$</td><td class="num">$1.164\times10^{-10}$</td><td class="num">$2^{-33}$</td><td>百万量级的计数器，最小步长 $10^{-10}$</td></tr>
+    <tr><td class="num">$10^{16}$</td><td class="num">$2.0$</td><td class="num">$2^{1}$</td><td><strong>间距已经是 2</strong>，奇数全没了</td></tr>
+  </tbody>
+</table>
+
+<p>最后一行是整个单元的引信：在 $10^{16}$ 附近，可表示的浮点数只有偶数，$10^{16}+1$ 根本不存在，它会被四舍五入到 $10^{16}$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(10^{16}+1)-10^{16}=0,\qquad \text{而}\quad (10^{15}+1)-10^{15}=1.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>同一个运算，在 $10^{15}$ 上还好用，在 $10^{16}$ 上就没了。这不是精度"变差"，是<strong>分辨率被指数吃掉了</strong>。工程上这叫作"大数吃小数"（swamping）：一个巨大的累加值加上一个微小的增量，增量小于半个 ulp 时就整个消失。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[1,16], "y":[-16.1,-14.2], "w":540, "h":360, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"log10 ulp(x)",
+  "title":"可表示浮点数的间距：每跨过一个 2 的幂，间距翻倍（纵轴为 log10）",
+  "series":[
+    {"fn":"(floor(log(x)/log(2))-52)*log(2)/log(10)", "color":"indigo", "width":2.6, "steps":900},
+    {"seg":[[1,-15.6536],[16,-15.6536]], "color":"muted", "dash":1, "width":1.2},
+    {"text":[1.2,-15.45,"ulp(1) = 2^-52 ≈ 2.22e-16"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[15.8,-14.35,"每个台阶 ×2：16 处是 2^-48"], "color":"crimson", "size":10.5, "anchor":"end"},
+    {"points":[[1,-15.6536],[2,-15.3525],[4,-15.0515],[8,-14.7505]], "mark":"dot", "color":"gold", "size":3.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是 $x$，纵轴是 $\log_{10}\operatorname{ulp}(x)$。曲线是一条<strong>台阶</strong>：在 $[1,2)$、$[2,4)$、$[4,8)$、$[8,16)$ 上各是一段水平线，每上一个台阶，ulp 就乘 $2$（在 log10 下抬高 $0.301$）。</p>
+    <p>所以"浮点数在数轴上均匀分布"是错的：它们在每个 $[2^k,2^{k+1})$ 内均匀，但区间越靠右，格点越稀。<strong>相对</strong>间距才是不变的，等于 $\varepsilon$ 的若干分之一。</p>
+    <p>工程含义：如果你在 1 附近做差，分辨力是 $2\times10^{-16}$；在 $10^6$ 附近做差，分辨力退化到 $10^{-10}$，四位有效数字就这么没了。同一个变量，随着它的值长大，它自己会变"粗"。</p>
+  </div>
+</div>
+
+<h3>现在算清 $0.1+0.2$</h3>
+
+<p>为什么 $0.1+0.2$ 会得到 $0.30000000000000004$？两步。</p>
+
+<p><strong>第一步：$0.1$ 和 $0.2$ 本身就存不准。</strong>十进制小数 $0.1$ 要写成二进制循环小数 $0.0001100110011\ldots_2$，52 位小数域装不下，必须截断加舍入。双精度里存的 $0.1$ 精确值是</p>
+
+<script type="text/x-tex" data-display="1">0.1000000000000000055511151231257827021181583404541015625,</script>
+
+<p>比真值<em>大</em>了 $5.55\times10^{-18}$；它的十六进制表示是 <code>0x1.999999999999ap-4</code>。$0.2$ 同理，比真值大了约 $1.11\times10^{-17}$。</p>
+
+<p><strong>第二步：两个"略大"的数相加，结果落在哪个格点。</strong>写成同分母就一目了然：$0.1$ 存成 $3602879701896397/2^{55}$，$0.2$ 存成 $7205759403792794/2^{55}$，和是 $10808639105689191/2^{55}$；而存下来的 $0.3$ 是 $10808639105689190/2^{55}$。差恰好是 $2^{-55}$，也就是<strong>半个 ulp</strong>——和落在两格点<strong>正中间</strong>。中点没有更近的一侧，规则是"取偶"：保留尾数末位为 $0$ 的那个。$0.3$ 是 <code>0x1.3333333333333p-2</code>（末位 1，奇），上一格是 <code>0x1.3333333333334p-2</code>（末位 0，偶），于是进位：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{fl}(0.1)+\operatorname{fl}(0.2)=0.30000000000000004=0.3+2^{-54}.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>记住这个结构：<strong>输入各有 $10^{-17}$ 量级的表示误差，相加后恰好落在中点，取偶规则把结果推上一格。</strong>这不是"算错了"，是四舍五入按规矩办事：每次运算都取最近的可表示数，并列时取偶。</p>
+
+<p>而 $0.1+0.2$ 的误差会不会继续长？取决于你拿它干什么：做一次加法错 1 ulp，做 $10^{6}$ 次加法可能错到 0.96%（第 16 节 LAB 会跑出这个数）。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>六个真实出现过的浮点误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"$0.1+0.2\ne0.3$ 是编译器的 bug。"</strong>不是。换成任何符合 IEEE 754 的平台，结果都一样。这是规范要求的行为。</li>
+    <li><strong>"$\varepsilon$ 是最小的正数。"</strong>$\varepsilon$ 是 $1$ 附近的间距；最小正规数是 $2.2\times10^{-308}$，差 292 个数量级。</li>
+    <li><strong>"用 float 只是精度低一点，范围一样。"</strong>float 的指数只有 8 位，上限 $3.4\times10^{38}$，下限 $1.2\times10^{-38}$。一个中间结果过 $10^{38}$ 就直接变 <code>inf</code>，这不是"精度低一点"，是整条链路报废。</li>
+    <li><strong>"浮点数可以用 <code>==</code> 比较。"</strong>只有在"两个值经过完全相同的一串运算得到"时才有意义。任何一次不同的运算顺序都会打散它。</li>
+    <li><strong>"<code>x/0</code> 会让 ECU 复位。"</strong>IEEE 754 里 $1/0=+\infty$、$0/0=\mathrm{NaN}$，都不触发异常。真正的危险是 $\mathrm{NaN}$ <strong>会传染</strong>：与它相关的比较全为假，包括 <code>NaN == NaN</code>，所以只能写 <code>x != x</code>。</li>
+    <li><strong>"误差会随机抵消，多算几步就准了。"</strong>会抵消的是<em>无偏</em>的舍入误差，增长像 $\sqrt{n}$；但还有<em>有偏</em>的误差（截断、累加、系数量化），它像 $n$ 一样线性增长。第 15 节的定点积分器就是后者。</li>
+  </ol>
+</div>
+
+<h2 id="s3"><span class="num">3</span>两类误差：截断与舍入</h2>
+
+<p>数值计算里的误差只有两个来源，认清它们就认清了全部。</p>
+
+<p><strong>截断误差</strong>（truncation error）来自"用有限代替无限"。你用泰勒多项式的前三项代替 $e^x$，丢掉的那些项就是截断误差。它<em>不是机器造成的</em>，它是你选的数学模型造成的；即使有一台无限精度的计算机，它仍然存在。</p>
+
+<p><strong>舍入误差</strong>（rounding error）来自"每一步只能存 53 位"。它是机器造成的，即使你的公式完全精确，它仍然存在。</p>
+
+<p>这两类误差的<strong>方向相反</strong>，这是本单元最重要的一个结构性事实：</p>
+
+<ul>
+  <li>想把截断误差压小，就要把步长 $h$ 缩小（泰勒项更多、差分步更小、网格更密）。截断误差随 $h$ 的某个幂次下降。</li>
+  <li>但 $h$ 一缩小，舍入误差就上升——因为你要算两个几乎相等的数之差，而它们的表示误差是固定的绝对量。"两个接近的数相减"会把<strong>绝对</strong>误差保留、把<strong>相对</strong>误差放大。</li>
+</ul>
+
+<p>所以总误差对 $h$ 的曲线是一条 <strong>U 形</strong>：左边被截断误差主导，右边被舍入误差主导，中间有一个最优步长。第 13 节会把它画出来，那个谷底就是数值方法最诚实的自画像。</p>
+
+<h3>相消：有效数字是怎么凭空消失的</h3>
+
+<p>看一个不起眼的式子。设 $a=10^{7}$，算</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sqrt{a^{2}+1}-a.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>数学上它约等于 $1/(2a)=5\times10^{-8}$。机器上会得到什么？$a^{2}+1=10^{14}+1$ 在双精度里能不能和 $10^{14}$ 区分开？能——ulp$(10^{14})=0.0156$，所以 $+1$ 还在。但开方之后：$\sqrt{10^{14}+1}\approx10^{7}+5\times10^{-8}$，而这个数在 $10^{7}$ 附近的 ulp 是 $1.86\times10^{-9}$，所以那 $5\times10^{-8}$ 只留下了约 27 个格点的信息。再减去 $10^{7}$，你得到的是两个大数的差，前面所有高位全部抵消。</p>
+
+<p>实测：</p>
+
+<pre><code>&gt;&gt;&gt; a = 1e7
+&gt;&gt;&gt; math.sqrt(a*a + 1) - a
+5.029141902923584e-08
+&gt;&gt;&gt; 1/(math.sqrt(a*a+1) + a)     # 等价但稳定的写法
+4.999999999999987e-08
+</code></pre>
+
+<p>第一个结果的相对误差是 $5.8\times10^{-3}$——<strong>16 位有效数字只剩 2 位多</strong>。第二个写法只把分子有理化了一下：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sqrt{a^{2}+1}-a=\frac{1}{\sqrt{a^{2}+1}+a},</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>右边没有相减，所以不丢位。这不是"技巧"，这是<strong>同一个函数的两条计算路径，一条稳、一条不稳</strong>。数学上两者恒等；数值上一条能用，一条不能用。整个单元反复出现的就是这句话。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>两条路径，一个答案，两种命运</div>
+  <p>上面这个例子值得单独记住，因为它是本单元的缩影：<strong>"数学等价"与"数值等价"是两件事。</strong></p>
+  <p>数学关心的是"这个表达式等于什么"，数值关心的是"按这个运算顺序、用这套浮点数算，误差被放大了多少"。同一个值的两种恒等变形，可以有天差地别的数值表现：$(1-\cos x)/x^{2}$ 在 $x$ 很小时只剩噪声，而 $2\sin^{2}(x/2)/x^{2}$ 稳如泰山；$x^{2}-y^{2}$ 在 $x\approx y$ 时全毁，而 $(x-y)(x+y)$ 没事。</p>
+  <p>所以写代码时，<strong>写哪个式子是一个数学决定，也是一个数值决定</strong>。这两件事不能分开考虑。</p>
+</div>
+
+<p>最后给"有效数字"一个可操作的定义，后面反复要用：</p>
+
+<div class="theorem">
+  <div class="head">定义 · 绝对误差、相对误差、有效数字 <em>ACCURACY</em></div>
+  <p>设 $\hat x$ 是精确值 $x$ 的近似。称 $|\hat x-x|$ 为<strong>绝对误差</strong>，$|\hat x-x|/|x|$（$x\ne0$）为<strong>相对误差</strong>。</p>
+  <p>若相对误差不超过 $0.5\times10^{-p}$，就说 $\hat x$ 有 $p$ 位<strong>有效数字</strong>（decimal significant digits）。对双精度，$p\approx15.95$；对单精度，$p\approx7.2$。</p>
+  <p>一个粗糙但好用的换算法则：<strong>相对误差每放大 10 倍，就丢 1 位有效数字；放大 $10^{k}$ 倍，丢 $k$ 位。</strong> 若某算法把误差放大了 $\kappa$ 倍，就丢了约 $\log_{10}\kappa$ 位。</p>
+</div>
+
+<p>有了这把尺子，前面那句"16 位只剩 2 位"就有据可依：相对误差 $5.8\times10^{-3}$ 对应 $p\approx2.2$ 位。</p>
+
+<h2 id="s4"><span class="num">4</span>误差传播与条件数</h2>
+
+<p>误差不是"有一次算错了"，而是<strong>会流动、会被放大</strong>的东西。这一节要建立两个概念，它们是整个数值分析的地基，而且经常被混为一谈：</p>
+
+<ul>
+  <li><strong>问题的条件数</strong>（condition number）：问题本身有多敏感。它跟你用什么算法<em>无关</em>，只跟问题有关。它由数学决定，你改不了。</li>
+  <li><strong>算法的稳定性</strong>（stability）：这个算法会不会额外放大误差。它跟算法<em>有关</em>。它由你决定。</li>
+</ul>
+
+<p>两者的组合决定成败，四种情形都真实存在：良态问题 + 稳定算法（皆大欢喜）、良态问题 + 不稳定算法（本来能算对，被你写坏了）、病态问题 + 稳定算法（算法只保证自己没添乱，答案仍不可信）、病态问题 + 不稳定算法（没救）。</p>
+
+<h3>函数层面的条件数</h3>
+
+<p>设 $y=f(x)$，输入有扰动 $\Delta x$，输出就有扰动 $\Delta y\approx f'(x)\Delta x$。比较相对误差：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{|\Delta y|}{|y|}\approx\left|\frac{x\,f'(x)}{f(x)}\right|\cdot\frac{|\Delta x|}{|x|}
+\qquad\Longrightarrow\qquad
+\kappa_f(x)=\left|\frac{x\,f'(x)}{f(x)}\right|.</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>$\kappa_f$ 就叫 $f$ 在 $x$ 处的<strong>相对条件数</strong>。它是一句大实话的精确版本：<strong>相对误差被乘上 $\kappa_f$ 倍。</strong></p>
+
+<p>三个例子把它变成直觉：</p>
+
+<ul>
+  <li>$f(x)=x^{p}$：$\kappa=|p|$。平方（$p=2$）把输入的相对误差放大一倍；开方（$p=1/2$）把它缩小一半。<strong>开方是"变准"的运算</strong>——这就是为什么工程上常把乘法换成对数或开方来做数值稳定化。</li>
+  <li>$f(x)=\ln x$：$\kappa=1/|\ln x|$。当 $x\to1$ 时 $\ln x\to0$ 而 $\kappa\to\infty$。<strong>在 1 附近取对数，是病态的</strong>，因为输出接近零，相对误差的分母趋零。</li>
+  <li>$f(x)=\sqrt{a^{2}+1}-a$：$a$ 很大时 $\kappa$ 极大，因为输出是两个大数之差、接近零。这就是相消误差的条件数解释。</li>
+</ul>
+
+<p>由此可见，"相消"不是一种错误，而是一种<strong>条件数很高的运算</strong>。减法的绝对误差不放大（这是它的好处），但结果本身很小，所以相对误差被放大。工程上的对策不是"避免减法"，而是<strong>避免让减法的结果接近零</strong>：重排公式、换坐标系、先中心化。</p>
+
+<h3>线性系统的条件数：$A$ 的"放大倍数"</h3>
+
+<p>解 $A\mathbf{x}=\mathbf{b}$，如果 $\mathbf{b}$ 有一个小扰动 $\Delta\mathbf{b}$，解就变成 $\mathbf{x}+\Delta\mathbf{x}$，其中 $A\,\Delta\mathbf{x}=\Delta\mathbf{b}$。两边的"最大放大倍数"之比正好是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\kappa(A)=\|A\|\,\|A^{-1}\|=\frac{\sigma_{\max}(A)}{\sigma_{\min}(A)},</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>这个量在第 8 单元已经出现过（第 10 节），当时的形式是"$\kappa$ 告诉你答案值得信几位"。现在把它放进误差传播的框架里，结论更锋利：</p>
+
+<div class="theorem">
+  <div class="head">定理 · 线性系统的误差放大 <em>CONDITION NUMBER</em></div>
+  <p>设 $A$ 可逆，$A\mathbf{x}=\mathbf{b}$，$A(\mathbf{x}+\Delta\mathbf{x})=\mathbf{b}+\Delta\mathbf{b}$。则</p>
+  <script type="text/x-tex" data-display="1">\frac{\|\Delta\mathbf{x}\|}{\|\mathbf{x}\|}\le\kappa(A)\,\frac{\|\Delta\mathbf{b}\|}{\|\mathbf{b}\|},</script>
+  <p>而且存在某个 $\mathbf{b}$ 使等号成立。若 $A$ 本身也有扰动 $\Delta A$，则</p>
+  <script type="text/x-tex" data-display="1">\frac{\|\Delta\mathbf{x}\|}{\|\mathbf{x}\|}\le\frac{\kappa(A)}{1-\kappa(A)\|\Delta A\|/\|A\|}
+  \left(\frac{\|\Delta A\|}{\|A\|}+\frac{\|\Delta\mathbf{b}\|}{\|\mathbf{b}\|}\right).</script>
+  <p>工程读法：$\kappa(A)\approx10^{k}$ 就意味着<strong>大约丢 $k$ 位有效数字</strong>。$\kappa$ 越大，扰动被放大得越凶，直到把答案彻底淹没。</p>
+</div>
+
+<p>看一个能用手算完的例子。取</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\begin{bmatrix}1 & 1\\ 1 & 1+10^{-6}\end{bmatrix},\qquad
+\mathbf{b}=\begin{bmatrix}2\\ 2\end{bmatrix}
+\quad\Longrightarrow\quad
+\mathbf{x}=\begin{bmatrix}2\\ 0\end{bmatrix}.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>这两行几乎平行（$A$ 的两个行向量夹角约 $10^{-6}$ 弧度），$\kappa(A)\approx4\times10^{6}$。现在把 $\mathbf{b}$ 的第一个分量改动 $10^{-8}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{b}'=\begin{bmatrix}2+10^{-8}\\ 2\end{bmatrix}
+\quad\Longrightarrow\quad
+\mathbf{x}'=\begin{bmatrix}2.01\\ -0.01\end{bmatrix}.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>输入变了 $3.5\times10^{-9}$（相对），输出变了 $7.1\times10^{-3}$（相对）——放大 $2\times10^{6}$ 倍，正好是 $\kappa/2$ 的量级。$10^{-8}$ 的扰动，在答案里变成了 $0.01$ 的偏差。<strong>这跟算法无关：哪怕你用无限精度算术，这个方程组的解也是"2 与 0"还是"2.01 与 -0.01"取决于 $\mathbf{b}$ 的第 9 位有效数字。</strong> 这就是病态的意思。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.35,1.35], "y":[-1.15,1.15], "w":520, "h":400, "grid":1, "legend":0,
+  "xlabel":"输出方向 1", "ylabel":"输出方向 2",
+  "title":"κ = 100：0.01 的输入误差被拉成 1 的输出误差",
+  "series":[
+    {"param":["1.0*cos(t)","0.01*sin(t)",0,6.2832], "color":"crimson", "width":2.6},
+    {"param":["0.01*cos(t)","0.01*sin(t)",0,6.2832], "color":"indigo", "width":2.2},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":3},
+    {"arrow":[0,0,1,0], "color":"gold", "width":2},
+    {"arrow":[0,0,0,0.13], "color":"gold", "width":2},
+    {"seg":[[-1.2,0],[1.2,0]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[0,-1.0],[0,1.0]], "color":"muted", "dash":1, "width":1},
+    {"text":[-0.02,0.18,"0.01（短半轴，放大画）"], "color":"gold", "size":10.5, "anchor":"end"},
+    {"text":[0.55,0.14,"κδ = 1（长半轴）"], "color":"gold", "size":11, "anchor":"middle"},
+    {"text":[-0.62,-0.62,"输入：半径 δ 的圆"], "color":"indigo", "size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">蓝色小圆是"所有可能的输入扰动"——每个方向的相对误差都一样大，半径 $\delta=0.01$。红色椭圆是这些扰动经过 $A$ 之后在解空间里的样子。</p>
+    <p>$A$ 在两个方向上的伸缩比是 $100:1$，所以圆被拉成了长条：<strong>沿长轴方向的扰动被放大 100 倍，沿短轴方向的几乎不动</strong>。条件数 $\kappa=100$ 就是这两个半轴之比。</p>
+    <p>最坏情况永远沿长轴：一个 $1\%$ 的输入扰动，可以产生 $100\%$ 的输出误差。所以在病态问题里，"最坏情况"不是理论上的恐吓，而是你换一个 $\mathbf{b}$ 就会撞上的现实。</p>
+  </div>
+</div>
+
+<h3>求根本身的条件数</h3>
+
+<p>求根问题也有条件数，而且它解释了一个很多人踩过的坑。设 $r$ 是 $f$ 的单根，把 $f$ 扰动成 $f+\delta g$，新根 $r+\Delta r$ 满足 $f(r+\Delta r)+\delta g(r+\Delta r)=0$。一阶展开：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">0=f(r)+f'(r)\Delta r+\delta g(r)+\cdots
+\quad\Longrightarrow\quad
+\Delta r\approx-\frac{\delta\,g(r)}{f'(r)}.</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>所以根的条件数是 $1/|f'(r)|$：<strong>$f$ 在根处的斜率越小，根越敏感</strong>。而重根（$f'(r)=0$）的条件数是无穷大——数学上重根对扰动是"开平方根"敏感的。</p>
+
+<p>实测两组数字，$\delta$ 都是函数的常数项扰动：</p>
+
+<table style="max-width:48rem">
+  <thead><tr><th style="width:26%">方程</th><th class="num">扰动 $\delta$</th><th class="num">根移动</th><th>性质</th></tr></thead>
+  <tbody>
+    <tr><td>$x^{2}-2=0$</td><td class="num">$10^{-8}$</td><td class="num">$3.5\times10^{-9}$</td><td>单根，$f'(\sqrt2)=2.83$，缩小了</td></tr>
+    <tr><td>$(x-1)^{2}-\delta=0$</td><td class="num">$10^{-8}$</td><td class="num">$1.0\times10^{-4}$</td><td>重根，移动量是 $\sqrt{\delta}$，放大了 $10^{4}$ 倍</td></tr>
+    <tr><td>$(x-1)^{2}-\delta=0$</td><td class="num">$10^{-6}$</td><td class="num">$1.0\times10^{-3}$</td><td>同上，$\sqrt{\delta}$ 的关系清清楚楚</td></tr>
+  </tbody>
+</table>
+
+<p>$\delta$ 放大 $100$ 倍，重根只移动 $\sqrt{100}=10$ 倍。这条 $\sqrt{\delta}$ 律是重根问题的签名：<strong>你手里的函数系数只要错 $10^{-16}$（浮点的必然），重根的位置就只可信到 $10^{-8}$——八位有效数字，一夜之间没了。</strong> 这也解释了为什么"求特征多项式的根"从来不是算特征值的正确方法（第 8 单元提过），因为特征值常常是接近重根的。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>"病态"不是"算错了"，别找算法背锅</div>
+  <p>有人发现标定矩阵解出的参数每天不一样，怀疑求解库有 bug，换了三个库（LAPACK、Eigen、自己写的高斯消元），结果几乎一样。这就是典型的<strong>把条件数问题误诊为算法问题</strong>。</p>
+  <p>诊断顺序应该是：先算 $\kappa(A)$（一条命令，<code>np.linalg.cond</code>），再算残差 $\|\mathbf{b}-A\hat{\mathbf{x}}\|$。如果 $\kappa\approx10^{10}$ 而残差很小，说明"你的算法忠实解了一个病态问题"——问题在数据本身（量纲差太大、基函数选得差、传感器几乎共线），换算法没用，得换<strong>问法</strong>：归一化、加正则化、减少参数、换一组基。</p>
+  <p>反过来，如果 $\kappa$ 不大而残差却很大，那才是算法或代码的锅。</p>
+</div>
+
+<h3>后向误差：数值分析最重要的一次视角转换</h3>
+
+<p>到这里必须引入一个概念，它让"浮点计算到底算出了什么"这个问题第一次有了干净的回答。</p>
+
+<p>我们通常关心<strong>前向误差</strong>：算出的 $\hat{\mathbf{x}}$ 与真解 $\mathbf{x}$ 差多少。Wilkinson 的洞察是：不要问这个，改问——<strong>$\hat{\mathbf{x}}$ 是哪个问题的精确解？</strong></p>
+
+<div class="theorem">
+  <div class="head">定义 · 后向误差与后向稳定 <em>BACKWARD ERROR</em></div>
+  <p>设算法对输入 $A,\mathbf{b}$ 输出 $\hat{\mathbf{x}}$。若存在扰动 $\Delta A,\Delta\mathbf{b}$ 使</p>
+  <script type="text/x-tex" data-display="1">(A+\Delta A)\,\hat{\mathbf{x}}=\mathbf{b}+\Delta\mathbf{b}</script>
+  <p>精确成立，则称 $\|\Delta A\|,\|\Delta\mathbf{b}\|$ 的（相对）大小为该结果的<strong>后向误差</strong>。若后向误差可以被 $c(n)\,\varepsilon$ 界住（$c$ 只依赖规模 $n$，与具体数据无关），就说这个算法<strong>后向稳定</strong>。此时前向误差满足</p>
+  <script type="text/x-tex" data-display="1">\frac{\|\hat{\mathbf{x}}-\mathbf{x}\|}{\|\mathbf{x}\|}\;\lesssim\;\kappa(A)\cdot c(n)\,\varepsilon.</script>
+</div>
+
+<p>这句话值得抄在本子上：<strong>稳定的算法保证"我解的是一个几乎一样的问题"；条件数决定"这个问题与原来那个问题的答案差多远"。</strong> 两者相乘才是你能给出的误差界。这也解释了为什么"算法稳定"不能救"问题病态"——你只能保证自己没添乱。</p>
+
+<p>带部分主元的高斯消元就是后向稳定的（增长因子有界时，$\|\Delta A\|\le c\,n\,\varepsilon\|A\|$）；而"先求 $A^{-1}$ 再乘 $\mathbf{b}$"也是后向稳定的，只是常数大得多、还要多做 $n$ 倍的工作。第 9 节会算这笔账。</p>
+
+<h2 id="s5"><span class="num">5</span>求根 I：二分法，用区间换确定性</h2>
+
+<p>从这一节到第 7 节讲同一个问题的三种解法：解 $f(x)=0$。这个问题在车上到处都是——反解传感器特性曲线、求点火提前角、算平衡点、找切换阈值。三种解法的性格完全不同，值得逐一认识。</p>
+
+<p>二分法（bisection）只用一个事实：<strong>连续函数在区间两端异号，中间必有零点</strong>（介值定理，第 3 单元）。于是每次把区间对半分，留下有零点的那一半。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 二分法的误差界 <em>BISECTION</em></div>
+  <p>设 $f$ 在 $[a,b]$ 上连续，$f(a)f(b)&lt;0$。取 $m_k$ 为第 $k$ 次对分后的区间中点，则存在零点 $r\in(a,b)$ 使</p>
+  <script type="text/x-tex" data-display="1">|m_k-r|\le\frac{b-a}{2^{k+1}},\qquad
+  k\ge\left\lceil\log_2\frac{b-a}{\text{tol}}\right\rceil\ \Longrightarrow\ |m_k-r|\le\text{tol}.</script>
+  <p>即误差按 $1/2$ 的比例<strong>线性</strong>下降（收敛阶 $1$，收敛率 $1/2$）：每做一步，只多得到约 $0.301$ 位十进制有效数字。</p>
+</div>
+
+<p>这个定理的价值在于它<strong>事先</strong>就告诉你要做几步，且不依赖 $f$ 的光滑性——只要连续。它是数值方法里少有的"无条件保证"。</p>
+
+<p>算一下步数。取 $[a,b]=[1,2]$，求 $\sqrt2$：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="th">要求的精度 tol</th><th class="num">需要步数 $\lceil\log_2(1/\text{tol})\rceil$</th><th class="num">实测步数</th><th class="num">最终结果</th></tr></thead>
+  <tbody>
+    <tr><td>$10^{-3}$</td><td class="num">10</td><td class="num">10</td><td class="num">$1.4150$</td></tr>
+    <tr><td>$10^{-6}$</td><td class="num">20</td><td class="num">20</td><td class="num">$1.41421366$</td></tr>
+    <tr><td>$10^{-9}$</td><td class="num">30</td><td class="num">30</td><td class="num">$1.414213562$</td></tr>
+    <tr><td>$10^{-15}$</td><td class="num">50</td><td class="num">50</td><td class="num">$1.4142135623730954$</td></tr>
+  </tbody>
+</table>
+
+<p>$10^{-15}$ 用了 50 步。50 次函数求值，换来 15 位精度——这个性价比不算好，但它是<strong>唯一带绝对保证</strong>的那个。注意步数随精度要求<strong>线性</strong>增长：想多要 3 位十进制，就要多做约 10 步。</p>
+
+<p>二分法的软肋也很明确：</p>
+
+<ul>
+  <li><strong>必须有变号区间。</strong>如果 $f$ 只有一个偶重根（$x^{2}=0$），函数在根两侧同号，二分法从原理上就找不到它。</li>
+  <li><strong>收敛慢。</strong>第 6 节的牛顿法只要 6 步就能达到同样的精度。</li>
+  <li><strong>无法利用 $f$ 的形状。</strong>它只用符号，丢掉了"斜率"这个最值钱的信息。</li>
+</ul>
+
+<h2 id="s6"><span class="num">6</span>求根 II：牛顿法与二次收敛</h2>
+
+<p>牛顿法（Newton's method）的想法只有一句：<strong>用切线代替曲线，走切线的零点。</strong></p>
+
+<p>在 $x_k$ 处作 $f$ 的切线，它的方程是 $y=f(x_k)+f'(x_k)(x-x_k)$。令 $y=0$，解出 $\tilde x$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x_{k+1}=x_k-\frac{f(x_k)}{f'(x_k)}.</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>几何上，这就是"顺着切线滑到横轴上"。下图把这个过程画了出来：从 $x_0=2$ 出发，切线落到 $1.5$，再落到 $1.4167$——每一步都跳得更近，而且最后一步几乎是"超过去"。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0.95,2.35], "y":[-1.5,4.2], "w":540, "h":400, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"f(x)",
+  "title":"牛顿法求 x² − 2 = 0：每一步走切线到横轴，落点迅速贴住 √2",
+  "series":[
+    {"fn":"x^2-2", "color":"indigo", "width":2.6},
+    {"fn":"4*x-6", "color":"crimson", "width":1.8, "dash":1, "steps":4},
+    {"fn":"3*x-4.25", "color":"crimson", "width":1.8, "dash":1, "steps":4},
+    {"points":[[2,2],[1.5,0.25],[1.4167,0]], "mark":"dot", "color":"ink", "size":4},
+    {"seg":[[1.5,0],[1.5,0.25]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[1.4167,0],[1.4167,-0.02]], "color":"muted", "dash":1, "width":1},
+    {"text":[2.06,2.32,"x₀ = 2"], "color":"ink", "size":11, "anchor":"start"},
+    {"text":[1.53,0.42,"x₁ = 1.5"], "color":"ink", "size":11, "anchor":"start"},
+    {"text":[1.44,-0.28,"x₂ = 1.4167"], "color":"ink", "size":11, "anchor":"start"},
+    {"text":[1.62,2.55,"虚线：两条切线"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[1.06,-0.2,"y = x² − 2"], "color":"indigo", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">从 $x_0=2$（函数值 $2$，离根还远）走切线到横轴，落到 $x_1=1.5$；那里函数值已经只有 $0.25$，再走切线落到 $x_2=1.4167$。$\sqrt2=1.41421356\dots$，误差从 $0.586$ 掉到 $0.086$ 再到 $0.0025$。</p>
+    <p>注意一个细节：<strong>切线越接近水平，落点跳得越远</strong>。在根附近 $f'(\sqrt2)=2.83$，切线很陡，所以落点很稳；但如果某个 $x_k$ 落在 $f'$ 接近零的地方（曲线的峰或谷附近），切线几乎是水平的，落点会飞到很远的地方——这就是牛顿法发散的方式。</p>
+    <p>也要注意：图上这两步看起来只好了 10 倍、30 倍，完全不像"二次收敛"。原因是从远处起步。牛顿法的加速效应要等进入根附近才显现，下一张图会把它画清楚。</p>
+  </div>
+</div>
+
+<h3>为什么它是"二次"的</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 牛顿法的局部二次收敛 <em>QUADRATIC CONVERGENCE</em></div>
+  <p>设 $f\in C^{2}$，$f(r)=0$，$f'(r)\ne0$。则存在 $r$ 的一个邻域，当初值 $x_0$ 落在其中时，牛顿迭代产生的序列收敛到 $r$，且存在常数 $C$ 使</p>
+  <script type="text/x-tex" data-display="1">|e_{k+1}|\le C\,|e_k|^{2},\qquad
+  e_k=x_k-r,\qquad
+  C\approx\frac{\max|f''|}{2\min|f'|}\ (\text{在 }r\text{ 附近}).</script>
+  <p>等价地说：<strong>误差的位数每步翻一倍</strong>。若某步误差是 $10^{-4}$，下一步是 $10^{-8}$，再下一步是 $10^{-16}$ 量级——三步吃完全部双精度。</p>
+  <div class="proof">
+    <p>把 $f$ 在 $x_k$ 处展开到二阶（泰勒公式，第 4 单元），在 $x=r$ 处取值。存在介于 $x_k$ 与 $r$ 之间的 $\xi_k$ 使</p>
+    <script type="text/x-tex" data-display="1">0=f(r)=f(x_k)+f'(x_k)(r-x_k)+\frac{f''(\xi_k)}{2}(r-x_k)^{2}.</script>
+    <p>注意 $r-x_k=-e_k$。两边除以 $f'(x_k)$（它非零）：</p>
+    <script type="text/x-tex" data-display="1">0=\frac{f(x_k)}{f'(x_k)}-e_k+\frac{f''(\xi_k)}{2f'(x_k)}e_k^{2}
+    \quad\Longrightarrow\quad
+    \frac{f(x_k)}{f'(x_k)}=e_k-\frac{f''(\xi_k)}{2f'(x_k)}e_k^{2}.</script>
+    <p>而迭代的定义是 $x_{k+1}=x_k-f(x_k)/f'(x_k)$，两边减去 $r$：</p>
+    <script type="text/x-tex" data-display="1">e_{k+1}=x_{k+1}-r=e_k-\frac{f(x_k)}{f'(x_k)}=\frac{f''(\xi_k)}{2f'(x_k)}\,e_k^{2}.
+    \qquad\blacksquare</script>
+    <p>这个式子不只是"证明收敛"，它还给出了<strong>误差的传播规律</strong>：误差不是被"加上某个量"，而是被<strong>平方之后再乘一个系数</strong>。这一句话解释了后面所有的现象：为什么位数翻倍、为什么 $e_k$ 小到一定程度就"突然"变得极准、为什么 $e_k$ 一旦大于 $1/C$ 就会爆炸。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这条式子还说明两件事。<strong>其一，收敛的前提是 $C|e_0|&lt;1$</strong>，否则 $|e_{k+1}|&gt;|e_k|$，越滚越大。<strong>其二，$f'(r)=0$ 时公式退化</strong>：二次收敛降为线性（$f(x)=x^{3}$ 从 $1$ 出发，每步误差乘 $2/3$，200 步才到 $10^{-36}$——能用，但慢得没道理）。</p>
+
+<h3>把收敛速度画出来</h3>
+
+<p>同一道题（$\sqrt2$），把两种方法的误差取 $\log_{10}$ 画在一起，差别一目了然：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,6], "y":[-17.2,0.7], "w":560, "h":420, "grid":1, "legend":0,
+  "xlabel":"迭代步数 k", "ylabel":"log10 |误差|",
+  "title":"误差的对数图：牛顿法是台阶式垂直下落，二分法是一条缓坡",
+  "series":[
+    {"seg":[[0,-0.38],[1,-0.38]], "color":"indigo", "width":2.6},
+    {"seg":[[1,-0.38],[1,-1.07]], "color":"indigo", "width":2.6},
+    {"seg":[[1,-1.07],[2,-1.07]], "color":"indigo", "width":2.6},
+    {"seg":[[2,-1.07],[2,-2.61]], "color":"indigo", "width":2.6},
+    {"seg":[[2,-2.61],[3,-2.61]], "color":"indigo", "width":2.6},
+    {"seg":[[3,-2.61],[3,-5.67]], "color":"indigo", "width":2.6},
+    {"seg":[[3,-5.67],[4,-5.67]], "color":"indigo", "width":2.6},
+    {"seg":[[4,-5.67],[4,-11.80]], "color":"indigo", "width":2.6},
+    {"seg":[[4,-11.80],[5,-11.80]], "color":"indigo", "width":2.6},
+    {"seg":[[5,-11.80],[5,-15.65]], "color":"indigo", "width":2.6},
+    {"seg":[[5,-15.65],[6,-15.65]], "color":"indigo", "width":2.6, "dash":1},
+    {"seg":[[0,-0.38],[5,-1.885]], "color":"muted", "dash":1, "width":1.8},
+    {"points":[[0,-0.38],[1,-1.07],[2,-2.61],[3,-5.67],[4,-11.80],[5,-15.65]], "mark":"dot", "color":"gold", "size":4},
+    {"text":[2.35,-8.6,"牛顿：每步把误差平方"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[2.35,-10.2,"位数大约翻一倍"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[2.6,-1.75,"二分：每步只多得 0.3 位"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[4.35,-16.5,"机器精度地板 2.2e-16"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">蓝线是牛顿法从 $x_0=1$ 求 $\sqrt2$ 的六步误差：$4.1\times10^{-1}\to8.6\times10^{-2}\to2.5\times10^{-3}\to2.1\times10^{-6}\to1.6\times10^{-12}\to2.2\times10^{-16}$。取 $\log_{10}$ 之后，这些数对应 $-0.38,-1.07,-2.61,-5.67,-11.8,-15.7$，而<strong>竖直段的长度每次大约翻倍</strong>：$0.7$、$1.5$、$3.1$、$6.1$、$3.9$（最后一步撞到精度地板）。</p>
+    <p>灰色虚线是二分法从同样的初始误差出发的轨迹，每步只降 $0.301$（因为误差减半）。5 步之后牛顿已经在 $10^{-12}$，二分法还在 $10^{-2}$。<strong>这就是"收敛阶"的可见形态</strong>：在 log 图上，线性收敛是一条直线，二次收敛是一条不断变陡的折线。</p>
+    <p>顺便注意那条虚线段的平台：它落在 $2.2\times10^{-16}$，也就是 $\varepsilon$ 的量级。再往下迭代也不会更好——误差已经到机器能表示的极限。第 14 节会讲，这时候<strong>该停</strong>，硬撑只会在最后一位上抖动。</p>
+  </div>
+</div>
+
+<p>从误差公式还能读出一个漂亮的验算：相邻误差的比值 $e_{k+1}/e_k^{2}$ 应该趋于常数 $f''(r)/(2f'(r))$。对 $f=x^{2}-2$，$r=\sqrt2$，这个常数是 $1/(2\sqrt2)=0.354$。实测前三步的比值是 $0.500,0.333,0.353$——迅速贴住 $0.354$。这个数字是"收敛确实在按理论走"的证据（第 17 节 B 组习题会让你自己算一遍）。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>牛顿法失败的四种方式</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>导数为零。</strong>$f'(x_k)=0$ 时公式直接除零。更常见的是 $f'(x_k)$ 很小：切线近水平，$x_{k+1}$ 飞到天外。经典反例 $f(x)=x^{1/3}$：数学上 $x_{k+1}=-2x_k$，每步把误差翻倍并变号，<strong>从任何非零初值都发散</strong>——尽管根老老实实待在那里。</li>
+    <li><strong>循环与乱跳。</strong>$f(x)=x^{2}+1$ 没有实根，从 $0.5$ 出发会得到 $0.5\to-0.75\to0.29\to-1.57\to\cdots$，在实轴上乱跳，永不收敛。没有实根的问题，牛顿法只能给你一个"看起来收敛了"的假象（步长判据误触发）。</li>
+    <li><strong>重根变成线性收敛。</strong>上一节说过，重根处 $f'(r)=0$，二次收敛退化成线性。若知道重数 $m$，可以用 $x_{k+1}=x_k-mf/f'$ 恢复二次收敛。</li>
+    <li><strong>初值太远。</strong>定理只是"局部"的：它保证存在一个邻域，没告诉你这个邻域多大。实测求 $\sqrt2$：从 $0.5$ 出发 7 步，从 $0.1$ 出发 9 步，从 $10$ 出发 8 步——这个函数很皮实；但换成 $f(x)=\arctan x$，从 $2$ 出发就会一路奔向无穷。</li>
+  </ol>
+</div>
+
+<h2 id="s7"><span class="num">7</span>求根 III：割线法与方法对比</h2>
+
+<p>牛顿法要 $f'$，而很多工程场景里导数拿不到：函数是一个黑盒（一段仿真、一张查表、一次硬件测试），或者导数本身只能差分算——那就要付出第 13 节讲的数值微分的代价。</p>
+
+<p>割线法（secant method）的应对非常直接：<strong>用差商代替导数</strong>。它记住最近两个点，用它们连成的割线代替切线：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x_{k+1}=x_k-f(x_k)\,\frac{x_k-x_{k-1}}{f(x_k)-f(x_{k-1})}.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>它每一步只需要<strong>一次</strong>新的函数求值（$f(x_{k-1})$ 上一步已经算过），也不需要导数。代价是收敛慢一点：收敛阶不是 $2$，而是黄金比</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\varphi=\frac{1+\sqrt5}{2}\approx1.618.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>也就是 $|e_{k+1}|\approx C|e_k|^{1.618}$。在 log 图上，这是一条斜率逐渐变陡的曲线，但陡得比牛顿法慢。实测求 $\sqrt2$（初值 $1,2$）：7 步到 $2.2\times10^{-16}$，误差序列是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">4.1\times10^{-1},\ 5.9\times10^{-1},\ 8.1\times10^{-2},\ 1.4\times10^{-2},\
+4.2\times10^{-4},\ 2.1\times10^{-6},\ 3.2\times10^{-10},\ 2.2\times10^{-16}.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>注意第二个数比第一个还<em>大</em>——割线法不保证单调下降，它会在前两步"试探"。但看位数：$1.09,1.85,3.38,5.67,9.50,15.65$，相邻之比 $1.70,1.83,1.68,1.68$，稳定在 $1.618$——黄金比的样子。</p>
+
+<p>三种方法放在一张表里，性格就清楚了：</p>
+
+<table style="max-width:54rem">
+  <thead><tr><th style="width:14%">方法</th><th style="width:20%">每步需要</th><th style="width:12%">收敛阶</th><th class="num">求 √2 到 1e-15</th><th style="width:16%">保证</th><th>失败方式</th></tr></thead>
+  <tbody>
+    <tr><td>二分</td><td>$f$ 一次</td><td>$1$（误差减半）</td><td class="num">50 步 / 50 次求值</td><td>只要连续就收敛</td><td>无变号区间；重根</td></tr>
+    <tr><td>牛顿</td><td>$f$ 与 $f'$ 各一次</td><td>$2$</td><td class="num">6 步 / 12 次求值</td><td>局部</td><td>$f'=0$；初值远；重根</td></tr>
+    <tr><td>割线</td><td>$f$ 一次</td><td>$1.618$</td><td class="num">7 步 / 8 次求值</td><td>局部</td><td>初值远；重根；$f$ 差商为零</td></tr>
+  </tbody>
+</table>
+
+<p>按"函数求值次数"算，割线法是最省的：8 次 vs 牛顿 12 次 vs 二分 50 次。这也是实践中常见的组合策略——</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>工程上的标准做法：先用二分圈地，再用牛顿冲刺</div>
+  <p>没有人真的只用一种方法。实际求解器（包括 LAPACK 里的、MATLAB 的 <code>fzero</code>、各种 ECU 标定工具）几乎都是混合体：</p>
+  <p><strong>第一步</strong>用二分（或扫描）把根圈在一个小区间里——这一步买的是"保证"，不需要快。二分 10 步就能把 $[1,2]$ 缩到 $10^{-3}$，成本极低。</p>
+  <p><strong>第二步</strong>在小区间里启动牛顿或割线，享受二次收敛——这一步买的是"速度"，因为初值已经在收敛域内，定理生效。</p>
+  <p><strong>第三步</strong>永远保留二分作为保险：如果牛顿一步跳出了当前括号区间（说明它想跑），就退回二分一步。这个策略叫 Brent 法，是 <code>scipy.optimize.brentq</code> 的内核；它<strong>同时拥有二分的保证和割线的速度</strong>。</p>
+  <p>这件事本身就是一条工程原则：<strong>把关卡设计成"最坏情况有保证，平均情况很快"</strong>。纯快的算法在标定台上很美，在极端工况下会翻车；纯稳的算法能过认证，但跑不动实时循环。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>线性方程组：消元与主元</h2>
+
+<p>解 $A\mathbf{x}=\mathbf{b}$ 是数值计算里最常被调用的一行代码，也是最少被检查的一行。第 7 单元教过怎么判断解存在唯一，第 8 单元教过条件数，现在要回答的是：<strong>计算机到底怎么解，以及为什么它会解错。</strong></p>
+
+<p>高斯消元（Gaussian elimination）的思路是把 $A$ 化成上三角，然后从最后一行往回代。化成上三角的过程，就是用第 $k$ 行去消掉下面各行第 $k$ 列的元素：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m_{ik}=\frac{a_{ik}^{(k)}}{a_{kk}^{(k)}},\qquad
+\text{第 }i\text{ 行}\;\leftarrow\;\text{第 }i\text{ 行}-m_{ik}\times\text{第 }k\text{ 行},\qquad i=k+1,\dots,n.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>做完之后回代：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x_i=\frac{1}{a_{ii}}\left(b_i-\sum_{j=i+1}^{n}a_{ij}x_j\right),\qquad i=n,n-1,\dots,1.</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>工作量可以直接数出来：消元阶段大约 $\sum_{k=1}^{n-1}(n-k)^{2}\approx n^{3}/3$ 次"乘加"，每次两个浮点运算，所以是 $2n^{3}/3$ 次浮点运算（flop）；回代是 $n^{2}$ 量级，可以忽略。这个 $n^{3}$ 是本节所有成本讨论的基准：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num">$n$</th><th class="num">消元 $2n^{3}/3$</th><th class="num">求逆 + 相乘 $\approx2.7n^{3}$</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$3$</td><td class="num">$18$</td><td class="num">$72$</td><td>手算就能做完</td></tr>
+    <tr><td class="num">$10$</td><td class="num">$6.7\times10^{2}$</td><td class="num">$2.7\times10^{3}$</td><td>ECU 里的小系统，微秒级</td></tr>
+    <tr><td class="num">$100$</td><td class="num">$6.7\times10^{5}$</td><td class="num">$2.7\times10^{6}$</td><td>卡尔曼滤波的一步</td></tr>
+    <tr><td class="num">$1000$</td><td class="num">$6.7\times10^{8}$</td><td class="num">$2.7\times10^{9}$</td><td>离线分析，秒级</td></tr>
+  </tbody>
+</table>
+
+<p>问题出在那个除法上。$m_{ik}=a_{ik}/a_{kk}$，如果 $a_{kk}$ 是一个很小的数，乘子就会很大，而"用一个很大的数去减"会<strong>把有效信息整块抹掉</strong>。看一个只有 $2\times2$ 的例子，它是所有教材都会给的那个：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{bmatrix}10^{-17} & 1\\ 1 & 1\end{bmatrix}
+\begin{bmatrix}x_1\\ x_2\end{bmatrix}=\begin{bmatrix}1\\ 2\end{bmatrix}
+\qquad\Longrightarrow\qquad
+\mathbf{x}=\begin{bmatrix}1\\ 1\end{bmatrix}.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>真解就是 $(1,1)$，手算一行就出来（两式相减）。但按"从上往下消元"的流程走：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m_{21}=\frac{1}{10^{-17}}=10^{17},\qquad
+a_{22}^{(2)}=1-10^{17}\cdot1=-10^{17},\qquad
+b_2^{(2)}=2-10^{17}\cdot1=-10^{17}.</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>注意 $1-10^{17}$ 这一步：$10^{17}$ 附近的 ulp 是 $16$，所以 $1$ 被整个吃掉，结果是精确的 $-10^{17}$。回代给出 $x_2=1$、$x_1=(1-1)/10^{-17}=0$。<strong>答案是 $(0,1)$，彻底错。</strong></p>
+
+<p>错在哪？错在用 $10^{-17}$ 当除数。如果先交换两行再做消元：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{bmatrix}1 & 1\\ 10^{-17} & 1\end{bmatrix}
+\begin{bmatrix}x_1\\ x_2\end{bmatrix}=\begin{bmatrix}2\\ 1\end{bmatrix},
+\qquad
+m_{21}=10^{-17},\quad a_{22}^{(2)}=1-10^{-17}\approx1,\quad b_2^{(2)}=1-2\times10^{-17}\approx1.</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>回代得 $x_2=1$、$x_1=1$，完全正确。两个流程的差别只有一件事：<strong>先挑一个绝对值大的元素当除数。</strong></p>
+
+<div class="theorem">
+  <div class="head">算法 · 列主元高斯消元 <em>PARTIAL PIVOTING</em></div>
+  <p>在第 $k$ 步消元之前，先在 $a_{kk},a_{k+1,k},\dots,a_{nk}$ 里挑绝对值最大的那个，把它所在的行与第 $k$ 行<strong>交换</strong>，然后再做消元。这样得到的乘子满足</p>
+  <script type="text/x-tex" data-display="1">|m_{ik}|\le1,\qquad i=k+1,\dots,n.</script>
+  <p>乘子不再放大，消元过程中的元素也不会（在绝大多数实际矩阵里）爆炸式增长。带部分主元的高斯消元是<strong>后向稳定</strong>的：它给出的 $\hat{\mathbf{x}}$ 满足 $(A+\Delta A)\hat{\mathbf{x}}=\mathbf{b}$，其中 $\|\Delta A\|\le c(n)\,\varepsilon\|A\|$，$c(n)$ 只随规模缓慢增长。</p>
+</div>
+
+<p>注意三件事：</p>
+
+<ul>
+  <li><strong>行交换不改变解。</strong>交换两个方程的顺序，方程组的解当然不变——这是"主元选取合法"的全部依据。列交换也合法，但它会打乱未知数的顺序，所以很少用；对称正定矩阵有时用对角主元（Cholesky 不需要主元）。</li>
+  <li><strong>主元不是"防溢出"，是"防信息被吃掉"。</strong>上面的例子没有溢出，它只是让一个 $1$ 变成了 $0$。这个损失是不可逆的：后面再怎么算都补不回来。</li>
+  <li><strong>"增长因子"是唯一要担心的量。</strong>理论上存在增长因子 $2^{n-1}$ 的矩阵（Wilkinson 矩阵），使部分主元也失去稳定性；但实际工程矩阵上增长因子通常是个位数。所以"后向稳定"是<em>实践上</em>成立的结论，不是对所有矩阵都成立的神话。</li>
+</ul>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>用行列式判断奇异性，是另一个经典陷阱</div>
+  <p>很多老代码会算 $\det A$，然后写 <code>if (fabs(det) &lt; 1e-6) 报错</code>。这个判据没有意义，因为行列式会随<strong>量纲</strong>改变：把 $A$ 的每一行都除以 $1000$（比如把单位从 mm 换成 m），行列式就缩小 $10^{3n}$ 倍。$n=10$ 时缩小 $10^{30}$ 倍——一个良态矩阵瞬间"奇异"，而一个真正病态的矩阵只要量纲选对了就能"通过检查"。</p>
+  <p>正确的判据是<strong>相对</strong>的：条件数 $\kappa(A)$ 或 <code>rcond</code>（$1/\kappa$ 的估计）。LAPACK 用后者，因为它可以顺便从 LU 分解里估出来，几乎不额外花时间。判据写成"<code>rcond &lt; 1e-12</code> 就报警"，才是量纲无关的。</p>
+  <p>同理，$n$ 很大时行列式通常极小或极大，这跟矩阵是否近乎奇异<em>没有</em>必然关系：$\det(0.1I_{100})=10^{-100}$，而单位矩阵的条件数是完美的 $1$。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>LU 分解：为什么不该求逆</h2>
+
+<p>把消元过程"记住"，就得到 LU 分解。每一步消元都是"用单位下三角矩阵左乘"，连乘起来还是单位下三角矩阵，记为 $L^{-1}$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=LU,\qquad L=\begin{bmatrix}1 & & & \\ m_{21} & 1 & & \\ \vdots & & \ddots & \\ m_{n1} & \cdots & m_{n,n-1} & 1\end{bmatrix},\qquad U\ \text{上三角}.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>有主元选取时变成 $PA=LU$，$P$ 是置换矩阵。为什么要单独存下来？因为<strong>分解只依赖 $A$，不依赖 $\mathbf{b}$</strong>。分解一次（$2n^{3}/3$），之后每换一个右端项，只需要前代 + 回代（$2n^{2}$）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L\mathbf{y}=\mathbf{b}\ \ (\text{前代}),\qquad U\mathbf{x}=\mathbf{y}\ \ (\text{回代}),\qquad \text{总成本 }2n^{2}.</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>这在工程上太常见了：同一个 $A$、几百个 $\mathbf{b}$（不同工况、不同测试点、不同时间步）。分解一次，后面每个都是 $2n^{2}$，比重新消元省 $n/3$ 倍。</p>
+
+<p>于是问题来了：既然要重复用，为什么不干脆算 $A^{-1}$，以后每次只做一次矩阵乘向量（$n^{2}$）？三个理由，一个比一个硬。</p>
+
+<p><strong>理由一：求逆本身贵得多。</strong>求 $A^{-1}$ 相当于对 $n$ 个单位向量各解一次，成本约 $2.7n^{3}$（分解 $2n^{3}/3$ 加 $n$ 次回代），是直接解一次的 $4$ 倍。实测（$n=400$ 的随机矩阵）：<code>np.linalg.solve</code> 一次 $2.3\ \text{ms}$，<code>np.linalg.inv(A) @ b</code> $273\ \text{ms}$——差 <strong>120 倍</strong>，因为后者每次都重算一遍逆。</p>
+
+<p><strong>理由二：精度更差。</strong>求逆的每一列都要过一次消元，误差被 $\kappa(A)$ 放大；再乘 $\mathbf{b}$，又多一层舍入。用 Hilbert 矩阵（第 $i$ 行第 $j$ 列是 $1/(i+j-1)$，经典的病态例子）实测：</p>
+
+<table style="max-width:46rem">
+  <thead><tr><th class="num">$n$</th><th class="num">$\kappa(H)$</th><th class="num"><code>solve</code> 相对误差</th><th class="num"><code>inv(H)@b</code> 相对误差</th><th class="num">差几倍</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$8$</td><td class="num">$1.5\times10^{10}$</td><td class="num">$6.1\times10^{-8}$</td><td class="num">$9.3\times10^{-7}$</td><td class="num">15</td></tr>
+    <tr><td class="num">$10$</td><td class="num">$1.6\times10^{13}$</td><td class="num">$8.7\times10^{-5}$</td><td class="num">$2.8\times10^{-3}$</td><td class="num">33</td></tr>
+    <tr><td class="num">$12$</td><td class="num">$1.8\times10^{16}$</td><td class="num">$3.2\times10^{-1}$</td><td class="num">$9.4$</td><td class="num">29</td></tr>
+  </tbody>
+</table>
+
+<p>最后一行那个 $9.4$ 意味着：求逆后的解，相对误差是 <strong>940%</strong>——符号都反了。而 <code>solve</code> 至少在量级上还沾点边。两者都已经不可用了（$\kappa$ 超过 $10^{16}$ 时没有算法能救），但方向是清楚的：<strong>求逆把误差又放大了一个档次。</strong></p>
+
+<p><strong>理由三：稀疏性会被彻底摧毁。</strong>车上的矩阵几乎都是稀疏的：三对角（悬架链式模型）、带状（离散化的微分方程）、块对角。$A^{-1}$ 几乎总是<strong>稠密</strong>的。实测 $200\times200$ 三对角矩阵：$A$ 有 598 个非零元，$A^{-1}$ 有 40000 个——<strong>100% 稠密</strong>，内存从 4.8 KB 变成 320 KB。这一点在嵌入式上直接决定方案能不能落地。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>该记在笔记本上的一条规矩</div>
+  <p><strong>永远不要为了"解方程"去求逆。</strong> 分解一次、解多次。只有在矩阵极小（$2\times2$、$3\times3$）、或者逆本身就是要交付的结果（协方差矩阵的逆、灵敏度分析里的 $A^{-1}$ 的某些元素）时，求逆才是对的。</p>
+  <p>如果确实需要"很多次求解 + 同一个 $A$"，正确做法是：<strong>做一次分解，然后把所有右端项当成一个矩阵一起解</strong>（$B$ 有 $p$ 列，前代/回代一次处理 $p$ 列，成本 $2n^{2}p$，还能利用缓存和向量化）。这比"算逆再乘"又快又准。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>QR 与最小二乘的数值解法</h2>
+
+<p>现在把第 11 单元的最小二乘接到数值这条线上。那时的推导是纯数学的：把 $\mathbf{b}$ 投影到 $A$ 的列空间，得到正规方程</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}A\,\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>数学上完全正确。数值上，它是一个陷阱，原因只有一个：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\kappa(A^{\mathsf{T}}A)=\kappa(A)^{2}.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>条件数被<strong>平方</strong>了。$\kappa(A)=10^{4}$ 时 $\kappa(A^{\mathsf{T}}A)=10^{8}$，丢 8 位而不是 4 位；$\kappa(A)=10^{8}$ 时 $\kappa(A^{\mathsf{T}}A)=10^{16}$，比 $1/\varepsilon\approx4.5\times10^{15}$ 还大——<strong>这意味着正规方程在双精度下已经没有任何有效信息了。</strong></p>
+
+<p>而多项式拟合的 Vandermonde 矩阵正是这种矩阵。取 $x_i$ 在 $[0,1]$ 上等距、$n$ 个待定系数、$30$ 个数据点，算一遍：</p>
+
+<table style="max-width:54rem">
+  <thead><tr><th class="num">$n$</th><th class="num">$\kappa(A)$</th><th class="num">$\kappa(A^{\mathsf{T}}A)$</th><th class="num">正规方程参数误差</th><th class="num"><code>lstsq</code> 参数误差</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$8$</td><td class="num">$1.1\times10^{5}$</td><td class="num">$1.1\times10^{10}$</td><td class="num">$8.6\times10^{-8}$</td><td class="num">$5.4\times10^{-12}$</td></tr>
+    <tr><td class="num">$12$</td><td class="num">$1.2\times10^{8}$</td><td class="num">$1.5\times10^{16}$</td><td class="num">$2.8\times10^{-1}$</td><td class="num">$1.4\times10^{-9}$</td></tr>
+    <tr><td class="num">$20$</td><td class="num">$4.4\times10^{14}$</td><td class="num">$1.5\times10^{18}$</td><td class="num">$18.9$</td><td class="num">$5.5\times10^{-5}$</td></tr>
+  </tbody>
+</table>
+
+<p>$n=12$ 那一行是全表最值得盯的：<strong>正规方程给出的系数错了 28%，而 <code>lstsq</code> 给的错 $10^{-9}$。</strong> 两者的残差都在 $10^{-9}$ 量级或更小（$2.6\times10^{-9}$ 与 $6.0\times10^{-16}$），肉眼看残差完全分不出区别——这是本单元第二次遇到"残差小不等于解对"。</p>
+
+<p>为什么残差会骗人？因为残差 $\|\mathbf{b}-A\hat{\mathbf{x}}\|$ 度量的是"$\mathbf{b}$ 有多少没被拟合"，而病态意味着"$A$ 的列几乎线性相关"，于是<strong>沿那个近乎相关的方向，$\hat{\mathbf{x}}$ 可以随便跑，而 $A\hat{\mathbf{x}}$ 几乎不变</strong>。方向上的误差不体现在残差里，只体现为系数的巨大偏差。（第 8 单元的椭圆图是这个现象的另一张脸：长轴方向动一点点，像几乎不动。）</p>
+
+<h3>QR 分解：把条件数留在原地</h3>
+
+<p>QR 分解把 $A$（$m\times n$，$m\ge n$）写成一个正交矩阵乘一个上三角矩阵：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=QR,\qquad Q^{\mathsf{T}}Q=I_n,\qquad R=\begin{bmatrix}R_1\\ 0\end{bmatrix}\ (R_1\ \text{上三角},\ n\times n).</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>正交矩阵不改变向量的长度（$\|Q\mathbf{z}\|=\|\mathbf{z}\|$，第 8 单元的等距变换），所以最小二乘问题可以整体乘上 $Q^{\mathsf{T}}$ 而不改变答案：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\|A\mathbf{x}-\mathbf{b}\|=\|QR\mathbf{x}-\mathbf{b}\|=\|R\mathbf{x}-Q^{\mathsf{T}}\mathbf{b}\|
+=\left\|\begin{bmatrix}R_1\mathbf{x}-\mathbf{c}_1\\ -\mathbf{c}_2\end{bmatrix}\right\|,\qquad
+\mathbf{c}=Q^{\mathsf{T}}\mathbf{b}=\begin{bmatrix}\mathbf{c}_1\\ \mathbf{c}_2\end{bmatrix}.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>下半部分 $\mathbf{c}_2$ 与 $\mathbf{x}$ 无关，是"怎么调都拟合不掉的那部分"，也就是残差；上半部分可以调到零。于是最小二乘的解就是解一个 $n\times n$ 的上三角方程</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">R_1\hat{\mathbf{x}}=\mathbf{c}_1,\qquad \text{残差}=\|\mathbf{c}_2\|,\qquad \kappa(R_1)=\kappa(A).</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>关键在最后那个等式：<strong>沿这条路径，条件数一次都没有被平方。</strong> 代价是 QR 分解比正规方程贵：$m\gg n$ 时约 $2mn^{2}$ 次浮点运算，而正规方程只要 $mn^{2}+n^{3}/3$。差一个因子 2。花两倍的运算，换回 8 位有效数字——这笔买卖在任何工程里都值。</p>
+
+<p>怎么算 QR？最常用的是 Householder 反射：它不是"旋转"，而是"关于一个平面镜像"，一次可以<strong>把一个列向量的下半部分整体清零</strong>。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">H=I-\frac{2\mathbf{v}\mathbf{v}^{\mathsf{T}}}{\mathbf{v}^{\mathsf{T}}\mathbf{v}},\qquad H^{\mathsf{T}}H=I,\qquad H^{-1}=H.</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>取 $\mathbf{v}=\mathbf{a}+\|\mathbf{a}\|\mathbf{e}_1$，$H$ 就把向量 $\mathbf{a}$ 映射到 $-\|\mathbf{a}\|\mathbf{e}_1$（只剩第一个分量）。逐个列做 $n$ 次，$A$ 就变成上三角。注意 $H$ 是正交的，所以每一步都不放大误差——这就是 QR 稳定的来源，它是<strong>由构造保证</strong>的，不是靠运气。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>标定里最实用的一条：先归一化，再拟合</div>
+  <p>如果非要用正规方程（比如在资源受限的 ECU 上，或者为了可解释性），有一个几乎免费的办法把条件数砍下来：<strong>把自变量中心化并缩放到 $[-1,1]$</strong>。因为 Vandermonde 矩阵的病态来自"$x^{k}$ 之间高度相关"，而 $x$ 全在 $[0,1]$ 时，$1,x,x^{2},\dots$ 的值域几乎落在同一区间里，列与列几乎平行。</p>
+  <p>实测（$n=12$ 的那个例子）：原始 $x\in[0,1]$ 时 $\kappa(A)=1.2\times10^{8}$；换成 $u=2x-1\in[-1,1]$ 后 $\kappa(A)=7.2\times10^{3}$——<strong>降了四个数量级</strong>。于是正规方程的参数误差从 $2.8\times10^{-1}$ 降到 $1.3\times10^{-9}$，直接可用了。</p>
+  <p>这条经验对所有"基函数拟合"都成立：多项式、傅里叶、径向基。原因同一个——<strong>条件数衡量的是"基函数之间有多像"，不是"数据有多难"</strong>。</p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>插值：拉格朗日与龙格现象</h2>
+
+<p>ECU 里的标定表，本质上是插值：已知若干标定点，求中间点的值。第 4 单元算过线性插值的误差界 $h^{2}M/8$。这一节要回答一个更尖锐的问题：<strong>如果我不满足于直线，改用一条经过所有点的高次多项式，会更好吗？</strong></p>
+
+<p>答案会让第一次听到的人很不舒服：<strong>会更差，而且差得多。</strong></p>
+
+<h3>插值的唯一性</h3>
+
+<p>先给一个好结论。$n+1$ 个互不相同的点 $(x_0,y_0),\dots,(x_n,y_n)$，存在<strong>唯一</strong>的次数不超过 $n$ 的多项式经过它们。唯一性来自一个简单的论证：两个这样的多项式相减，得到一个次数不超过 $n$、却有 $n+1$ 个不同零点的多项式，它只能是零多项式（第 3 单元：$n$ 次多项式最多 $n$ 个根）。</p>
+
+<p>存在性由拉格朗日（Lagrange）构造给出。定义基函数</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ell_k(x)=\prod_{j\ne k}\frac{x-x_j}{x_k-x_j},\qquad
+\ell_k(x_i)=\begin{cases}1, & i=k\\ 0, & i\ne k,\end{cases}</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>每个 $\ell_k$ 是 $n$ 次多项式，在 $x_k$ 处取值 $1$、在其余节点处取值 $0$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p(x)=\sum_{k=0}^{n}y_k\,\ell_k(x)</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>就是那条唯一的多项式。这个式子的美在于它把"经过所有点"变成了一句显然的话：在 $x_i$ 处，只有第 $i$ 项活着，其余全是零，所以 $p(x_i)=y_i$。</p>
+
+<h3>误差公式：曲率与节点几何的乘积</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 插值余项 <em>INTERPOLATION ERROR</em></div>
+  <p>设 $f\in C^{n+1}[a,b]$，$p$ 是 $f$ 在 $n+1$ 个节点上的插值多项式。则对任意 $x\in[a,b]$，存在 $\xi\in(a,b)$ 使</p>
+  <script type="text/x-tex" data-display="1">f(x)-p(x)=\frac{f^{(n+1)}(\xi)}{(n+1)!}\,\omega(x),\qquad
+  \omega(x)=\prod_{j=0}^{n}(x-x_j).</script>
+  <p>两边取绝对值，得到可用的误差界</p>
+  <script type="text/x-tex" data-display="1">|f(x)-p(x)|\le\frac{\max|f^{(n+1)}|}{(n+1)!}\,|\omega(x)|.</script>
+</div>
+
+<p>这个公式把误差拆成了两个因子，它们的行为完全相反，而龙格现象就藏在这个反差里。</p>
+
+<p><strong>因子一：$\max|f^{(n+1)}|/(n+1)!$。</strong> 阶数越高，$(n+1)!$ 长得越快，这个因子通常<em>变小</em>。对 $e^{x}$、$\sin x$ 这类函数，它小得惊人——所以高次插值对"良性"函数确实有效。</p>
+
+<p><strong>因子二：$|\omega(x)|$。</strong> 这个因子只跟<strong>节点的位置</strong>有关，跟函数无关。对等距节点，$\omega$ 在区间中部很小、在端点附近极大。以 $[-1,1]$ 上 11 个等距节点为例，$\omega$ 的最大值出现在最靠边的两个小间隔里（约 $x=\pm0.95$），量级是 $\prod$ 十一个距离——中间的因子小，但两端的因子接近 $2$，乘积膨胀得很快。</p>
+
+<p>两个因子相乘：阶数提高，第一个因子下降（像 $1/n!$），第二个因子<strong>指数上升</strong>（像 $2^{n}$ 的某个幂），后者赢。这就是龙格（Runge）在 1901 年指出的现象。</p>
+
+<h3>看一眼就忘不掉的反例</h3>
+
+<p>取龙格函数 $f(x)=1/(1+25x^{2})$。它在 $[-1,1]$ 上光滑、有界、最大值为 $1$，形状像一口钟。用 11 个等距节点做 10 次插值：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1,1], "y":[-0.55,2.35], "w":580, "h":420, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"y",
+  "title":"龙格现象：11 个等距节点处的插值多项式，在两端冲到 1.96（真值 0.042）",
+  "series":[
+    {"fn":"1/(1+25*x^2)", "color":"indigo", "width":2.6},
+    {"fn":"1 - 16.855204*x^2 + 123.359729*x^4 - 381.433824*x^6 + 494.909502*x^8 - 220.941742*x^10", "color":"crimson", "width":2.2, "steps":700},
+    {"points":[[-1,0.0385],[-0.8,0.0588],[-0.6,0.1],[-0.4,0.2],[-0.2,0.5],[0,1],[0.2,0.5],[0.4,0.2],[0.6,0.1],[0.8,0.0588],[1,0.0385]], "mark":"dot", "color":"gold", "size":4},
+    {"seg":[[0.94,-0.55],[0.94,1.96]], "color":"muted", "dash":1, "width":1},
+    {"text":[0.86,2.2,"插值多项式 p(x)"], "color":"crimson", "size":11, "anchor":"end"},
+    {"text":[0.05,0.78,"f(x) = 1/(1+25x²)"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[0.86,1.55,"x ≈ 0.94 处 p = 1.96"], "color":"crimson", "size":10.5, "anchor":"end"},
+    {"text":[-0.98,-0.42,"11 个金点都在曲线上"], "color":"muted", "size":10, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">蓝线是 $f$，红线是 10 次插值多项式。11 个金点（$-1,-0.8,\dots,1$）都在两条线上——这是插值的定义，必须满足。但在 $x\approx0.94$ 处，红线冲到 $1.96$，而蓝线只有 $0.042$：<strong>误差 1.92，是函数本身最大值的 1.9 倍。</strong></p>
+    <p>更糟的是它的行为随 $n$ 变坏。实测：11 个等距节点时最大误差 $1.52$（在 $|x|&lt;0.9$ 内）；15 个等距节点时变成 $2.58$——<strong>点加得越多，误差越大。</strong> 如果你以为"采样越密越准"，这条曲线就是反例。</p>
+    <p>端点附近那根虚线标出了误差最大的位置：它不在中点，而在<strong>最靠边的那一个小区间里</strong>。这不是意外，正是 $\omega(x)$ 在端点附近暴涨的直接后果。</p>
+  </div>
+</div>
+
+<p>为什么偏偏是端点？$|\omega|$ 在中间被 $n+1$ 个"距离因子"分摊，每个都不大；而 $x$ 靠近端点时，它到另一端所有节点的距离都接近 $2$，$n$ 个接近 $2$ 的因子乘起来就是 $2^{n}$ 量级。所以<strong>等距节点把误差推到了端点</strong>。</p>
+
+<p>更深的原因在复平面。$f(x)=1/(1+25x^{2})$ 在 $x=\pm0.2i$ 处有极点，离区间 $[-1,1]$ 只有 $0.2$。误差大致是两个因子的乘积：一个来自"极点有多近"（约 $\rho^{-n}$，而 $\rho$ 只比 $1$ 大一点，几乎不衰减），一个来自 $|\omega|$ 的膨胀（等距节点下约 $2^{n}/n$ 量级）。前者压不住后者，净效果是<strong>发散</strong>。（第 14 单元讲极点时会再遇到这套"椭圆"语言。）</p>
+
+<h3>解药：换节点，而不是加节点</h3>
+
+<p>既然误差的锅在 $\omega(x)$，那就让 $\omega$ 更均匀。Chebyshev 节点把点向两端加密：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x_k=\cos\frac{k\pi}{n},\qquad k=0,1,\dots,n.</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>它们是 $T_{n+1}(x)=\cos((n+1)\arccos x)$ 的零点/极值点，具有一个漂亮的性质：<strong>在所有首项系数为 $1$ 的 $n+1$ 次多项式中，$2^{-n}T_{n+1}(x)$ 的最大绝对值最小</strong>（Chebyshev 最小极大性质）。换句话说，$\omega$ 的"最大绝对值"在 Chebyshev 节点下达到最小——误差公式的第二个因子被压到了理论下限。</p>
+
+<p>同一个函数，同一个阶数，只换节点，实测结果：</p>
+
+<table style="max-width:50rem">
+  <thead><tr><th style="width:20%">节点</th><th class="num">11 个（10 次）</th><th class="num">15 个（14 次）</th><th>趋势</th></tr></thead>
+  <tbody>
+    <tr><td>等距</td><td class="num">$1.52$</td><td class="num">$2.58$</td><td><strong>变差</strong>（发散）</td></tr>
+    <tr><td>Chebyshev</td><td class="num">$0.132$</td><td class="num">$0.054$</td><td>变好（收敛）</td></tr>
+  </tbody>
+</table>
+
+<p>等距节点：$1.52\to2.58$；Chebyshev 节点：$0.132\to0.054$。<strong>同一个函数、同样的阶数，唯一的差别是点在区间里怎么摆。</strong> 这是本单元里"结构决定一切"最干净的一次演示。</p>
+
+<p>工程上还有第三条路，也是最常用的：<strong>分段低次</strong>。把区间切成小段，每段用三次多项式（三次样条），并让接缝处的一阶、二阶导数连续。阶数固定为 3，$\omega$ 只在长度 $h$ 的小段内起作用，误差 $O(h^{4})$，没有龙格现象；代价是整条曲线不再是一个解析表达式。</p>
+
+<p>而 ECU 的标定表用的正是这条路——分段线性或分段三次，绝不用全局高次多项式。这不只是为了省 CPU，更是因为<strong>高次全局插值在数学上就是错的</strong>：它会在两个标定点之间凭空造出巨大的振荡，而那个振荡会被下游的控制逻辑当真。</p>
+
+<h2 id="s12"><span class="num">12</span>数值积分：误差阶的算术</h2>
+
+<p>积分在数值上是"友好"的操作，误差分析与微分正好相反。第 5 单元已经建立了"面积 = 累积"的直觉，这里只补误差的阶。</p>
+
+<p>三个公式，一个比一个精确：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{矩形（左端点）}:\ h\sum_{i}f(x_i),\qquad
+\text{梯形}:\ \frac{h}{2}\Big[f(a)+2\sum f(x_i)+f(b)\Big],\qquad
+\text{Simpson}:\ \frac{h}{3}\Big[f(a)+4f(x_1)+2f(x_2)+\cdots+f(b)\Big].</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>它们的误差公式（$h=(b-a)/n$，$n$ 为子区间数，Simpson 要求 $n$ 为偶数）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E_{\text{trap}}=-\frac{(b-a)h^{2}}{12}f''(\xi),\qquad
+E_{\text{Simp}}=-\frac{(b-a)h^{4}}{180}f^{(4)}(\xi).</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>这是两个非常"工程"的公式：它们告诉你<strong>把步长减半，误差降几倍</strong>。梯形是 $h^{2}$，减半降 $4$ 倍；Simpson 是 $h^{4}$，减半降 $16$ 倍。实测 $\int_0^1 e^{x}\,dx=e-1=1.718281828\ldots$：</p>
+
+<table style="max-width:48rem">
+  <thead><tr><th class="num">$n$</th><th class="num">梯形误差</th><th class="num">比值</th><th class="num">Simpson 误差</th><th class="num">比值</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$4$</td><td class="num">$8.94\times10^{-3}$</td><td class="num">—</td><td class="num">$3.70\times10^{-5}$</td><td class="num">—</td></tr>
+    <tr><td class="num">$8$</td><td class="num">$2.24\times10^{-3}$</td><td class="num">$4.00$</td><td class="num">$2.33\times10^{-6}$</td><td class="num">$15.9$</td></tr>
+    <tr><td class="num">$16$</td><td class="num">$5.59\times10^{-4}$</td><td class="num">$4.00$</td><td class="num">$1.46\times10^{-7}$</td><td class="num">$16.0$</td></tr>
+    <tr><td class="num">$32$</td><td class="num">$1.40\times10^{-4}$</td><td class="num">$4.00$</td><td class="num">$9.10\times10^{-9}$</td><td class="num">$16.0$</td></tr>
+  </tbody>
+</table>
+
+<p>比值是 $4.00$ 和 $16.0$，与公式预测一字不差。<strong>这就是"误差阶"的可见形态</strong>：你不需要知道 $f''$ 的值，只要把 $n$ 翻倍看误差降几倍，就能读出公式里的指数。</p>
+
+<p>顺带一个实践技巧：不知道自己的积分器是几阶，就做一次"步长减半实验"看误差比值——$4$ 是二阶、$16$ 是四阶、$2$ 是一阶。多算一次就够。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么积分"好算"而微分"难算"</div>
+  <p>把两者放在一起看：积分是<strong>求和</strong>（$\sum f\,h$），每一点的舍入误差都被平均掉，$\sqrt{n}$ 个误差相加、除以 $n$，净效果是误差<em>被压小</em>；微分是<strong>求差再除以 $h$</strong>，两个几乎相等的数相减（相消！）再放大 $1/h$ 倍，误差<em>被放大</em>。</p>
+  <p>所以：<strong>积分是平滑算子，微分是锐化算子。</strong> 有噪声时你可以放心积分（被平均），但绝不能直接微分（被放大到淹没信号）。这就是车速估计用"加速度积分"而非"位置微分"、PID 的 D 项必须重滤波（第 19 单元）的原因。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>数值微分：为什么它不稳定</h2>
+
+<p>这一节是整个单元里最"反直觉"的一节，因为它要说明：<strong>一个在数学上越精确的公式，在浮点里可能越不准。</strong></p>
+
+<p>第 4 单元给过中心差分：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">D_h f(x)=\frac{f(x+h)-f(x-h)}{2h}=f'(x)+\frac{h^{2}}{6}f'''(\xi)+\cdots</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>截断误差是 $O(h^{2})$，看起来 $h$ 越小越好。但每一步 $f$ 的求值都有约 $\varepsilon|f|$ 的舍入误差，相减之后变成 $2\varepsilon|f|$，再除以 $2h$。两部分加起来是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E(h)\approx\frac{h^{2}}{6}\,|f'''|+\frac{\varepsilon|f|}{h}.</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>第一项来自截断，随 $h$ 减小而<strong>减小</strong>（但它只降 $h^{2}$）；第二项来自舍入，随 $h$ 减小而<strong>增大</strong>（它按 $1/h$ 涨）。两者相加是一个 U 形，最低点在</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">h^{*}=\left(\frac{3\varepsilon|f|}{|f'''|}\right)^{1/3}\approx\varepsilon^{1/3}\approx6\times10^{-6},\qquad
+\text{最小误差}\ \approx\varepsilon^{2/3}\approx4\times10^{-11}.</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>注意这个结果：<strong>用双精度算一个导数，最多只能准到 $10^{-11}$ 量级——而不是 $10^{-16}$。</strong> 六位有效数字，是"微分"这个操作向浮点精度收的税。</p>
+
+<p>前向差分更惨：截断 $O(h)$，舍入 $\varepsilon/h$，最优 $h^{*}\approx\sqrt{\varepsilon}\approx1.5\times10^{-8}$，最小误差 $\approx\sqrt{\varepsilon}\approx1.5\times10^{-8}$——<strong>只剩八位</strong>。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-15,-2], "y":[-9,0.5], "w":580, "h":420, "grid":1, "legend":0,
+  "xlabel":"log10 h", "ylabel":"log10 误差",
+  "title":"数值微分的误差是一条 U 形：左边是截断，右边是舍入，谷底在 h ≈ √ε",
+  "series":[
+    {"fn":"log(exp(x*log(10))/2 + pow(2,-52)/exp(x*log(10)))/log(10)", "color":"indigo", "width":2.6, "steps":600},
+    {"fn":"x-0.3010", "color":"muted", "width":1.4, "dash":1},
+    {"fn":"-15.6536-x", "color":"muted", "width":1.4, "dash":1},
+    {"points":[[-2,-3.301],[-4,-4.301],[-6,-6.301],[-8,-8.216],[-10,-7.082],[-12,-4.051],[-14,-3.097]], "mark":"dot", "color":"gold", "size":4},
+    {"seg":[[-7.7,-9],[-7.7,-7.6]], "color":"crimson", "dash":1, "width":1.2},
+    {"text":[-7.6,-8.7,"h* ≈ 2×10⁻⁸"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[-14.6,-1.6,"截断项 ∝ h：h 越小越好"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[-6.2,-2.2,"舍入项 ∝ ε/h：h 越小越糟"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[-12.4,-6.6,"金点：实测的前向差分误差"], "color":"gold", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是 $\log_{10}h$，纵轴是 $\log_{10}$（前向差分的总误差）。蓝线是模型 $h/2+\varepsilon/h$，两条虚线是它的两个渐近项：左边斜率 $+1$（截断主导），右边斜率 $-1$（舍入主导）。谷底在 $h=\sqrt{2\varepsilon}\approx2\times10^{-8}$，误差 $2\times10^{-8}$。</p>
+    <p>金点是实测值（$f=e^{x}$，在 $0$ 处求导）：$h=10^{-4}$ 时误差 $5.0\times10^{-5}$，$h=10^{-8}$ 时 $6.1\times10^{-9}$，$h=10^{-10}$ 时反而回到 $8.3\times10^{-8}$，$h=10^{-14}$ 时 $8.0\times10^{-4}$。<strong>继续缩小步长，误差一路涨回去</strong>，最后在 $h=10^{-16}$ 时彻底失效（误差 1.0，导数是 $1$，算出 $0$）。</p>
+    <p>实测最优：前向 $h=2\times10^{-8}$ 时误差 $5.0\times10^{-9}$；中心差分 $h=2\times10^{-6}$ 时误差 $1.0\times10^{-12}$——与 $h^{*}\approx\varepsilon^{1/3}$、最小误差 $\approx\varepsilon^{2/3}$ 的预测一致。</p>
+  </div>
+</div>
+
+<p>这张图有一个残酷的推论：<strong>提高差分公式的阶数，救不了这个问题。</strong> 四阶公式的截断是 $O(h^{4})$，但舍入仍是 $\varepsilon/h$，最优 $h$ 变成 $\varepsilon^{1/5}$，最小误差 $\varepsilon^{4/5}\approx10^{-13}$——只比中心差分好一点点，而公式复杂了一倍、边界处理麻烦了十倍。实际工程里，中心差分就是性价比的终点。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三条不能踩的线</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>不要对带噪声的信号求导。</strong> 噪声幅度 $\eta$、频率高，差分后的噪声约 $\eta/h$。$10\ \text{ms}$ 采样、$0.1\ \text{km/h}$ 噪声，差分出的加速度噪声是 $10\ \text{km/h/s}$——完全不可用。正确做法是用观测器（第 19 单元的卡尔曼滤波），或先低通（第 13 单元）再求导。</li>
+    <li><strong>不要把 $h$ 取得极小。</strong> 有人以为 $h$ 越小越准，写下 <code>h = 1e-15</code>，得到一个巨大的垃圾。$h$ 必须与 $f$ 的量级匹配：前向差分取 $h\approx\sqrt{\varepsilon}\,|x|$。</li>
+    <li><strong>不要用差分去判断"是否收敛"。</strong> 第 14 节会说，$|x_{k+1}-x_k|$ 在接近机器精度时会因舍入而随机抖动，看起来像"还在动"，其实早已到顶。</li>
+  </ol>
+</div>
+
+<h2 id="s14"><span class="num">14</span>迭代、收敛与停止准则</h2>
+
+<p>几乎所有数值算法都是迭代的：给一个初值，反复套同一个公式，直到"差不多"。于是有三个问题必须回答：<strong>它会不会收敛？多快？什么时候停？</strong></p>
+
+<h3>不动点迭代与收敛速率</h3>
+
+<p>把方程改写成 $x=g(x)$，然后迭代 $x_{k+1}=g(x_k)$。设 $r=g(r)$ 是不动点，$e_k=x_k-r$，在 $r$ 处展开：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">e_{k+1}=g(x_k)-g(r)=g'(\xi_k)\,e_k
+\quad\Longrightarrow\quad
+|e_{k+1}|\approx q\,|e_k|,\qquad q=|g'(r)|.</script>
+<span class="tag">(35)</span>
+</div>
+
+<p>所以<strong>$q&lt;1$ 就收敛，$q$ 就是每步的误差收缩率</strong>；$q$ 越接近 $1$ 越慢，$q\ge1$ 就发散。这就是压缩映射（contraction mapping）的雏形。收敛是线性的：误差像 $q^{k}$ 一样衰减。</p>
+
+<p>实测一个经典例子：解 $x=\cos x$（这个不动点叫 Dottie 数，$0.739085\ldots$）。从 $0$ 出发迭代 7 次得 $0.76396$，而 $g'(r)=-\sin(0.739)=-0.692$。所以每步误差乘 $0.692$——不算慢，但要 30 步才能到 $10^{-5}$ 量级。</p>
+
+<p>牛顿法也可以看成不动点迭代，$g(x)=x-f(x)/f'(x)$，它的 $g'(r)=0$（因为 $f(r)=0$），所以收敛是<strong>超线性</strong>的——$q=0$ 意味着"误差不是按比例缩小，而是按平方缩小"。这就是第 6 节那个定理的另一条读法：<strong>收敛阶的高低，就是 $g'(r)$ 等于零的阶数。</strong></p>
+
+<h3>停止准则：工程上最容易写错的三行代码</h3>
+
+<p>迭代必须有终止条件。最朴素的想法是"两步之间的差足够小"：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|x_{k+1}-x_k|\le\text{tol}\qquad\text{或}\qquad
+\frac{|x_{k+1}-x_k|}{\max(|x_{k+1}|,1)}\le\text{rtol}.</script>
+<span class="tag">(36)</span>
+</div>
+
+<p>这个判据能用，但要知道它<strong>不是误差</strong>。对线性收敛率 $q$ 的迭代，可以证明</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|x_k-r|\le\frac{|x_{k+1}-x_k|}{1-q}.</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>$q=0.69$ 时，步长要再乘 $3.2$ 才是误差；$q=0.99$ 时，要乘 $100$。也就是说：<strong>"两步差 $10^{-6}$"可能意味着"真误差 $10^{-4}$"。</strong> 如果你的精度要求是 $10^{-5}$，这个判据会让你提前收工。</p>
+
+<p>牛顿法在根附近 $q\approx0$，所以 $|x_{k+1}-x_k|\approx|e_k|$——这也是为什么牛顿法用步长判据特别可靠。但反过来，如果 $q$ 接近 $1$，步长判据会<strong>系统性地低估误差</strong>。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>四类停止准则，各自会骗你什么</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>只用绝对容差</strong> <code>|dx| &lt; 1e-6</code>：变量量级是 $10^{6}$ 时，这个容差比 ulp（$10^{-10}$）大不了多少，几乎不可能满足，于是它变成"永远跑满迭代上限"；变量量级是 $10^{-3}$ 时，容差又太松，一位有效数字都没有。</li>
+    <li><strong>只用相对容差</strong> <code>|dx|/|x| &lt; 1e-6</code>：$x\to0$ 时爆炸，分母为零，直接变成死循环或 <code>NaN</code>。混合准则（LAPACK 的标准做法）是 <code>|dx| &lt;= atol + rtol*|x|</code>，两个都照顾到。</li>
+    <li><strong>用 $|f(x_k)|&lt;\epsilon$</strong>：这在数学上最有吸引力（"残差够小"),在数值上最危险。$f$ 的量级是任意的：$f$ 以 $\text{N}\cdot\text{m}$ 计时，$10^{-6}$ 可能极小；以 $\text{MPa}$ 计时，$10^{-6}$ 可能极松。而且<strong>斜率大时，$f$ 很小但 $x$ 离根很远</strong>（$f=10^{6}(x-r)$ 在 $|x-r|=10^{-12}$ 处 $f=10^{-6}$，看起来很好；但如果斜率是 $10^{-6}$，$f=10^{-6}$ 意味 $|x-r|=1$——差得离谱）。用残差判据，必须先做尺度归一化。</li>
+    <li><strong>容差小于机器精度。</strong> 若 <code>tol = 1e-18</code> 而 $|x|\approx1$，条件永远不成立，因为下一个可表示的数就隔 $2.2\times10^{-16}$。这是"程序不返回"的最常见原因。<strong>容差的下限是 $\varepsilon|x|$，实际取 $10\varepsilon|x|$。</strong></li>
+  </ol>
+</div>
+
+<p>还有一条工程纪律：<strong>永远设迭代上限</strong>。它不是"防死循环"的技术细节，而是一个断言——"若 50 步还不收敛，说明我的某个假设不成立"。这时应上报诊断，而不是继续算。</p>
+
+<h3>定点数上的"收敛"：停在一格之外</h3>
+
+<p>同样的道理，在定点 DSP 上有一个更尖锐的版本。用 Q13（分辨率 $2^{-13}=1.22\times10^{-4}$）跑第 6 节的牛顿法求 $\sqrt2$：</p>
+
+<pre><code>x0 = 1.000000
+x1 = 1.500000
+x2 = 1.416626
+x3 = 1.414185
+x4 = 1.414185     &lt;- 停住了
+真值 = 1.414214    差 2.9e-05 ≈ 0.24 LSB
+</code></pre>
+
+<p>四步之后它<strong>再也不动了</strong>。不是"收敛到真值"，而是"整数的除法截断使迭代落进了一个不动点"。这个不动点与真值差 $0.24$ 个 LSB——已经是最好的结果了，因为 Q13 根本无法表示 $1.414214$（最近的格点是 $1.414185$ 与 $1.414307$）。</p>
+
+<p>这给停止准则一个全新的含义：在定点上，<strong>"两步不变"就是"精度到顶"</strong>，而不是"算完了"。你必须同时知道：格点间距是多少、这个答案在格点意义下是否最优。更进一步，Q13 那一步的除法截断是<em>有偏</em>的（总是向下取整），所以它会系统性地停在真值下方——如果换成"四舍五入除法"，可能停在上方。这个 0.24 LSB 的偏差，在控制回路里会被积分器慢慢累积成稳态误差。</p>
+
+<h2 id="s15"><span class="num">15</span>工程现场：定点、查表、反解与少做除法</h2>
+
+<p>前面十四节是工具，这一节是把工具放到车上。五个场景，每个都带具体数字，每个都能直接对上你手里的代码或标定表。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>场景一 · Q 格式定点与浮点的取舍</div>
+  <p>16 位定点数写成 <strong>$Qm.n$</strong>：$m$ 位整数（含符号位）、$n$ 位小数，$m+n=16$。它表示的值是"整数 $N$ 除以 $2^{n}$"，范围是 $\pm2^{m-1}$，分辨率是 $2^{-n}$。</p>
+  <table style="max-width:44rem">
+    <thead><tr><th>格式</th><th class="num">范围</th><th class="num">分辨率 LSB</th><th>典型用途</th></tr></thead>
+    <tbody>
+      <tr><td>Q1.15</td><td class="num">$\pm1$</td><td class="num">$3.05\times10^{-5}$</td><td>归一化的物理量（油门开度、$\lambda$）</td></tr>
+      <tr><td>Q3.13</td><td class="num">$\pm4$</td><td class="num">$1.22\times10^{-4}$</td><td>电压、电流</td></tr>
+      <tr><td>Q5.11</td><td class="num">$\pm16$</td><td class="num">$4.88\times10^{-4}$</td><td>温度（$^\circ$C）、压力（bar）</td></tr>
+      <tr><td>Q6.10</td><td class="num">$\pm32$</td><td class="num">$9.77\times10^{-4}$</td><td>扭矩（Nm）、角度（deg）</td></tr>
+    </tbody>
+  </table>
+  <p>同一个 $0.1+0.2$，在 Q15 里是这么算的：$0.1\to\text{round}(0.1\times32768)=3277$，$0.2\to6554$，和是 $9831$，即 $0.3000183105$；而 $0.3$ 存成 $\text{round}(9830.4)=9830$，即 $0.2999877930$。<strong>差 1 个 LSB。</strong> 注意这个误差的性质：它是<em>量化</em>误差，不是浮点那种"二进制表示不完"的误差。浮点的 $0.1$ 是"最接近 $0.1$ 的二进制数"，定点的 $0.1$ 是"最接近 $0.1$ 的 $1/32768$ 的整数倍"——后者更"均匀"，因为它的绝对误差被钉死在半个 LSB 以内。</p>
+  <p><strong>这是定点最大的优势：误差有绝对上界。</strong> 一次加法的误差 $\le0.5$ LSB，一次乘法的误差 $\le0.5$ LSB（在双字累加器下），一条 20 次运算的通路，最坏误差 $\le10$ LSB $=3\times10^{-7}$（Q13）。你可以把这句话直接写进需求文档。浮点给的是<em>相对</em>界，随数值量级漂移，在安全论证里更难写。</p>
+  <p><strong>代价是动态范围。</strong> Q15 装不下 $1.0001$，Q5.11 装不下 $16.0001$。所以定点算法的第一件事永远是<strong>尺度分析</strong>：列出每个中间变量的最小/最大值，看会不会溢出、会不会把小数压成零。这张表比代码重要——溢出不报错，它只会静默卷回（wrap）或饱和。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>场景二 · 查表插值的精度预算</div>
+  <p>第 4 单元那个不等式是预算的起点：分段线性插值的误差 $\le h^{2}M/8$，$M=\max|f''|$。假设某温度传感器的电压曲线给出 $M=4\times10^{-4}\ \text{V}/^\circ\text{C}^{2}$，而整条通路的误差预算这样分：</p>
+  <table style="max-width:44rem">
+    <thead><tr><th>误差源</th><th class="num">预算</th><th>说明</th></tr></thead>
+    <tbody>
+      <tr><td>ADC 量化</td><td class="num">$0.61\ \text{mV}$</td><td>12 位、5 V 量程，半个 LSB（$1.22/2$）</td></tr>
+      <tr><td>查表插值</td><td class="num">$1.0\ \text{mV}$</td><td>本项，由断点密度决定</td></tr>
+      <tr><td>定点运算</td><td class="num">$0.2\ \text{mV}$</td><td>几次乘加，按 LSB 累加</td></tr>
+      <tr><td><strong>合计</strong></td><td class="num"><strong>$\le2\ \text{mV}$</strong></td><td>规格要求</td></tr>
+    </tbody>
+  </table>
+  <p>把 $1.0\ \text{mV}$ 代进不等式反解 $h$：</p>
+  <script type="text/x-tex" data-display="1">h\le\sqrt{\frac{8\times1.0\times10^{-3}}{4\times10^{-4}}}=\sqrt{20}\approx4.47\ ^\circ\text{C}.</script>
+  <p>所以断点间隔取 $4\ ^\circ\text{C}$（不是 $5$，因为 $5^{2}\times4\times10^{-4}/8=1.25\ \text{mV}$，超预算 25%）。从 $-40$ 到 $150\ ^\circ\text{C}$，$4\ ^\circ\text{C}$ 一段是 $47.5$ 段——取 $48$ 段、$49$ 个断点。存储成本：49 个 16 位值，98 字节。</p>
+  <p><strong>这张表的行数不是标定工程师的自由度，是误差预算的除法结果。</strong> 反过来，如果 Flash 紧张、非要把表压到 25 个点（$h=8$），插值误差就是 $8^{2}\times4\times10^{-4}/8=3.2\ \text{mV}$，整条通路必然超规格——这时候要改的是规格或传感器，不是"再试试看"。</p>
+  <p>二维 MAP 表还要多一项：双线性插值的交叉项误差 $\propto h_xh_y\,|\partial^{2}f/\partial x\partial y|/4$。所以"两个方向都加密"比"只加密一个方向"有效得多，这也是 MAP 表通常做成近似方形网格的原因。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>场景三 · 用牛顿法反解传感器特性</div>
+  <p>某位置传感器的特性曲线（已标定）可以写成</p>
+  <script type="text/x-tex" data-display="1">y=g(x)=x+0.02x^{3},\qquad g'(x)=1+0.06x^{2}\ge1.</script>
+  <p>导数恒 $\ge1$，说明 $g$ 严格单调，反函数存在。ECU 读到 $y$，要算 $x$。闭式反解是一个三次方程求根公式（不好写、也不必要），牛顿法三行就够：</p>
+  <pre><code>x = y                              # 初值：因为 g(x) ≈ x
+for k in range(3):
+    x = x - (x + 0.02*x**3 - y) / (1 + 0.06*x*x)
+</code></pre>
+  <p>实测（$y=2.0$，真解 $x=1.8693518780$）：</p>
+  <table style="max-width:40rem">
+    <thead><tr><th class="num">$k$</th><th class="num">$x_k$</th><th class="num">误差</th><th>位数</th></tr></thead>
+    <tbody>
+      <tr><td class="num">$0$</td><td class="num">$2.0000000000$</td><td class="num">$1.3\times10^{-1}$</td><td>0.9 位</td></tr>
+      <tr><td class="num">$1$</td><td class="num">$1.8709677419$</td><td class="num">$1.6\times10^{-3}$</td><td>2.8 位</td></tr>
+      <tr><td class="num">$2$</td><td class="num">$1.8693521201$</td><td class="num">$2.4\times10^{-7}$</td><td>6.6 位</td></tr>
+      <tr><td class="num">$3$</td><td class="num">$1.8693518780$</td><td class="num">$5.3\times10^{-15}$</td><td>14.3 位</td></tr>
+    </tbody>
+  </table>
+  <p>三步就到双精度极限，每次迭代是 2 次乘法 + 2 次加法 + 1 次除法。<strong>为什么初值取 $x_0=y$ 就够？</strong> 因为 $|g(x)-x|=0.02x^{3}$，在 $x\approx2$ 时只有 $0.16$，所以 $y$ 与真解的相对偏差约 $8\%$——已经落在牛顿法的二次收敛域里。这不是运气，是"特性曲线接近 $y=x$"这个物理事实给的红利。换成 $y=x^{3}$ 这样的曲线，$x_0=y$ 就完全不靠谱，必须先取对数或用二分圈地。</p>
+  <p>工程收益很直接：不需要为反解另存一张表（省 Flash），不需要搜索（省时间），而且<strong>正解和反解用的是同一个 $g$ 和 $g'$，标定改了它们自动一致</strong>——不会出现"正解表更新了、反解表忘了更新"这种经典事故。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>场景四 · 为什么 ECU 里要少做除法与三角函数</div>
+  <p>在很多 MCU 核上（Cortex-M0/M3 的无 FPU 版本、部分 TriCore 配置），<strong>32 位除法没有硬件指令</strong>，编译器会插入一段 20–60 个周期的软件例程；而一次乘法是 1–2 个周期。三角函数更贵：<code>sinf</code> 动辄几百周期。所以控制回路里"少一次除法"是实打实的性能。</p>
+  <p>好消息是：<strong>二次收敛让"用乘法代替除法"成为可能。</strong> 算 $1/a$，就是求 $f(y)=1/y-a=0$ 的根，牛顿迭代化简后是</p>
+  <script type="text/x-tex" data-display="1">y_{k+1}=y_k\,(2-a\,y_k).</script>
+  <p>只有乘法和减法，没有除法。取一个粗糙的初值（$y_0\approx1/a$，误差 $5\%$），一步之后误差约 $0.25\%$，两步 $6\times10^{-6}$，三步 $4\times10^{-11}$——每步平方。</p>
+  <p>更著名的是"平方根倒数"的位技巧：把 float 的比特当作整数右移一位、用一个魔数相减，就能得到 $1/\sqrt{x}$ 的初值，相对误差 $1.29\%$。然后套同一个牛顿格式 $y\leftarrow y(1.5-0.5xy^{2})$。实测（$x=2$）：</p>
+  <script type="text/x-tex" data-display="1">1.29\times10^{-2}\ \to\ 2.50\times10^{-4}\ \to\ 9.37\times10^{-8}\ \to\ 1.30\times10^{-14}.</script>
+  <p>三步之后精度已经超过单精度。整个过程没有一次除法、没有一次开方，全是乘法和位运算。这不是"黑客技巧"，这是<strong>收敛阶在替你买单</strong>：二次收敛意味着精度位数每步翻倍，所以你只需要三步。</p>
+  <p>三角函数同理：查表 + 插值（误差 $h^{2}M/8$），或者 CORDIC（只用移位和加法，每次多一位）。选择标准永远是同一句：<strong>"多少周期"与"误差界多少"一起算。</strong></p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>场景五 · 最小二乘标定的数值稳定性</div>
+  <p>第 11 单元那个相机/传感器标定的例子，在工程上最常见的翻车方式不是"模型选错了"，而是"求解方式选错了"。前面第 10 节的数据可以直接搬到标定现场：</p>
+  <table style="max-width:50rem">
+    <thead><tr><th style="width:26%">做法</th><th class="num">$\kappa$</th><th class="num">参数误差</th><th>结论</th></tr></thead>
+    <tbody>
+      <tr><td>正规方程，原始 $x\in[0,1]$</td><td class="num">$1.2\times10^{8}$</td><td class="num">$2.8\times10^{-1}$</td><td><strong>错 28%，不可用</strong></td></tr>
+      <tr><td><code>lstsq</code>（QR/SVD），原始坐标</td><td class="num">$1.2\times10^{8}$</td><td class="num">$1.4\times10^{-9}$</td><td>可用</td></tr>
+      <tr><td>正规方程，归一化到 $[-1,1]$</td><td class="num">$7.2\times10^{3}$</td><td class="num">$1.3\times10^{-9}$</td><td><strong>可用，且最便宜</strong></td></tr>
+    </tbody>
+  </table>
+  <p>第三行是第一行的"同一个算法、同一批数据"，唯一的变化是把自变量 $x$ 换成 $u=2x-1$。条件数降了<strong>四个数量级</strong>，误差降了八个数量级。原因第 10 节说过：$1,x,x^{2},\dots$ 在 $[0,1]$ 上几乎张成同一个方向，换到 $[-1,1]$ 后它们"更像彼此正交的基"。</p>
+  <p>所以标定工具里那个不起眼的 "center &amp; scale" 选项不是装饰，它决定了你能不能解出可用的系数。落地时的三条纪律：</p>
+  <p>① <strong>先归一化再拟合</strong>，并把归一化参数（$\bar x$、$s$）存进标定文件；<br>
+  ② <strong>拟合完必看 $\kappa$ 与残差</strong>，只看残差会被病态骗；<br>
+  ③ <strong>参数超过 8 个就别用正规方程</strong>，直接 <code>lstsq</code>。</p>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪 · 可证明的误差才是美</div>
+  <p>走到这里，我们可以把整个单元压缩成一句话：<strong>数值方法的核心不是"近似"，而是"知道近似有多错"。</strong> 这句话听起来像一句正确的废话，但它其实是一个很强的数学命题——因为"有多错"是可以<em>证明</em>、<em>预先算出</em>、并且<em>由三个可算的量相乘</em>得到的。</p>
+  <p>把前面散落的结论拼起来，得到这个单元的主定理：</p>
+  <div class="theorem">
+    <div class="head">定理 · 可计算的误差界 <em>THE ERROR BOUND</em></div>
+    <p>设用一个<strong>后向稳定</strong>的算法解 $A\mathbf{x}=\mathbf{b}$，后向误差满足 $\|\Delta A\|\le c(n)\varepsilon\|A\|$、$\|\Delta\mathbf{b}\|\le c(n)\varepsilon\|\mathbf{b}\|$。则计算解 $\hat{\mathbf{x}}$ 满足</p>
+    <script type="text/x-tex" data-display="1">\frac{\|\hat{\mathbf{x}}-\mathbf{x}\|}{\|\mathbf{x}\|}\;\le\;\kappa(A)\cdot c(n)\,\varepsilon\;+\;O(\varepsilon^{2}).</script>
+    <p>三个因子各有各的身份：<strong>$\kappa(A)$ 是问题的条件数</strong>（数学决定，改不了，但可以换一种问法）；<strong>$c(n)$ 是算法与规模带来的常数</strong>（你选算法时决定的）；<strong>$\varepsilon$ 是机器的相对精度</strong>（硬件决定）。三者都有明确的上界，所以整个乘积是一个<strong>事前可算的数</strong>。</p>
+  </div>
+  <p>这个不等式值得一个证明，因为它把"误差"从一件模糊的事变成了一个代数对象。</p>
+  <div class="proof">
+    <p>由后向误差的定义，$\hat{\mathbf{x}}$ 精确满足 $(A+\Delta A)\hat{\mathbf{x}}=\mathbf{b}+\Delta\mathbf{b}$。两式相减：</p>
+    <script type="text/x-tex" data-display="1">A(\hat{\mathbf{x}}-\mathbf{x})=-(\Delta A)\,\hat{\mathbf{x}}+\Delta\mathbf{b}
+    \quad\Longrightarrow\quad
+    \hat{\mathbf{x}}-\mathbf{x}=A^{-1}\big(\Delta\mathbf{b}-(\Delta A)\hat{\mathbf{x}}\big).</script>
+    <p>取范数，用 $\|A^{-1}\mathbf{z}\|\le\|A^{-1}\|\|\mathbf{z}\|$：</p>
+    <script type="text/x-tex" data-display="1">\|\hat{\mathbf{x}}-\mathbf{x}\|\le\|A^{-1}\|\big(\|\Delta\mathbf{b}\|+\|\Delta A\|\,\|\hat{\mathbf{x}}\|\big)
+    \le\|A^{-1}\|\,\|\Delta A\|\,\|\hat{\mathbf{x}}\|+\|A^{-1}\|\,\|\Delta\mathbf{b}\|.</script>
+    <p>两边除以 $\|\mathbf{x}\|$，并注意 $\|\hat{\mathbf{x}}\|/\|\mathbf{x}\|\to1$（误差是小量时），再用 $\|A\|\|A^{-1}\|=\kappa(A)$：</p>
+    <script type="text/x-tex" data-display="1">\frac{\|\hat{\mathbf{x}}-\mathbf{x}\|}{\|\mathbf{x}\|}\le\kappa(A)\left(\frac{\|\Delta A\|}{\|A\|}+\frac{\|\Delta\mathbf{b}\|}{\|\mathbf{b}\|}\right)
+    \le\kappa(A)\cdot2c(n)\varepsilon.\qquad\blacksquare</script>
+    <p>（严格写法要处理 $\|\hat{\mathbf{x}}\|/\|\mathbf{x}\|$ 的一阶修正，结论不变。）</p>
+    <span class="qed">∎</span>
+  </div>
+  <p><strong>它美在哪？</strong> 不在公式本身，在于它做了一次概念替换，而且这次替换是可以<em>验证</em>的：</p>
+  <p><strong>第一，它把"对/错"换成了"误差 $\le$ 界"。</strong> 计算机算出的 $0.30000000000000004$ 不是"错"，它满足 $|x-0.3|\le0.5\,\text{ulp}$，这个界可以写下来、可以检查、可以写进需求。而"它应该是 0.3"这句话在浮点世界里没有对应的命题。</p>
+  <p><strong>第二，它把三种抱怨分开了。</strong> "结果不准"可以是三个完全不同的原因：机器精度不够（$\varepsilon$ 不够小，换 double）、算法不稳（$c(n)$ 太大，换算法）、问题病态（$\kappa$ 太大，换问法）。这三种病要吃三种药，而上面那个乘积<em>告诉你该吃哪一种</em>——这就是为什么数值分析是一门可以"诊断"的学问，而不是一堆经验法则。</p>
+  <p><strong>第三，而且最漂亮的一点：误差界不是附加的保险，它就是算法定义的一部分。</strong> 二分的"50 步"不是试出来的，是 $\lceil\log_{2}(1/\text{tol})\rceil$ 算出来的；牛顿法"三步到 1e-15"不是运气，是 $e_{k}\approx C^{2^{k}}$ 算出来的；QR 比正规方程好 8 位，是 $\kappa^{2}$ 与 $\kappa$ 的差算出来的。<strong>算法和它的误差界是同一个对象的两个面</strong>——你写下迭代格式的同一支笔，也写下了它的误差公式。</p>
+  <p>这也是本单元和前面十六个单元最不同的一点。前面讲的是"什么是真的"（定理、结构、存在性），这一单元讲的是<strong>"在只能近似时，如何仍然说真话"</strong>。而它给出的答案是数学给工程师最好的礼物：<strong>你不必算出精确的答案，但你必须能证明你的答案有多接近。</strong></p>
+</div>
+
+<h2 id="s16"><span class="num">16</span>LAB：用 numpy 看见误差</h2>
+
+<p>四个实验，每个都能在两秒内跑完，每个都会给你一个"啊，原来是这样"的数字。代码用纯 numpy + 标准库（没有 scipy 也能跑）。</p>
+
+<div class="block ex">
+  <div class="label"><span class="ico">⌘</span>实验一 · 把 $\varepsilon$ 和 $0.1+0.2$ 摆到台面上</div>
+
+<pre><code>import numpy as np
+eps = np.finfo(float).eps
+print("eps          =", eps, " 2**-52 =", 2.0**-52)
+print("1 + eps/2 == 1 ?", 1 + eps/2 == 1)
+print("1 + eps   == 1 ?", 1 + eps == 1)
+s = 0.1 + 0.2
+print("0.1+0.2      =", repr(s))
+print("s == 0.3 ?", s == 0.3, " (s-0.3)/spacing(0.3) =", (s - 0.3)/np.spacing(0.3))
+print("1e16 + 1 - 1e16 =", repr(1e16 + 1 - 1e16))
+print("1e16 + 1 == 1e16 ?", 1e16 + 1 == 1e16)
+for x in (1.0, 2.0, 1e6, 1e16):
+    print("  ulp(%8.0e) = %.3e" % (x, np.spacing(x)))
+</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+<pre><code>eps          = 2.220446049250313e-16  2**-52 = 2.220446049250313e-16
+1 + eps/2 == 1 ? True
+1 + eps   == 1 ? False
+0.1+0.2      = 0.30000000000000004
+s == 0.3 ? False  (s-0.3)/spacing(0.3) = 1.0
+1e16 + 1 - 1e16 = 0.0
+1e16 + 1 == 1e16 ? True
+  ulp(   1e+00) = 2.220e-16
+  ulp(   2e+00) = 4.441e-16
+  ulp(   1e+06) = 1.164e-10
+  ulp(   1e+16) = 2.000e+00
+</code></pre>
+
+  <p><strong>三行读数：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><code>1 + eps/2 == 1</code> 为真、<code>1 + eps</code> 为假——这正好把"半个 ulp 以内舍掉、以外进位"的规则钉死了。四舍五入到最近可表示数，不是"截断"。</li>
+    <li><code>(s-0.3)/spacing(0.3) = 1.0</code>：误差恰好是<strong>一个</strong> ulp，不是"随机噪声"。这也解释了为什么 <code>==</code> 失败：两个数相邻，但不相邻于同一个格点。</li>
+    <li><code>1e16 + 1 - 1e16 = 0.0</code>：不是加法错了，而是 $10^{16}$ 处 ulp 已经是 $2$，$+1$ 之后落在两个格点正中间，四舍五入（取偶）回到原值。最后一行 <code>ulp(1e16) = 2.000e+00</code> 就是证据。</li>
+  </ul>
+</div>
+
+<div class="block ex">
+  <div class="label"><span class="ico">⌘</span>实验二 · 三种求根法的迭代次数</div>
+
+<pre><code>import math
+def bisect(f, a, b, tol=1e-15):
+    fa = f(a); k = 0
+    while b - a &gt; tol:
+        m = 0.5*(a + b); fm = f(m)
+        if (fm &lt;= 0) == (fa &lt;= 0):
+            a, fa = m, fm
+        else:
+            b = m
+        k += 1
+    return 0.5*(a + b), k
+
+def newton(f, df, x, tol=1e-15, nmax=100):
+    for k in range(1, nmax + 1):
+        dx = f(x)/df(x)
+        x -= dx
+        if abs(dx) &lt;= tol*abs(x):
+            return x, k
+    return x, nmax
+
+def secant(f, x0, x1, tol=1e-15, nmax=100):
+    f0, f1 = f(x0), f(x1)
+    for k in range(1, nmax + 1):
+        x2 = x1 - f1*(x1 - x0)/(f1 - f0)
+        dx = x2 - x1
+        x0, f0, x1, f1 = x1, f1, x2, f(x2)
+        if abs(dx) &lt;= tol*abs(x2):
+            return x2, k
+    return x1, nmax
+
+f  = lambda x: x*x - 2
+df = lambda x: 2*x
+rb, kb = bisect(f, 1.0, 2.0)
+rn, kn = newton(f, df, 1.0)
+rs, ks = secant(f, 1.0, 2.0)
+print("二分 : x = %.17f   k = %d" % (rb, kb))
+print("牛顿 : x = %.17f   k = %d" % (rn, kn))
+print("割线 : x = %.17f   k = %d" % (rs, ks))
+print("真值 : x = %.17f" % math.sqrt(2))
+x = 1.0
+for k in range(1, 7):
+    x = x - (x*x - 2)/(2*x)
+    print("  newton k=%d  err=%.3e" % (k, abs(x - math.sqrt(2))))
+</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+<pre><code>二分 : x = 1.41421356237309537   k = 50
+牛顿 : x = 1.41421356237309492   k = 6
+割线 : x = 1.41421356237309515   k = 7
+真值 : x = 1.41421356237309515
+  newton k=1  err=8.579e-02
+  newton k=2  err=2.453e-03
+  newton k=3  err=2.124e-06
+  newton k=4  err=1.595e-12
+  newton k=5  err=0.000e+00
+  newton k=6  err=2.220e-16
+</code></pre>
+
+  <p><strong>怎么读：</strong>求值次数分别是 50（二分）、12（牛顿：每步 $f$ 与 $f'$ 各一次）、8（割线）。牛顿法那个误差序列 $8.6\times10^{-2}\to2.5\times10^{-3}\to2.1\times10^{-6}\to1.6\times10^{-12}$ 是二次收敛的样本：指数从 $2$ 级跳到 $3$、$6$、$12$ 位。</p>
+  <p>注意 $k=5$ 那一步误差精确为零（浮点上恰好落到真值），$k=6$ 又回到 $2.2\times10^{-16}$——<strong>它在最后一位上抖动</strong>。这就是第 14 节说的"精度到顶"，继续迭代没有意义。也请注意三个方法给出的答案在最末位不同（<code>...537</code> / <code>...492</code> / <code>...515</code>），差 1 ulp 是正常现象，谁也没有"更对"。</p>
+</div>
+
+<div class="block ex">
+  <div class="label"><span class="ico">⌘</span>实验三 · 正规方程与 <code>lstsq</code>：残差会骗你</div>
+
+<pre><code>import numpy as np
+x = np.linspace(0, 1, 30)
+n = 12
+A = np.vander(x, n)
+true = 0.5*np.ones(n)
+b = A @ true
+AtA = A.T @ A
+xn = np.linalg.solve(AtA, A.T @ b)
+xq = np.linalg.lstsq(A, b, rcond=None)[0]
+print("cond(A)   = %.2e" % np.linalg.cond(A))
+print("cond(AtA) = %.2e" % np.linalg.cond(AtA))
+print("正规方程 : 参数误差 %.2e  相对残差 %.2e" % (
+    np.linalg.norm(xn - true)/np.linalg.norm(true),
+    np.linalg.norm(A @ xn - b)/np.linalg.norm(b)))
+print("lstsq    : 参数误差 %.2e  相对残差 %.2e" % (
+    np.linalg.norm(xq - true)/np.linalg.norm(true),
+    np.linalg.norm(A @ xq - b)/np.linalg.norm(b)))
+u = 2*x - 1
+A2 = np.vander(u, n)
+b2 = A2 @ true
+xn2 = np.linalg.solve(A2.T @ A2, A2.T @ b2)
+print("归一化后 : cond(A) = %.2e   正规方程参数误差 %.2e" % (
+    np.linalg.cond(A2), np.linalg.norm(xn2 - true)/np.linalg.norm(true)))
+</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+<pre><code>cond(A)   = 1.23e+08
+cond(AtA) = 1.50e+16
+正规方程 : 参数误差 2.78e-01  相对残差 2.59e-09
+lstsq    : 参数误差 1.44e-09  相对残差 6.00e-16
+归一化后 : cond(A) = 7.20e+03   正规方程参数误差 1.30e-09
+</code></pre>
+
+  <p><strong>三个数字就是三个结论：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><code>cond(AtA) = 1.50e+16</code> 而 $1/\varepsilon\approx4.5\times10^{15}$——条件数已经<strong>超过双精度的分辨极限</strong>，正规方程从原理上就失效了。这不是"精度差一点"。</li>
+    <li>正规方程的参数误差 $2.78\times10^{-1}$（<strong>27.8%</strong>），<code>lstsq</code> 是 $1.44\times10^{-9}$。而两者的相对残差分别是 $2.59\times10^{-9}$ 与 $6.00\times10^{-16}$——<strong>都小到可以忽略</strong>。所以"我残差很小，所以拟合对了"这句话是错的：残差只度量 $\mathbf{b}$ 的垂直分量，管不了 $\mathbf{x}$ 沿近相关方向的跑偏。</li>
+    <li>最后一行：把 $x$ 换成 $u=2x-1$，条件数从 $1.2\times10^{8}$ 掉到 $7.2\times10^{3}$，误差从 $27.8\%$ 掉到 $1.3\times10^{-9}$。<strong>一行归一化代码，换回 8 位精度。</strong></li>
+  </ul>
+</div>
+
+<div class="block ex">
+  <div class="label"><span class="ico">⌘</span>实验四 · 数值微分的 U 形谷底</div>
+
+<pre><code>import math
+for e in (2, 4, 6, 8, 10, 12, 14):
+    h = 10.0**(-e)
+    d = (math.exp(h) - math.exp(-h))/(2*h)
+    dfwd = (math.exp(h) - 1.0)/h
+    print("h=1e-%02d  前向误差 %.3e   中心误差 %.3e" % (e, abs(dfwd - 1), abs(d - 1)))
+</code></pre>
+
+  <p><strong>预期输出</strong>（在 $0$ 处求 $e^{x}$ 的导数，真值 $1$）：</p>
+<pre><code>h=1e-02  前向误差 5.017e-03   中心误差 1.667e-05
+h=1e-04  前向误差 5.000e-05   中心误差 1.667e-09
+h=1e-06  前向误差 5.000e-07   中心误差 2.676e-11
+h=1e-08  前向误差 6.077e-09   中心误差 5.264e-10
+h=1e-10  前向误差 8.274e-08   中心误差 8.274e-08
+h=1e-12  前向误差 8.890e-05   中心误差 3.339e-05
+h=1e-14  前向误差 7.993e-04   中心误差 7.993e-04
+</code></pre>
+
+  <p><strong>怎么读：</strong>从左往右，$h$ 每缩小 100 倍。前向差分一开始规规矩矩地按 $h$ 下降（每格降 100 倍，因为是一阶），到 $h=10^{-8}$ 触底（$6.1\times10^{-9}$），然后<strong>掉头往上</strong>，到 $10^{-14}$ 时误差 $8\times10^{-4}$——比 $h=10^{-2}$ 还差。</p>
+  <p>中心差分也一样，只是谷底更靠右（$h\approx10^{-6}$）、更低（$2.7\times10^{-11}$）。两个谷底的位置正好是 $\sqrt{\varepsilon}\approx1.5\times10^{-8}$ 与 $\varepsilon^{1/3}\approx6\times10^{-6}$，与式 (34) 的预测一致。</p>
+  <p><strong>自己动手改三个地方：</strong>① 把 $f$ 换成 $x^{2}$（$f'''=0$），看中心差分的误差能不能一路降到 $10^{-16}$——它会，因为截断项恒为零，这是"用解析知识换精度"的极端例子；② 在 $f$ 里加一个 $10^{-9}\sin(10^{6}x)$ 的"传感器噪声"，再看这张表，噪声项会被 $1/h$ 放大成什么样；③ 把 $h$ 换成 $h\cdot|f(x)|/|f'(x)|$ 这种"相对步长"，看谷底是否平移。</p>
+</div>
+
+<h2 id="s17"><span class="num">17</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 双精度下：
+    <br>（1）解释为什么 <code>1 + 1e-16 == 1</code> 为真，而 <code>1 + 3e-16 == 1</code> 为假；
+    <br>（2）求 $\operatorname{ulp}(8)$ 与 $\operatorname{ulp}(5000)$；
+    <br>（3）双精度的相对精度约 $2.2\times10^{-16}$，它对应多少位十进制有效数字？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>在 $1$ 附近 ulp $=\varepsilon=2.22\times10^{-16}$，半个 ulp 是 $1.11\times10^{-16}$；偏差在半 ulp 以内就舍回原值。$10^{-16}&lt;1.11\times10^{-16}$，所以 $1+10^{-16}$ 舍回 $1$；$3\times10^{-16}$ 越过界线，进位到 $1+\varepsilon$。</p>
+      <p><strong>（2）</strong>$\operatorname{ulp}(x)=2^{\lfloor\log_{2}x\rfloor-52}$。$8=2^{3}$，故 $\operatorname{ulp}(8)=2^{3-52}=2^{-49}\approx1.78\times10^{-15}$。$5000$ 落在 $[4096,8192)=[2^{12},2^{13})$，故 $\operatorname{ulp}(5000)=2^{12-52}=2^{-40}\approx9.09\times10^{-13}$。</p>
+      <p><strong>（3）</strong>$\log_{10}(1/\varepsilon)=\log_{10}(2^{52})=52\log_{10}2=15.65$。所以约 $15.65$ 位，工程上说"$15$ 到 $16$ 位"。这就是为什么 <code>printf("%.17g")</code> 一定能还原一个 double，而 <code>%.15g</code> 不一定。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 用二分法在 $[2,3]$ 上求 $\sqrt5$（即 $f(x)=x^{2}-5=0$），要求 $|x-r|\le10^{-12}$。
+    <br>（1）需要多少步？用公式算，再用实验二的代码验证；
+    <br>（2）做完 3 步之后，区间长度是多少？
+    <br>（3）一共要做多少次函数求值？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>$k\ge\lceil\log_{2}((b-a)/\text{tol})\rceil=\lceil\log_{2}(1/10^{-12})\rceil=\lceil39.86\rceil=40$ 步。实测 40 步，得到 $2.236067977499715$，真值 $2.23606797749979$，差 $7.5\times10^{-14}$，满足要求。</p>
+      <p><strong>（2）</strong>初始长度 $1$，3 步后是 $1/2^{3}=0.125$。一般地 $L_k=(b-a)/2^{k}$，而误差界是 $L_k/2$——这就是定理里那个 $2^{k+1}$ 的来源。</p>
+      <p><strong>（3）</strong>每步 1 次（算中点），加上最初两端的 2 次，共 $40+2=42$ 次。对比牛顿法：6 步 × 2 次（$f$ 与 $f'$）= 12 次。<strong>二分法用 3.5 倍的函数求值，换来"无需初值、无需导数、无条件收敛"。</strong></p>
+      <p>顺便注意：40 步只给了 12 位，因为二分法是线性收敛（每步 0.301 位十进制）。要 16 位就得 53 步左右——而双精度本身只有 16 位，所以二分法在 double 上的"性价比天花板"就在 50 步附近。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 对 $f(x)=x^{2}-3$，取 $x_0=2$，用牛顿法：
+    <br>（1）算出 $x_1,x_2,x_3,x_4$ 与对应的误差 $e_k$；
+    <br>（2）算出 $e_{k+1}/e_k^{2}$，验证它趋于 $1/(2\sqrt3)=0.2887$；
+    <br>（3）解释第一个比值（$k=0$）为什么偏离较多。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>迭代式 $x_{k+1}=x_k-(x_k^{2}-3)/(2x_k)=\dfrac{x_k}{2}+\dfrac{3}{2x_k}$。从 $2$ 出发：</p>
+      <p>$x_1=1+0.75=1.75$，$e_1=|1.75-1.7320508|=1.795\times10^{-2}$；<br>
+      $x_2=0.875+0.857142857=1.732142857$，$e_2=9.205\times10^{-5}$；<br>
+      $x_3=1.732050810$，$e_3=2.446\times10^{-9}$；<br>
+      $x_4$ 与真值在双精度下已经无法区分（误差 $&lt;10^{-16}$）。</p>
+      <p><strong>（2）</strong>$e_0=0.2679$，$e_1/e_0^{2}=0.01795/0.07179=0.2500$；$e_2/e_1^{2}=9.205\times10^{-5}/3.222\times10^{-4}=0.2857$；$e_3/e_2^{2}=2.446\times10^{-9}/8.473\times10^{-9}=0.2887$。第四个比值已经等于 $1/(2\sqrt3)$ 到四位有效数字。</p>
+      <p><strong>（3）</strong>误差公式 $e_{k+1}=\dfrac{f''(\xi_k)}{2f'(x_k)}e_k^{2}$ 里的系数不是常数，而是随 $\xi_k,x_k$ 变化的。$k=0$ 时 $x_0=2$ 离根 $0.27$ 之远，$f'(x_0)=4$ 而不是 $f'(r)=3.46$，所以系数是 $2/(2\times4)=0.25$，比极限值 $0.2887$ 小。等 $x_k$ 落进根的邻域，$f'(x_k)\to f'(r)$，比值才贴住 $0.2887$。这正是"局部二次收敛"里"局部"两个字的含义。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 对
+    $A=\begin{bmatrix}10^{-17} & 1\\ 1 & 1\end{bmatrix}$，$\mathbf{b}=\begin{bmatrix}1\\ 2\end{bmatrix}$：
+    <br>（1）手算不选主元的高斯消元，说明 <code>1 - 1e17</code> 为什么恰好等于 <code>-1e17</code>；
+    <br>（2）手算选主元的版本，得到正确答案；
+    <br>（3）如果矩阵换成 $\begin{bmatrix}10^{-17} & 1\\ 1 & 10^{-17}\end{bmatrix}$，主元选取还有用吗？条件数是多少（量级）？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>乘子 $m=1/10^{-17}=10^{17}$。第二行变成 $(1-10^{17}\cdot10^{-17},\;1-10^{17}\cdot1)=(0,\;1-10^{17})$，右端 $2-10^{17}$。$10^{17}$ 落在 $[2^{56},2^{57})$，ulp 是 $2^{56-52}=16$，所以比它小 15 个数量级的 $1$ 完全在舍入半径内，$1-10^{17}$ 精确地舍成 $-10^{17}$。回代：$x_2=(-10^{17})/(-10^{17})=1$，$x_1=(1-1)/10^{-17}=0$。<strong>答案 $(0,1)$，错。</strong></p>
+      <p><strong>（2）</strong>交换两行，得 $\begin{bmatrix}1 & 1\\ 10^{-17} & 1\end{bmatrix}\mathbf{x}=\begin{bmatrix}2\\ 1\end{bmatrix}$。$m=10^{-17}$，第二行变成 $(0,\;1-10^{-17})$，右端 $1-2\times10^{-17}$。两个 $10^{-17}$ 都被舍掉，得 $x_2=1$、$x_1=2-1=1$。<strong>答案 $(1,1)$，正确。</strong></p>
+      <p><strong>（3）</strong>没用了，而且这次是<strong>问题本身</strong>病态：两行分别是 $(10^{-17},1)$ 与 $(1,10^{-17})$，几乎成比例（比值约 $10^{-17}$），矩阵近乎奇异。$\det=10^{-34}-1\approx-1$，而 $\|A\|\approx1$、$\|A^{-1}\|\approx10^{17}$，所以</p>
+      <script type="text/x-tex" data-display="1">\kappa(A)\approx10^{17}.</script>
+      <p>超过 $1/\varepsilon=4.5\times10^{15}$，<strong>这个方程组在双精度下无解</strong>——不管用什么算法、怎么选主元。这就是第 4 节说的"病态问题 + 稳定算法"那一格：算法只能保证不添乱。工程上的对策是换问法（把 $10^{-17}$ 这个系数解释成"可以忽略的耦合"，然后置零、降阶），而不是换算法。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用 3 个等距节点 $x_0=0,\ x_1=0.5,\ x_2=1$ 对 $f(x)=e^{x}$ 做二次插值。
+    <br>（1）用误差公式给出 $[0,1]$ 上的误差上界；
+    <br>（2）实测最大误差出现在哪里、等于多少；
+    <br>（3）为什么上界比实测大？这个"大"是缺陷吗？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>$n+1=3$，$\omega(x)=x(x-0.5)(x-1)$。求 $|\omega|$ 的最大值：$\omega'=3x^{2}-3x+0.5=0$，得 $x=(3\pm\sqrt3)/6$，即 $0.2113$ 与 $0.7887$。代入得 $|\omega|=0.0481$。又 $\max|f'''|=\max e^{x}=e=2.718$，故</p>
+      <script type="text/x-tex" data-display="1">|f(x)-p(x)|\le\frac{e}{3!}\times0.0481=0.4530\times0.0481=2.18\times10^{-2}.</script>
+      <p><strong>（2）</strong>实测最大误差 $1.442\times10^{-2}$，出现在 $x\approx0.796$——正好是 $\omega$ 的第二个极值点附近，与理论一致（误差的极值位置由 $\omega$ 主导）。</p>
+      <p><strong>（3）</strong>上界比实测大 $1.5$ 倍，这是<strong>正常且必然</strong>的。误差公式里的 $\xi$ 是"某一点"，界里取了 $\max|f'''|$ 在整个区间上的值（即 $e$，在 $x=1$ 处取到）；而实际误差在 $x\approx0.8$ 处取到，那里的 $f'''=e^{0.8}=2.23$ 而不是 $2.72$。更根本的是，$\omega(x)$ 的极值点与 $f'''(\xi)$ 的最大点不重合，两个因子的乘积达不到各自最大值的乘积。</p>
+      <p><strong>这不是缺陷，是界的本性。</strong> 界必须对所有 $x$ 成立、对所有符合假设的 $f$ 成立，所以它必然保守。工程上要记住：<strong>误差界是用来"保证不超标"的，不是用来"估计实际误差"的。</strong> 如果界是 $2.2\times10^{-2}$ 而规格要求 $1\times10^{-2}$，你不能用它论证合格——但也不能因为实测 $1.4\times10^{-2}$ 就宣布合格，因为你只测了这一条曲线。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明二分法的误差界：设 $f$ 在 $[a,b]$ 上连续、$f(a)f(b)&lt;0$，$m_k$ 是第 $k$ 次对分后的区间中点。证明存在零点 $r$ 使
+    $|m_k-r|\le\dfrac{b-a}{2^{k+1}}$，并说明为什么"嵌套区间 + 长度趋于零"能保证收敛到一个点。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>第一步：构造嵌套区间。</strong>记 $I_0=[a,b]$。第 $k$ 步把 $I_{k-1}=[a_{k-1},b_{k-1}]$ 对分，中点 $m_k$。由 $f(a_{k-1})f(b_{k-1})&lt;0$，三个值 $f(a_{k-1}),f(m_k),f(b_{k-1})$ 中必有一对异号（若 $f(m_k)=0$ 则直接得到根 $m_k$，结论更强）。取那一半为 $I_k$。于是 $I_k\subset I_{k-1}$，且</p>
+      <script type="text/x-tex" data-display="1">|I_k|=\frac{|I_{k-1}|}{2}=\frac{b-a}{2^{k}}.</script>
+      <p><strong>第二步：$m_k$ 与零点的距离。</strong>$m_k$ 是 $I_k$ 的中点，而 $I_k\subset I_{k-1}$ 的端点是 $a_{k-1},m_k$ 或 $m_k,b_{k-1}$——无论哪种，$m_k$ 都是 $I_k$ 的一个端点。所以 $m_k$ 到 $I_k$ 中任意点的距离不超过 $|I_k|$，更精确地，$m_k$ 到 $I_k$ 中点的距离是 $|I_k|/2$。</p>
+      <p>因为每一步都保持"端点异号"，由介值定理，每个 $I_k$ 内都<strong>至少</strong>含一个零点。取其中一个记为 $r_k\in I_k$。则</p>
+      <script type="text/x-tex" data-display="1">|m_k-r_k|\le\frac{|I_k|}{2}=\frac{b-a}{2^{k+1}}.</script>
+      <p><strong>第三步：$r_k$ 收敛到同一个点。</strong>嵌套闭区间的长度趋于零，由区间套定理（Cantor），$\bigcap_k I_k$ 恰好是一个点，记作 $r$。所有 $r_k\in I_k$，所以 $r_k\to r$。又 $f$ 连续、$f(r_k)$ 与零的距离不超过 $\max(|f(a_k)|,|f(b_k)|)$——而 $a_k,b_k\to r$，故 $f(a_k),f(b_k)\to f(r)$。由于 $f(a_k)$ 与 $f(b_k)$ 始终异号，它们的极限若不为零就会异号，与"同一个极限"矛盾。所以 $f(r)=0$，且 $r_k=r$ 对所有 $k$ 成立（区间套的交点唯一）。</p>
+      <p>于是 $|m_k-r|\le(b-a)/2^{k+1}$。$\blacksquare$</p>
+      <p><strong>为什么这个证明值得看：</strong>它同时给出了三件事——<strong>存在性</strong>（介值定理）、<strong>唯一性</strong>（区间套的交点只有一个点）、<strong>误差界</strong>（长度的一半）。一般的"存在性定理"只给第一件，而数值方法必须三件都有。这也是为什么"数值分析里的定理"读起来和"实分析里的定理"不一样：它总要多问一句"差多少"。</p>
+      <p>顺便看清一个细节：证明里没有用到 $f$ 的<em>任何</em>光滑性，只用了连续性。所以二分法对折线、对查表函数、对只有符号的黑盒都成立——这是它"无条件"的来源。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 一个真实的 bug：某车型的里程表用 float32 累加，每个 $10\ \text{ms}$ 周期把"本周期行驶距离"加进去。台架上以恒定 $36\ \text{km/h}$（$0.1\ \text{m}$ / 周期）跑 $10^{6}$ 个周期（约 2.8 小时，$100\ \text{km}$），结果里程显示 $100958.34\ \text{m}$，多出 $958\ \text{m}$。中途的漂移是：$2\times10^{5}$ 步时 $-40.5\ \text{m}$，$4\times10^{5}$ 步时 $+20.9\ \text{m}$，$6\times10^{5}$ 步时 $+333\ \text{m}$，$8\times10^{5}$ 步时 $+646\ \text{m}$。
+    <br>（1）用 ulp 解释漂移为什么会<strong>改变方向</strong>；
+    <br>（2）给出两条修复方案，并估算各自的精度与代价；
+    <br>（3）为什么 Kahan 补偿求和能修好它？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>被加数 $0.1$ 与当时的 ulp 之比决定了每次加法的舍入模式。累加值在 $[32768,65536)$ 时 $\operatorname{ulp}=2^{-8}=0.00390625$，$0.1$ 相当于 $25.6$ 个 ulp；累加值跨过 $65536$ 后 $\operatorname{ulp}$ 翻倍成 $0.0078125$，$0.1$ 只相当于 $12.8$ 个 ulp。<strong>"加数占几个格点"从 25.6 变成 12.8，小数部分从 $0.6$ 变成 $0.8$，每步舍入的偏差方向就整体翻转了。</strong></p>
+      <p>所以漂移不是"随机噪声的累积"（那会像 $\sqrt{n}$ 一样缓慢），也不是"一个稳定的偏置"（那会单调增长），而是<strong>分段的系统性偏差</strong>：在每一段量级里方向固定，跨过 2 的幂就换一次方向。数据完全支持这个解释：$2\times10^{5}$ 步（累加值 $2\times10^{4}$，ulp $=0.00195$）时是 $-40$，$4\times10^{5}$ 步（$4\times10^{4}$）时转正，$6\times10^{5}$ 步（约 $6.0\times10^{4}$，接近 65536 的翻倍点）之后急剧变大。</p>
+      <p><strong>（2）方案一：整数定点。</strong>用 <code>uint32</code> 存"厘米"，每周期加 $10$（$0.1\ \text{m}=10\ \text{cm}$）。加法无误差，$10^{6}$ 步后精确等于 $10^{7}\ \text{cm}=100\ \text{km}$。<strong>精度：精确到 $1\ \text{cm}$；范围：$4.29\times10^{9}\ \text{cm}=42900\ \text{km}$，够用；代价：一次整数加法，比浮点还便宜。</strong> 唯一要注意的是溢出——$42900\ \text{km}$ 之后回卷，需要显式处理（存到非易失存储器并清零）。</p>
+      <p><strong>方案二：分段累加。</strong>保留 float32，但把"每周期增量"累加到一个短期的 float32 小计里，小计超过 $1\ \text{m}$ 就并入总里程（float64 或整数）。这样小计的数值始终在 $[0,1)$ 区间内，ulp 不会长大，误差被限制在"每米一个 1 LSB"的量级。</p>
+      <p><strong>（3）</strong>Kahan 求和的核心是显式保存"这次加法中被舍掉的低位"，并在下一次加法里补回去：</p>
+      <pre><code>y = x - c;  t = s + y;  c = (t - s) - y;  s = t</code></pre>
+      <p>$c$ 就是丢失的低位。它让"每次加法的舍入误差"变成可补偿的量，而不是直接丢掉。实测 $10^{6}$ 次加 $0.1$，float64 直接累加误差 $1.3\times10^{-6}$，Kahan 累加误差<strong>精确为 $0$</strong>（得 $100000.0$）。代价是每步多 4 次加法——在 10 ms 周期里完全可以接受，但要注意它假设加法顺序固定、且没有编译器把 $c=(t-s)-y$ 优化掉（<code>-ffast-math</code> 会破坏它）。</p>
+      <p><strong>教训：</strong>根源不是"float32 精度低"——它有 7 位有效数字，$100\ \text{km}$ 只需要 6 位。根源是<strong>把"绝对误差应该很小"的量交给了一个"绝对误差随量级增长"的表示</strong>；累加量天生该用整数或补偿求和。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s18"><span class="num">18</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">双精度里 <code>0.1 + 0.2</code> 得到 <code>0.30000000000000004</code>。最准确的说法是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>浮点加法器有舍入 bug，换平台就不同</button>
+  <button class="opt" data-k="B"><span class="key">B</span>0.1 与 0.2 都只能存成略大的近似值，相加后正好落在两个格点的中点，取偶规则把它进位到上一个格点</button>
+  <button class="opt" data-k="C"><span class="key">C</span>因为 0.3 不能精确表示，所以比较失败</button>
+  <button class="opt" data-k="D"><span class="key">D</span>double 只有 15 位，第 16 位本来就是随机的</button>
+  <div class="fb">B 正确。$0.1$ 存成的值比真值大 $5.55\times10^{-18}$，$0.2$ 大 $1.11\times10^{-17}$；两者之和减去存下来的 $0.3$，恰好是 $2^{-55}$——<strong>不多不少，正好半个 ulp</strong>，落在正中间。中点由"取偶"决定：$0.3$ 的尾数末位是 $1$（奇），上一格是 $0$（偶），所以进到 $0.3+2^{-54}$。A 错：这是 IEEE 754 规定的确定性行为。C 是陷阱：$0.3$ 确实不能精确表示，但这句话解释不了"为什么结果在 $0.3$ 的<strong>上方</strong>"。D 错：中点重合是精确可算的，不是随机。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">求 $\sqrt2$ 到 $10^{-15}$：二分法 50 步，牛顿法 6 步。关于这个对比，哪一句对？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>牛顿法在任何情况下都比二分法快，所以应该总用它</button>
+  <button class="opt" data-k="B"><span class="key">B</span>二分法有全局保证但每步只多 0.3 位，牛顿法局部二次收敛、位数翻倍，但要好初值和导数</button>
+  <button class="opt" data-k="C"><span class="key">C</span>牛顿法不需要初值，所以更省事</button>
+  <button class="opt" data-k="D"><span class="key">D</span>两者收敛阶相同，只是牛顿法的常数更小</button>
+  <div class="fb">B 正确。二分是线性收敛（误差减半，$\log_{10}2=0.301$ 位/步），50 步约 15 位；牛顿是二次收敛，误差平方、位数翻倍，6 步就够。但牛顿要 $f'$、要好初值，$f'(r)=0$ 或初值太远都会失败（$f(x)=x^{1/3}$ 从任何非零初值都发散）。A 忽略了"任何情况下"这个前提。C 恰好相反。D 把收敛阶与常数混为一谈：$1/2$ 与 $2$ 不是常数差别。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">12 个系数的多项式拟合，正规方程的参数误差 $28\%$，<code>lstsq</code> 是 $10^{-9}$，而两者相对残差都在 $10^{-9}$ 量级。根本原因是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span><code>solve</code> 的实现比 <code>lstsq</code> 差</button>
+  <button class="opt" data-k="B"><span class="key">B</span>正规方程把条件数平方：$1.2\times10^{8}\to1.5\times10^{16}$，超过 $1/\varepsilon$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>30 个数据点太少，应该加密采样</button>
+  <button class="opt" data-k="D"><span class="key">D</span>应该提高多项式阶数，用更多项去拟合</button>
+  <div class="fb">B 正确。$\kappa(A^{\mathsf{T}}A)=\kappa(A)^{2}$，而 $1.5\times10^{16}&gt;1/\varepsilon\approx4.5\times10^{15}$，正规方程在双精度下已经没有任何有效信息。残差小救不了：病态意味着沿近相关方向 $\hat{\mathbf{x}}$ 可以乱跑而 $A\hat{\mathbf{x}}$ 几乎不变，误差全藏在残差看不见的方向上。C 错：数据再多也不改 $\kappa(A)$，它由基函数决定。D 正好反了：阶数越高越病态。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:24%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>机器精度</td><td>$\varepsilon=2^{-52}\approx2.22\times10^{-16}$（double）；$2^{-23}\approx1.19\times10^{-7}$（float）</td></tr>
+    <tr><td>浮点值</td><td>$x=(-1)^{s}(1+m/2^{52})2^{e-1023}$；$53$ 位有效二进制，约 $15.95$ 位十进制</td></tr>
+    <tr><td>间距</td><td>$\operatorname{ulp}(x)=2^{\lfloor\log_2|x|\rfloor-52}$，随指数翻倍；$\operatorname{ulp}(10^{16})=2$</td></tr>
+    <tr><td>基本误差界</td><td>$|\operatorname{fl}(x)-x|\le\frac{\varepsilon}{2}|x|$；每次运算都满足，但不保证误差不累积</td></tr>
+    <tr><td>两类误差</td><td>截断（有限项，随 $h$ 减小）+ 舍入（有限位，随 $h$ 减小而增大）$\Rightarrow$ U 形</td></tr>
+    <tr><td>有效数字</td><td>相对误差 $\le0.5\times10^{-p}$ 即 $p$ 位；放大 $10^{k}$ 倍就丢 $k$ 位</td></tr>
+    <tr><td>条件数</td><td>$\kappa(A)=\|A\|\|A^{-1}\|=\sigma_{\max}/\sigma_{\min}$；相对误差放大 $\le\kappa$ 倍，丢约 $\log_{10}\kappa$ 位</td></tr>
+    <tr><td>根的条件数</td><td>$1/|f'(r)|$；重根为无穷大，扰动 $\delta$ 使根移 $\sqrt{\delta}$</td></tr>
+    <tr><td>后向稳定</td><td>$\hat{\mathbf{x}}$ 精确解某个 $(A+\Delta A)\hat{\mathbf{x}}=\mathbf{b}+\Delta\mathbf{b}$，$\|\Delta A\|\le c(n)\varepsilon\|A\|$</td></tr>
+    <tr><td>总误差</td><td>$\dfrac{\|\hat{\mathbf{x}}-\mathbf{x}\|}{\|\mathbf{x}\|}\lesssim\kappa(A)\,c(n)\,\varepsilon$：条件数 × 算法常数 × 机器精度</td></tr>
+    <tr><td>二分法</td><td>$|m_k-r|\le(b-a)/2^{k+1}$；步数 $\lceil\log_2((b-a)/\text{tol})\rceil$；每步 $0.301$ 位</td></tr>
+    <tr><td>牛顿法</td><td>$x_{k+1}=x_k-f/f'$；$e_{k+1}=\dfrac{f''(\xi)}{2f'(x_k)}e_k^{2}$，位数翻倍</td></tr>
+    <tr><td>割线法</td><td>用差商代替导数；阶 $\varphi=1.618$；每步只要一次新求值</td></tr>
+    <tr><td>主元</td><td>选列中绝对值最大者，$|m_{ik}|\le1$；部分主元的高斯消元后向稳定</td></tr>
+    <tr><td>成本</td><td>消元 $2n^{3}/3$；LU 后每次求解 $2n^{2}$；求逆 $\approx2.7n^{3}$，精度更差且破坏稀疏</td></tr>
+    <tr><td>最小二乘</td><td>正规方程 $A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$，$\kappa$ 被平方；QR 解 $R_1\hat{\mathbf{x}}=Q^{\mathsf{T}}\mathbf{b}$，$\kappa(R_1)=\kappa(A)$</td></tr>
+    <tr><td>插值</td><td>$f-p=\dfrac{f^{(n+1)}(\xi)}{(n+1)!}\omega(x)$；等距节点在端点使 $|\omega|$ 暴涨（龙格）</td></tr>
+    <tr><td>积分阶</td><td>梯形 $-(b-a)h^{2}f''/12$（$h$ 减半降 $4$ 倍）；Simpson $-(b-a)h^{4}f^{(4)}/180$（降 $16$ 倍）</td></tr>
+    <tr><td>数值微分</td><td>前向：$h^{*}\approx\sqrt{\varepsilon}$、误差 $\approx\sqrt{\varepsilon}$；中心：$h^{*}\approx\varepsilon^{1/3}$、误差 $\approx\varepsilon^{2/3}$</td></tr>
+    <tr><td>停止准则</td><td>$|dx|\le\text{atol}+\text{rtol}|x|$；容差不可小于 $\varepsilon|x|$；必须有迭代上限；不可只看残差</td></tr>
+    <tr><td>定点</td><td>$Qm.n$：范围 $\pm2^{m-1}$，分辨率 $2^{-n}$；误差有绝对上界（半 LSB），但会溢出、会有偏累积</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>浮点数是一组离散格点，不是连续实数轴。</strong>格点间距随量级翻倍，所以在 $10^{16}$ 处 $+1$ 等于没加，在 $0.3$ 处 $0.1+0.2$ 差一格。判相等、判零、判阈值，都要先想清楚"格点在哪"。</li>
+    <li><strong>误差 = 条件数 × 算法常数 × 机器精度。</strong>三者都可算，所以"这个答案最多错多少"是能写进需求的一句话。诊断"不够准"，先算 $\kappa$，再查算法，最后才怀疑硬件。</li>
+    <li><strong>数学等价不等于数值等价。</strong>$(1-\cos x)/x^{2}$ 与 $2\sin^{2}(x/2)/x^{2}$、正规方程与 QR、$A^{-1}\mathbf{b}$ 与 $A\backslash\mathbf{b}$——每一对在纸上恒等，在硅片上分出胜负。选写法，就是选算法。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元是<strong>综合项目：从数学到车</strong>。它不讲新知识，而是把 u01–u17 的工具各用一次：状态空间建模（u12）、噪声与协方差（u09/u10）、最小二乘与卡尔曼滤波（u11）、定点与浮点的取舍（本单元）、残差与置信区间（u10）、蒙特卡洛验证（u09）。你会看到一个真实的工程结论怎么从一堆公式里长出来，以及它在哪里会失效。本单元"$0.1+0.2$ 差一格"这个细节，在项目里会以"协方差矩阵失去正定性"的形式再出现一次——原因还是同一个：浮点格子。</p>
+
+<script type="application/json" class="objectives">
+[
+  "读出 IEEE 754 的符号、指数、尾数，并算出任意量级处的 ulp 与机器精度 ε",
+  "区分截断误差与舍入误差，解释总误差对步长为什么是 U 形",
+  "用条件数判断问题是否病态，并用后向误差说明算法稳定的含义",
+  "由误差公式预言二分法的步数与牛顿法的二次收敛，并解释割线法的 φ 阶",
+  "用部分主元高斯消元与 LU 解线性方程组，说明为什么不该求逆",
+  "用 QR 而非正规方程解最小二乘，并解释 κ(AᵀA)=κ(A)² 的后果",
+  "写出插值余项，用龙格现象说明为什么查表要用分段低次",
+  "给出数值微分的误差模型与最优步长，说明积分为何相反地稳定",
+  "设计合理的迭代停止准则，并在定点实现中识别量化误差与有偏累积"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

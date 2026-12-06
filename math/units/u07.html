@@ -1,0 +1,1787 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线性代数 I：向量与矩阵 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u07" data-root="../">
+
+<p class="kicker">第一阶段 · 线性代数 · 第 7 单元</p>
+<h1>线性代数 I：向量与矩阵</h1>
+<p class="lede">四个轮速传感器读到 $(100.0,\ 100.2,\ 99.8,\ 100.1)$。你怎么用数学说清"它们大致在说同一件事"？答案是一条过原点的直线，而"不一致"就是到这条直线的距离。这个单元从这句话出发，一路走到矩阵、秩、行列式与投影——最后你会看到，整辆车的状态估计都建在同一个几何上。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">向量：箭头也是数组</a></li>
+    <li><a href="#s2">张成与子空间：所有可能的走法</a></li>
+    <li><a href="#s3">线性无关：哪一个向量是多余的</a></li>
+    <li><a href="#s4">基、维数与坐标：同一支箭，不同的尺子</a></li>
+    <li><a href="#s5">矩阵是线性映射：两种读法，同一件事</a></li>
+    <li><a href="#s6">矩阵乘法：复合的算术</a></li>
+    <li><a href="#s7">秩与四个基本子空间：空间的账本</a></li>
+    <li><a href="#s8">可逆性：五种说法，一件事</a></li>
+    <li><a href="#s9">高斯消元：把方程变成阶梯</a></li>
+    <li><a href="#s10">行列式：体积的语言</a></li>
+    <li><a href="#s11">内积与正交：角度回来了</a></li>
+    <li><a href="#s12">投影：最近的点</a></li>
+    <li><a href="#s13">Gram–Schmidt 与正交矩阵</a></li>
+    <li><a href="#s14">最小二乘的几何预告</a></li>
+    <li><a href="#s15">工程现场：把四个轮速装进矩阵</a></li>
+    <li><a href="#s16">LAB：numpy 做一致性检验</a></li>
+    <li><a href="#s17">习题</a></li>
+    <li><a href="#s18">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先看一个你每天都会遇到、但可能从没从数学角度拆开过的场景。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 四个轮速读数</div>
+  <p>你的车上有四个轮速传感器。某个采样时刻，它们报出（单位 km/h）：</p>
+  <script type="text/x-tex" data-display="1">\mathbf{v}=(100.0,\ 100.2,\ 99.8,\ 100.1)^{\mathsf{T}}.</script>
+  <p>你想判断：<strong>这四个数是不是在说同一件事？有没有一个传感器坏了？</strong></p>
+  <p>如果四个轮子真的同速，这个向量应该长成 $v\cdot(1,1,1,1)^{\mathsf{T}}$ 的样子——四个分量全相等。所有这样的向量，在 $\mathbb{R}^4$ 里构成一条<strong>过原点的直线</strong>。这条直线就是"四轮一致的理想世界"。</p>
+  <p>真实读数不在这条直线上。最接近的公共值取多少？直觉是平均值 $100.025$。把它减掉，得到残差</p>
+  <script type="text/x-tex" data-display="1">\mathbf{r}=(100.0,100.2,99.8,100.1)^{\mathsf{T}}-100.025\cdot(1,1,1,1)^{\mathsf{T}}=(-0.025,\ 0.175,\ -0.225,\ 0.075)^{\mathsf{T}},</script>
+  <p>它的长度 $\|\mathbf{r}\|=\sqrt{0.0875}\approx 0.296\ \text{km/h}$。如果 3 号传感器偏了 $+3\ \text{km/h}$，同一个算法给出的残差会跳到 $2.34\ \text{km/h}$。设一个 $0.5\ \text{km/h}$ 的阈值，前者通过、后者报警。</p>
+  <p>就这么简单？<strong>不。</strong>这个"减去均值、量残差"的动作，其实是把向量投影到一条直线上；而"直线"可以换成平面、换成高维子空间、换成一整族线性模型。整部线性代数，就是在回答一个问题：<em>一个向量离一个子空间有多远，最近的那个点在哪？</em></p>
+</div>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这个单元只讲一件事</div>
+  <p><strong>一致性是一个几何概念：向量落在某个子空间里。</strong>四个读数"大致一致"，意思是 $\mathbf{v}$ 离直线 $\operatorname{span}\{(1,1,1,1)\}$ 很近；一个线性模型"解释得好"，意思是数据向量离模型张成的子空间很近。</p>
+  <p>而线性代数提供的语言，恰好能把这句话说得既精确又可计算：<strong>向量</strong>是空间里的对象，<strong>矩阵</strong>是空间之间的动作，<strong>秩</strong>是动作之后还剩多少维，<strong>投影</strong>是"最近的点"，<strong>行列式</strong>是动作把体积放大或压扁了多少倍。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>向量：箭头也是数组</h2>
+
+<h3>两种视角，一个对象</h3>
+
+<p>你在工程里写的 <code>float v[4]</code> 是一个数组；你在物理课上画的力是一个箭头。这两件事在数学里是同一个东西的两个侧面。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 向量与 $\mathbb{R}^n$ <em>VECTOR</em></div>
+  <p>$\mathbb{R}^n$ 是 $n$ 个实数的<strong>有序组</strong>的全体：</p>
+  <script type="text/x-tex" data-display="1">\mathbb{R}^n=\big\{(v_1,v_2,\dots,v_n): v_i\in\mathbb{R}\big\}.</script>
+  <p>一个元素 $\mathbf{v}=(v_1,\dots,v_n)$ 称为一个<strong>向量</strong>（vector），$v_i$ 称为它的第 $i$ 个<strong>分量</strong>（component）。两个向量相等，当且仅当每个分量都相等。</p>
+  <p>加法与数乘都<strong>逐分量</strong>定义：</p>
+  <script type="text/x-tex" data-display="1">(\mathbf{u}+\mathbf{v})_i=u_i+v_i,\qquad (c\mathbf{v})_i=c\,v_i.</script>
+</div>
+
+<p><strong>箭头视角</strong>：一个向量是一个有方向、有长度的箭头，起点放在原点。$\mathbb{R}^2$ 里的 $(3,2)$ 就是从原点走到 $(3,2)$ 的那支箭。$\mathbb{R}^3$ 同理。这个视角给你几何直觉：加法是"首尾相接"，数乘是"沿同一方向拉长或缩短（$c&lt;0$ 时反向）"。</p>
+
+<p><strong>数组视角</strong>：一个向量就是一列数。这个视角给你计算能力：加法就是对应分量相加，数乘就是每个分量乘同一个数。$\mathbb{R}^4$ 里的向量画不出来，但它的代数与 $\mathbb{R}^2$ 完全一样——这正是线性代数能从二维推广到任意维的原因。</p>
+
+<p>两个视角必须同时握住。<strong>只握住数组，你会把矩阵当成一张表格；只握住箭头，你会算不动四维、十维、一千维的问题。</strong>本单元余下的每一节，都会在这两个视角之间来回翻译。</p>
+
+<h3>线性组合：向量世界里唯一的"配方"</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 线性组合 <em>LINEAR COMBINATION</em></div>
+  <p>给定向量 $\mathbf{v}_1,\dots,\mathbf{v}_k\in\mathbb{R}^n$ 与实数 $c_1,\dots,c_k$，称</p>
+  <script type="text/x-tex" data-display="1">c_1\mathbf{v}_1+c_2\mathbf{v}_2+\cdots+c_k\mathbf{v}_k</script>
+  <p>为这些向量的一个<strong>线性组合</strong>（linear combination），$c_i$ 称为<strong>系数</strong>（coefficient）。</p>
+</div>
+
+<p>几何上，线性组合就是"按配方走路"：先沿 $\mathbf{v}_1$ 走 $c_1$ 倍，再沿 $\mathbf{v}_2$ 走 $c_2$ 倍……负系数表示往回走。$\mathbb{R}^2$ 里的两个不共线向量，用所有可能的配方能走遍整个平面；两个共线向量，无论怎么配都只能在一条直线上走。</p>
+
+<p>看一个具体的配方。取 $\mathbf{v}_1=(1,1)$，$\mathbf{v}_2=(1,-1)$，则</p>
+
+<script type="text/x-tex" data-display="1">2\mathbf{v}_1+1\mathbf{v}_2=2(1,1)+(1,-1)=(3,1).</script>
+
+<p>所以 $(3,1)$ 是 $\mathbf{v}_1,\mathbf{v}_2$ 的一个线性组合。反过来，$(1,0)$ 呢？解 $c_1(1,1)+c_2(1,-1)=(1,0)$，得到 $c_1+c_2=1$、$c_1-c_2=0$，即 $c_1=c_2=\tfrac{1}{2}$。也能配出来。事实上这个平面上任何一个向量都能被这两个向量配出来——因为它们不共线。</p>
+
+<p>线性组合是线性代数里<strong>唯一</strong>的运算。听起来寒酸，但请记住这句话：后面所有的概念——张成、无关、基、秩、列空间、解方程——都是"某个向量能不能写成某些向量的线性组合"这句话的变体。整座大厦只用这一种砖。</p>
+
+<h3>标准基：最省事的那组配方</h3>
+
+<p>记 $\mathbf{e}_1=(1,0,\dots,0)$，$\mathbf{e}_2=(0,1,0,\dots,0)$，……，$\mathbf{e}_n=(0,\dots,0,1)$。任何 $\mathbf{v}=(v_1,\dots,v_n)$ 都可以写成</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{v}=v_1\mathbf{e}_1+v_2\mathbf{e}_2+\cdots+v_n\mathbf{e}_n.</script>
+
+<p>这组 $\mathbf{e}_1,\dots,\mathbf{e}_n$ 称为 $\mathbb{R}^n$ 的<strong>标准基</strong>（standard basis）。它之所以"标准"，只是因为我们默认用这套坐标轴。换一组基，同一个向量的坐标会变——这是第 4 节的主题，也是 u08 里"相似矩阵"的伏笔。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>向量不是它的坐标</div>
+  <p>$(3,2)$ 这个数组，是在标准基下对"从原点指向右上方的那个箭头"的描述。如果换一组坐标轴，同一个箭头的数组会变成别的样子。几何对象不变，描述变了。</p>
+  <p>这不是文字游戏。在车上，同一个横摆角速度，用车身坐标系描述是一个数，用大地坐标系描述是另一个数；它们指的是同一个物理量。第 4 节会把这件事说得精确：<strong>坐标是相对于基的。</strong></p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>张成与子空间：所有可能的走法</h2>
+
+<h3>张成：把配方走遍</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 张成 <em>SPAN</em></div>
+  <p>向量 $\mathbf{v}_1,\dots,\mathbf{v}_k$ 的<strong>张成</strong>（span）是它们所有线性组合构成的集合：</p>
+  <script type="text/x-tex" data-display="1">\operatorname{span}\{\mathbf{v}_1,\dots,\mathbf{v}_k\}=\big\{c_1\mathbf{v}_1+\cdots+c_k\mathbf{v}_k: c_i\in\mathbb{R}\big\}.</script>
+</div>
+
+<p>几个例子，请在脑子里画出它们：</p>
+
+<ul>
+  <li>$\operatorname{span}\{(1,0,0),(0,1,0)\}$ 是 $\mathbb{R}^3$ 里的 $xy$ 平面。</li>
+  <li>$\operatorname{span}\{(1,1)\}$ 是 $\mathbb{R}^2$ 里过原点、斜率为 $1$ 的直线。</li>
+  <li>$\operatorname{span}\{(1,2),(2,4)\}$ 还是那条直线：第二个向量是第一个的两倍，它没有带来任何新方向。</li>
+  <li>$\operatorname{span}\{\mathbf{0}\}=\{\mathbf{0}\}$：零向量无论怎么放大缩小都还是零。</li>
+</ul>
+
+<h3>子空间：对线性组合封闭的集合</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 子空间 <em>SUBSPACE</em></div>
+  <p>$\mathbb{R}^n$ 的一个非空子集 $W$ 称为<strong>子空间</strong>（subspace），若它对加法与数乘都封闭：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>含零</strong>：$\mathbf{0}\in W$；</li>
+    <li><strong>对加法封闭</strong>：$\mathbf{u},\mathbf{w}\in W\Rightarrow \mathbf{u}+\mathbf{w}\in W$；</li>
+    <li><strong>对数乘封闭</strong>：$\mathbf{u}\in W$、$c\in\mathbb{R}\Rightarrow c\mathbf{u}\in W$。</li>
+  </ol>
+</div>
+
+<p>第 1 条其实可以由第 3 条推出（取 $c=0$），单独写出来是因为它最好检查，也最容易被违反。三条合起来说的是一件事：<strong>子空间是对线性组合封闭的集合</strong>。你对其中任意几个向量做任意线性组合，结果还在里面。</p>
+
+<p>这个"封闭"的要求，正是"过原点"的几何含义。一条不过原点的直线，比如 $y=2x+1$，不含 $\mathbf{0}$；它对加法也不封闭：$(0,1)$ 与 $(1,3)$ 都在这条线上，但它们的和 $(1,4)$ 不在。一条过原点的直线则三条全满足。</p>
+
+<h3>哪些是子空间，哪些不是</h3>
+
+<table>
+  <thead><tr><th style="width:34%">集合</th><th style="width:14%">子空间？</th><th>原因</th></tr></thead>
+  <tbody>
+    <tr><td>$\{\mathbf{0}\}$</td><td>是</td><td>零向量的所有线性组合仍是零</td></tr>
+    <tr><td>$\mathbb{R}^n$ 本身</td><td>是</td><td>当然封闭</td></tr>
+    <tr><td>过原点的直线 / 平面</td><td>是</td><td>线性组合仍在同一直线 / 平面内</td></tr>
+    <tr><td>$\ker A=\{\mathbf{x}: A\mathbf{x}=\mathbf{0}\}$</td><td>是</td><td>$A(\mathbf{x}+\mathbf{y})=A\mathbf{x}+A\mathbf{y}=\mathbf{0}$，$A(c\mathbf{x})=cA\mathbf{x}=\mathbf{0}$</td></tr>
+    <tr><td>$\operatorname{col} A=\{A\mathbf{x}\}$</td><td>是</td><td>$A\mathbf{x}+A\mathbf{y}=A(\mathbf{x}+\mathbf{y})$，$cA\mathbf{x}=A(c\mathbf{x})$</td></tr>
+    <tr><td>不过原点的直线</td><td>否</td><td>不含 $\mathbf{0}$；对加法也不封闭</td></tr>
+    <tr><td>第一象限 $\{(x,y):x\ge0,y\ge0\}$</td><td>否</td><td>对正数乘封闭，但 $(-1)\cdot(1,0)=(-1,0)$ 跑出去了</td></tr>
+    <tr><td>$x$ 轴与 $y$ 轴的并集</td><td>否</td><td>含零、对数乘封闭，但 $(1,0)+(0,1)=(1,1)$ 不在并集里</td></tr>
+    <tr><td>坐标全为整数的向量</td><td>否</td><td>对加法封闭，但 $0.5\cdot(1,0)=(0.5,0)$ 不是整数坐标</td></tr>
+  </tbody>
+</table>
+
+<p>最后三个非例值得盯住：它们各自只违反了三条中的一条。第一象限违反"数乘"（负数），并集违反"加法"，整数格点也违反"数乘"（非整数倍）。<strong>判断一个集合是不是子空间，不要凭感觉，逐条检查三个封闭性；抓住一条违反就够。</strong></p>
+
+<div class="theorem">
+  <div class="head">定理 · 张成是最小的子空间 <em>SPAN IS A SUBSPACE</em></div>
+  <p>$\operatorname{span}\{\mathbf{v}_1,\dots,\mathbf{v}_k\}$ 是一个子空间；并且任何包含 $\mathbf{v}_1,\dots,\mathbf{v}_k$ 的子空间都包含它。</p>
+  <div class="proof">
+    <p><strong>是子空间：</strong>$\mathbf{0}=0\mathbf{v}_1$ 在张成里。若 $\mathbf{x}=\sum a_i\mathbf{v}_i$、$\mathbf{y}=\sum b_i\mathbf{v}_i$，则</p>
+    <script type="text/x-tex" data-display="1">\mathbf{x}+\mathbf{y}=\sum(a_i+b_i)\mathbf{v}_i,\qquad c\mathbf{x}=\sum(ca_i)\mathbf{v}_i,</script>
+    <p>仍在张成里。三条封闭性都满足。</p>
+    <p><strong>最小：</strong>设 $W$ 是任一包含所有 $\mathbf{v}_i$ 的子空间。由数乘封闭，$a_i\mathbf{v}_i\in W$；由加法封闭（反复使用），$\sum a_i\mathbf{v}_i\in W$。所以张成的每个元素都在 $W$ 里。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>"最小"这两个字很值钱。它说的是：张成不是"随便造出来的一个子空间"，而是<strong>恰好够用的那一个</strong>——要包含这些向量，你至少得包含它们的所有线性组合；而把这些组合全收进来，就已经封闭了，不必再加任何东西。</p>
+
+<h3>回到四个轮速</h3>
+
+<p>现在可以把开场那句话说得精确了。设</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{1}=(1,1,1,1)^{\mathsf{T}}\in\mathbb{R}^4.</script>
+
+<p>"四个轮速一致"的所有可能读数，构成集合</p>
+
+<script type="text/x-tex" data-display="1">C=\operatorname{span}\{\mathbf{1}\}=\{v\mathbf{1}: v\in\mathbb{R}\},</script>
+
+<p>它是 $\mathbb{R}^4$ 中一条过原点的直线，因而是一个<strong>一维子空间</strong>。你的读数 $\mathbf{v}=(100.0,100.2,99.8,100.1)^{\mathsf{T}}$ 不在 $C$ 里。所谓"一致性检验"，就是问 $\mathbf{v}$ 离 $C$ 有多远；所谓"最接近的公共值"，就是 $C$ 中离 $\mathbf{v}$ 最近的那个点。</p>
+
+<p>注意这里发生了什么：<strong>一个关于四个传感器的工程判断，被翻译成了一个关于子空间的几何问题。</strong>而几何问题有统一的解法（第 12 节的投影），不需要为每个传感器、每种车型重新发明。这就是为什么线性代数值得学——它不是给你一堆公式，而是给你一套<em>把不同问题变成同一个问题</em>的语言。</p>
+
+<h2 id="s3"><span class="num">3</span>线性无关：哪一个向量是多余的</h2>
+
+<h3>定义：只有平凡的配方能得到零</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 线性无关 <em>LINEARLY INDEPENDENT</em></div>
+  <p>向量组 $\mathbf{v}_1,\dots,\mathbf{v}_k$ 称为<strong>线性无关</strong>（linearly independent），若</p>
+  <script type="text/x-tex" data-display="1">c_1\mathbf{v}_1+\cdots+c_k\mathbf{v}_k=\mathbf{0}</script>
+  <p>只有唯一解 $c_1=\cdots=c_k=0$。否则称为<strong>线性相关</strong>（linearly dependent）：存在一组不全为零的系数，使组合等于零。</p>
+</div>
+
+<p>这个定义初看有点绕：为什么用"等于零"来定义"无关"？因为它抓住的正是"多余"这件事。如果一组向量里有一个能被其余的组合出来，那么把那个向量减去、系数取 $-1$，就能用一组<strong>不全为零</strong>的系数凑出零。反过来，任何非平凡的零组合，都意味着某个向量能被其余的表示。</p>
+
+<p>看几个例子：</p>
+
+<ul>
+  <li>$\mathbf{e}_1=(1,0,0)$、$\mathbf{e}_2=(0,1,0)$、$\mathbf{e}_3=(0,0,1)$ 线性无关。要让 $c_1\mathbf{e}_1+c_2\mathbf{e}_2+c_3\mathbf{e}_3=(c_1,c_2,c_3)$ 等于零，只能三个系数全为零。</li>
+  <li>$(1,2)$ 与 $(2,4)$ 线性相关：$2\cdot(1,2)-1\cdot(2,4)=(0,0)$。</li>
+  <li>$(1,0,0)$、$(0,1,0)$、$(1,1,0)$ 线性相关：第三个等于前两个之和，所以 $1\cdot\mathbf{v}_1+1\cdot\mathbf{v}_2-1\cdot\mathbf{v}_3=\mathbf{0}$。</li>
+  <li>任何包含 $\mathbf{0}$ 的向量组都线性相关：取 $\mathbf{0}$ 的系数为 $1$，其余为 $0$，就得到非平凡的零组合。</li>
+  <li>空集按约定是线性无关的（没有向量可以组合出非零）。这个约定在"基"的定义里会用到。</li>
+</ul>
+
+<h3>等价刻画：没有一个是多余的</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 线性无关的三种说法 <em>EQUIVALENT CHARACTERIZATIONS</em></div>
+  <p>对向量组 $S=\{\mathbf{v}_1,\dots,\mathbf{v}_k\}$，下列三条等价：</p>
+  <ol style="margin:.3rem 0">
+    <li>$S$ 线性无关；</li>
+    <li>$S$ 中没有一个向量能写成其余向量的线性组合；</li>
+    <li>$S$ 的张成中每个向量都有<strong>唯一</strong>的系数表示。</li>
+  </ol>
+  <div class="proof">
+    <p><strong>(1) $\Rightarrow$ (2)：</strong>反设某个 $\mathbf{v}_j=\sum_{i\ne j}c_i\mathbf{v}_i$。移项得</p>
+    <script type="text/x-tex" data-display="1">\sum_{i\ne j}c_i\mathbf{v}_i-\mathbf{v}_j=\mathbf{0},</script>
+    <p>其中 $\mathbf{v}_j$ 的系数是 $-1\ne0$，这是一组不全为零的系数，与线性无关矛盾。</p>
+    <p><strong>(2) $\Rightarrow$ (1)：</strong>若存在不全为零的 $c_i$ 使 $\sum c_i\mathbf{v}_i=\mathbf{0}$，取一个 $c_j\ne0$，则</p>
+    <script type="text/x-tex" data-display="1">\mathbf{v}_j=-\frac{1}{c_j}\sum_{i\ne j}c_i\mathbf{v}_i,</script>
+    <p>即 $\mathbf{v}_j$ 能写成其余的线性组合，矛盾。</p>
+    <p><strong>(1) $\Rightarrow$ (3)：</strong>若 $\sum a_i\mathbf{v}_i=\sum b_i\mathbf{v}_i$，相减得 $\sum(a_i-b_i)\mathbf{v}_i=\mathbf{0}$。由线性无关，$a_i-b_i=0$，即 $a_i=b_i$。</p>
+    <p><strong>(3) $\Rightarrow$ (1)：</strong>$\mathbf{0}$ 有一个系数全为零的表示；由唯一性，任何等于零的组合都必须系数全为零。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>第 (2) 条是"多余"的精确版本：<strong>线性相关 = 组里至少有一个向量是多余的</strong>。这里"多余"有可操作的含义：把它删掉，张成不变。</p>
+
+<div class="theorem">
+  <div class="head">命题 · 删掉多余向量 <em>REDUNDANCY</em></div>
+  <p>若 $\mathbf{v}_j\in\operatorname{span}\{\mathbf{v}_i: i\ne j\}$，则</p>
+  <script type="text/x-tex" data-display="1">\operatorname{span}\{\mathbf{v}_1,\dots,\mathbf{v}_k\}=\operatorname{span}\{\mathbf{v}_i: i\ne j\}.</script>
+  <div class="proof">
+    <p>"$\supseteq$"显然（少几个向量的组合也是多几个向量的组合）。"$\subseteq$"：任取张成中一个向量 $\sum c_i\mathbf{v}_i$，把 $\mathbf{v}_j$ 用它在其它的线性组合代入，就得到只用其余向量的组合。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个命题给了一个算法：<em>从一组向量出发，不断删掉能被其余表示的向量，直到删不动为止；剩下的就是一组线性无关、且张成同一个空间的向量。</em>第 4 节的"基"，就是删到这个程度的结果。</p>
+
+<h3>几何直觉：共线、共面、以及更高维</h3>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.4,3.4], "y":[-0.4,3.4], "w":470, "h":462, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"红色共线（相关）；青色不共线（无关）",
+  "series":[
+    {"seg":[[-0.4,-0.4],[3.4,3.4]],"color":"crimson","dash":1,"width":1.2},
+    {"arrow":[0,0,1,1],"color":"crimson","width":2.2},
+    {"arrow":[0,0,2,2],"color":"crimson","width":2.2,"dash":0},
+    {"text":[2.15,1.85,"(2,2)"],"color":"crimson","size":11},
+    {"text":[1.0,0.72,"(1,1)"],"color":"crimson","size":11},
+    {"arrow":[0,0,2.6,0.5],"color":"teal","width":2.2},
+    {"arrow":[0,0,0.5,2.6],"color":"teal","width":2.2},
+    {"text":[2.55,0.25,"(2.6,0.5)"],"color":"teal","size":11,"anchor":"end"},
+    {"text":[0.1,2.8,"(0.5,2.6)"],"color":"teal","size":11,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">红色两个向量在同一条直线上：$(2,2)=2(1,1)$，所以它们线性相关，张成只是那条直线（一维）。</p>
+    <p>青色两个向量不共线：无论怎么配系数，都不可能用其中一个表示另一个。它们线性无关，张成整个 $\mathbb{R}^2$（二维）。</p>
+    <p><strong>维数就是"能张出多少方向"。</strong>两个向量最多张出二维；要张出三维，至少需要三个不共面的向量。</p>
+  </div>
+</div>
+
+<p>在 $\mathbb{R}^2$ 里，线性相关就是"共线"；在 $\mathbb{R}^3$ 里，两个向量相关仍是共线，三个向量相关则意味着它们<strong>共面</strong>（其中一个落在另外两个张成的平面里）。更高维没法画，但判据不变：能不能用其余的表示。</p>
+
+<p>一个马上会用到的事实：<strong>$\mathbb{R}^n$ 里任何 $n+1$ 个向量都线性相关。</strong>直觉是"$n$ 维空间最多只有 $n$ 个独立方向"，但严格证明要等第 7 节的秩-零化度定理。这里先记住结论，到时候你会看到它只是"信息守恒"的一个推论。</p>
+
+<h2 id="s4"><span class="num">4</span>基、维数与坐标：同一支箭，不同的尺子</h2>
+
+<h3>基：不多不少的一组向量</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 基与维数 <em>BASIS & DIMENSION</em></div>
+  <p>子空间 $W$ 的一组向量 $\mathcal{B}=\{\mathbf{b}_1,\dots,\mathbf{b}_k\}$ 称为 $W$ 的<strong>基</strong>（basis），若它同时满足：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>张成</strong>：$\operatorname{span}\mathcal{B}=W$（够用）；</li>
+    <li><strong>线性无关</strong>：没有多余的向量（不多余）。</li>
+  </ol>
+  <p>$W$ 的<strong>维数</strong>（dimension）$\dim W$ 定义为任一组基中向量的个数。零子空间 $\{\mathbf{0}\}$ 的维数约定为 $0$。</p>
+</div>
+
+<p>"基"是两个要求的交集：<strong>张成保证每个向量都能被表示，无关保证表示方式唯一。</strong>少一个都不行。$\{(1,0),(0,1),(1,1)\}$ 能张成 $\mathbb{R}^2$，但有冗余，不是基；$\{(1,1)\}$ 没有冗余，但张不成 $\mathbb{R}^2$，也不是基；$\{(1,0),(0,1)\}$ 两条都满足，是基。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 基 $\iff$ 唯一坐标 <em>COORDINATES</em></div>
+  <p>$\mathcal{B}=\{\mathbf{b}_1,\dots,\mathbf{b}_n\}$ 是 $W$ 的基，当且仅当每个 $\mathbf{x}\in W$ 都能<strong>唯一</strong>地写成</p>
+  <script type="text/x-tex" data-display="1">\mathbf{x}=x_1\mathbf{b}_1+\cdots+x_n\mathbf{b}_n.</script>
+  <p>这组系数 $(x_1,\dots,x_n)$ 称为 $\mathbf{x}$ 在基 $\mathcal{B}$ 下的<strong>坐标</strong>（coordinates），记作 $[\mathbf{x}]_{\mathcal{B}}$。</p>
+  <div class="proof">
+    <p>若 $\mathcal{B}$ 是基，张成给存在性，线性无关给唯一性（第 3 节定理的 (1)$\Rightarrow$(3)）。反之，若每个向量都有唯一表示，则张成显然；而 $\mathbf{0}$ 的唯一表示是系数全零，故 $\mathcal{B}$ 线性无关。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>看一个具体的坐标变换。取 $\mathbb{R}^2$ 的基</p>
+
+<script type="text/x-tex" data-display="1">\mathcal{B}=\{\mathbf{b}_1,\mathbf{b}_2\}=\{(1,0),(1,1)\}.</script>
+
+<p>向量 $\mathbf{x}=(3,2)$ 在标准基下的坐标就是 $(3,2)$。在 $\mathcal{B}$ 下呢？解</p>
+
+<script type="text/x-tex" data-display="1">c_1(1,0)+c_2(1,1)=(3,2)\quad\implies\quad c_2=2,\ c_1=1.</script>
+
+<p>所以 $[\mathbf{x}]_{\mathcal{B}}=(1,2)^{\mathsf{T}}$。<strong>同一个箭头，两套坐标：$(3,2)$ 与 $(1,2)$。</strong>它们不是两个向量，而是同一个向量的两种描述。就像"25 °C"与"77 °F"是同一个温度。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>不要把坐标当成向量本身</div>
+  <p>初学线性代数最常见的错误，是把"坐标数组"与"几何向量"混为一谈。$(3,2)$ 在标准基下是右上方的箭头；在基 $\{(1,0),(1,1)\}$ 下，同一个箭头写作 $(1,2)$。如果你把 $(1,2)$ 当成"另一个箭头"，就会算错所有与基有关的结论。</p>
+  <p>u08 会把这个思想推到极致：同一个线性映射，在不同基下的矩阵不同，但它们描述的是<strong>同一个动作</strong>。那叫相似（similar）。</p>
+</div>
+
+<h3>维数为什么是良定义的</h3>
+
+<p>"任一组基中向量的个数"这句话，需要证明不同的基不会给出不同的数。否则"维数"就没有意义。证明靠一个交换论证（Steinitz exchange）。</p>
+
+<div class="theorem">
+  <div class="head">引理 · 交换引理 <em>STEINITZ EXCHANGE</em></div>
+  <p>若 $\mathbf{u}_1,\dots,\mathbf{u}_k$ 张成 $W$，而 $\mathbf{v}_1,\dots,\mathbf{v}_m$ 在 $W$ 中线性无关，则 $m\le k$。</p>
+  <div class="proof">
+    <p>反设 $m&gt;k$。因为 $\mathbf{u}$ 组张成 $W$，$\mathbf{v}_1$ 可以写成 $\sum c_i\mathbf{u}_i$，且因为它非零，至少有一个 $c_i\ne0$。把对应的 $\mathbf{u}_i$ 换成 $\mathbf{v}_1$，新的 $k$ 个向量仍然张成 $W$：被换掉的那个 $\mathbf{u}_i$ 可以用 $\mathbf{v}_1$ 和剩下的 $\mathbf{u}$ 表示。</p>
+    <p>重复这个过程：第 $j$ 步把 $\mathbf{v}_j$ 加入，换掉一个 $\mathbf{u}$，仍然张成 $W$。因为 $\mathbf{v}_j$ 不能由 $\mathbf{v}_1,\dots,\mathbf{v}_{j-1}$ 表示（否则这组 $\mathbf{v}$ 就相关了），所以被换掉的 $\mathbf{u}$ 一定存在。做满 $k$ 步后，$\mathbf{v}_1,\dots,\mathbf{v}_k$ 张成 $W$。</p>
+    <p>但 $m&gt;k$，所以 $\mathbf{v}_{k+1}$ 也在 $W$ 中，就能写成 $\mathbf{v}_1,\dots,\mathbf{v}_k$ 的线性组合——这与 $\mathbf{v}$ 组线性无关矛盾。故 $m\le k$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>现在取 $W$ 的两组基 $\mathcal{B}_1,\mathcal{B}_2$。$\mathcal{B}_1$ 张成、$\mathcal{B}_2$ 无关，由引理 $|\mathcal{B}_2|\le|\mathcal{B}_1|$；交换角色得 $|\mathcal{B}_1|\le|\mathcal{B}_2|$。所以两者相等，维数良定义。</p>
+
+<p>交换引理还给出两个常用推论：</p>
+
+<ul>
+  <li><strong>任何张成组至少有 $\dim W$ 个向量</strong>（否则与"基是无关组"矛盾）。</li>
+  <li><strong>任何无关组至多有 $\dim W$ 个向量</strong>（否则与"基是张成组"矛盾）。</li>
+</ul>
+
+<div class="theorem">
+  <div class="head">推论 · 基的延拓 <em>EXTENSION</em></div>
+  <p>若 $\mathbf{v}_1,\dots,\mathbf{v}_k$ 在 $W$ 中线性无关，则可以把它们扩充成 $W$ 的一组基。</p>
+  <div class="proof">
+    <p>若它们已经张成 $W$，完成。否则取 $\mathbf{v}_{k+1}\in W$ 不在张成里；加入后仍线性无关——否则 $\mathbf{v}_{k+1}$ 就能被前面的向量表示，与选择矛盾。重复这个过程。由交换引理，$W$ 中任何无关组最多有 $\dim W$ 个元素，所以过程必然在有限步停止；停止时它张成 $W$，因而是一组基。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>于是"基"恰好是"个数等于维数的无关组"，也恰好是"个数等于维数的张成组"。这三个说法在计算中经常互换使用。</p>
+
+<p>最后记住几个数：$\dim\mathbb{R}^n=n$；$\dim\{\mathbf{0}\}=0$；$\mathbb{R}^2$ 中一条过原点的直线是 $1$ 维的——<strong>尽管它的向量有两个分量</strong>。维数不是"数组的长度"，而是"基的元素个数"。这个区别在第 7 节会变成"秩"的定义。</p>
+
+<h2 id="s5"><span class="num">5</span>矩阵是线性映射：两种读法，同一件事</h2>
+
+<p>这是本单元最重要的一节。如果只能记住一句话，请记住：<strong>矩阵不是一个装数字的表格，它是一个把向量变成向量的动作。</strong></p>
+
+<h3>矩阵是一个动作</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 矩阵与矩阵-向量乘法 <em>MATRIX</em></div>
+  <p>一个 $m\times n$ 的实矩阵 $A$ 是 $mn$ 个数排成的矩形阵列，$a_{ij}$ 表示第 $i$ 行第 $j$ 列的元素。它定义了一个映射</p>
+  <script type="text/x-tex" data-display="1">A:\mathbb{R}^n\to\mathbb{R}^m,\qquad \mathbf{x}\mapsto A\mathbf{x},</script>
+  <p>其中 $A\mathbf{x}$ 的第 $i$ 个分量是</p>
+  <script type="text/x-tex" data-display="1">(A\mathbf{x})_i=\sum_{j=1}^{n}a_{ij}x_j.</script>
+</div>
+
+<p>这个映射是<strong>线性</strong>的：</p>
+
+<div class="theorem">
+  <div class="head">定理 · 矩阵乘法是线性的 <em>LINEARITY</em></div>
+  <p>对任意 $\mathbf{x},\mathbf{y}\in\mathbb{R}^n$ 与 $c\in\mathbb{R}$，</p>
+  <script type="text/x-tex" data-display="1">A(\mathbf{x}+\mathbf{y})=A\mathbf{x}+A\mathbf{y},\qquad A(c\mathbf{x})=c\,A\mathbf{x}.</script>
+  <div class="proof">
+    <p>逐分量计算：</p>
+    <script type="text/x-tex" data-display="1">(A(\mathbf{x}+\mathbf{y}))_i=\sum_j a_{ij}(x_j+y_j)=\sum_j a_{ij}x_j+\sum_j a_{ij}y_j=(A\mathbf{x})_i+(A\mathbf{y})_i.</script>
+    <p>数乘同理。两个分量等式对每个 $i$ 成立，故向量相等。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>"线性"这个词的全部内容就是这两条：<strong>和的像等于像的和，倍的像等于像的倍。</strong>它排除了平移、平方、取绝对值、取最大值这些操作。线性映射是空间里最"规矩"的动作：它不弯曲、不折叠，只做拉伸、旋转、剪切、投影这些"平直"的事。</p>
+
+<h3>读法一：列的组合</h3>
+
+<p>把 $A$ 按列切开，记第 $j$ 列为 $\mathbf{a}_j\in\mathbb{R}^m$。那么</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A\mathbf{x}=x_1\mathbf{a}_1+x_2\mathbf{a}_2+\cdots+x_n\mathbf{a}_n</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>这个等式是本单元的枢纽。它说：<strong>$A\mathbf{x}$ 不是别的，就是 $A$ 的各列按 $\mathbf{x}$ 的分量加权求和。</strong>输入 $\mathbf{x}$ 是一张"配方"，输出是列向量的一个线性组合。</p>
+
+<p>它立刻给出两个结论：</p>
+
+<ul>
+  <li>$\operatorname{col} A:=\operatorname{span}\{\mathbf{a}_1,\dots,\mathbf{a}_n\}=\{A\mathbf{x}:\mathbf{x}\in\mathbb{R}^n\}$。矩阵的<strong>列空间</strong>（column space）就是它的<strong>像</strong>（image）。这就是为什么"解 $A\mathbf{x}=\mathbf{b}$"等价于"$\mathbf{b}$ 在不在 $A$ 的列空间里"。</li>
+  <li>$A\mathbf{e}_j=\mathbf{a}_j$。矩阵的第 $j$ 列，就是第 $j$ 个标准基向量的像。<strong>知道所有 $A\mathbf{e}_j$，就知道了整个 $A$。</strong>线性映射由它在基上的作用完全决定——这是线性代数最省力的地方。</li>
+</ul>
+
+<h3>读法二：每个分量是一个内积</h3>
+
+<p>把 $A$ 按行切开，记第 $i$ 行为 $\mathbf{r}_i^{\mathsf{T}}$。那么 $A\mathbf{x}$ 的第 $i$ 个分量是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(A\mathbf{x})_i=\sum_{j=1}^{n}a_{ij}x_j=\langle\mathbf{r}_i,\mathbf{x}\rangle</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>其中 $\langle\mathbf{u},\mathbf{v}\rangle=\sum u_jv_j$ 是内积（第 11 节细讲）。这个读法说：<strong>输出的每个分量，是输入与对应行向量的内积。</strong>行向量是一把"尺子"，量的是输入在某个方向上的投影。</p>
+
+<p>两种读法，同一件事。它们回答的是不同的问题：</p>
+
+<table>
+  <thead><tr><th style="width:10%">读法</th><th style="width:24%">看什么</th><th>回答的问题</th><th style="width:30%">典型用途</th></tr></thead>
+  <tbody>
+    <tr><td><strong>列</strong></td><td>$A$ 的列向量</td><td>输出是哪些方向的组合？能到达哪些点？</td><td>像、列空间、秩、解的存在性</td></tr>
+    <tr><td><strong>行</strong></td><td>$A$ 的行向量</td><td>每个输出分量怎么由输入加权得到？满足什么约束？</td><td>逐分量计算、方程组、投影与拟合</td></tr>
+  </tbody>
+</table>
+
+<p>不要以为其中一种"更本质"。<strong>列视角给你结构（像是什么），行视角给你计算（每个数怎么来）。</strong>同一个矩阵，你在证明里用列，在代码里用行，两者必须一致——而 (1) 与 (2) 的相等，正是"一致"的证明。</p>
+
+<h3>一个具体的矩阵，两种算法</h3>
+
+<p>取</p>
+
+<script type="text/x-tex" data-display="1">A=\begin{pmatrix}2&1\\0&1\end{pmatrix},\qquad \mathbf{x}=\begin{pmatrix}0.5\\0.5\end{pmatrix}.</script>
+
+<p><strong>列视角：</strong>$A$ 的两列是 $\mathbf{a}_1=(2,0)^{\mathsf{T}}$、$\mathbf{a}_2=(1,1)^{\mathsf{T}}$，所以</p>
+
+<script type="text/x-tex" data-display="1">A\mathbf{x}=0.5\begin{pmatrix}2\\0\end{pmatrix}+0.5\begin{pmatrix}1\\1\end{pmatrix}=\begin{pmatrix}1\\0\end{pmatrix}+\begin{pmatrix}0.5\\0.5\end{pmatrix}=\begin{pmatrix}1.5\\0.5\end{pmatrix}.</script>
+
+<p><strong>行视角：</strong>第一行 $(2,1)$ 与 $\mathbf{x}$ 的内积是 $2(0.5)+1(0.5)=1.5$；第二行 $(0,1)$ 与 $\mathbf{x}$ 的内积是 $0(0.5)+1(0.5)=0.5$。结果相同。</p>
+
+<p>这个矩阵把单位正方形变成了什么？单位正方形是 $\{s\mathbf{e}_1+t\mathbf{e}_2: 0\le s,t\le1\}$。由线性性，它的像是</p>
+
+<script type="text/x-tex" data-display="1">\{sA\mathbf{e}_1+tA\mathbf{e}_2: 0\le s,t\le1\}=\{s\mathbf{a}_1+t\mathbf{a}_2: 0\le s,t\le1\},</script>
+
+<p>也就是以 $\mathbf{a}_1,\mathbf{a}_2$ 为两条边的<strong>平行四边形</strong>。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.5,4.0], "y":[-0.5,2.5], "w":600, "h":412, "grid":1,
+  "xlabel":"x₁", "ylabel":"x₂", "title":"单位正方形 → 平行四边形，面积 = |det A| = 2",
+  "series":[
+    {"rect":[0,0,1,1],"color":"indigo","opacity":0.16,"stroke":1},
+    {"seg":[[0,0],[2,0]],"color":"teal","width":2.4},
+    {"seg":[[2,0],[3,1]],"color":"teal","width":2.4},
+    {"seg":[[3,1],[1,1]],"color":"teal","width":2.4},
+    {"seg":[[1,1],[0,0]],"color":"teal","width":2.4},
+    {"arrow":[0,0,2,0],"color":"teal","width":2.6},
+    {"arrow":[0,0,1,1],"color":"gold","width":2.6},
+    {"points":[[0,0],[1,0],[1,1],[0,1]],"mark":"dot","color":"indigo","size":4},
+    {"points":[[2,0],[3,1],[1,1]],"mark":"dot","color":"teal","size":4},
+    {"text":[1.0,-0.22,"Ae₁ = (2,0)"],"color":"teal","size":11},
+    {"text":[0.35,1.18,"Ae₂ = (1,1)"],"color":"gold","size":11},
+    {"text":[2.0,1.28,"面积 = |det A| = 2"],"color":"ink","size":12},
+    {"text":[0.5,0.3,"单位正方形"],"color":"indigo","size":10.5},
+    {"text":[0.5,0.12,"面积 1"],"color":"indigo","size":10}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">紫色是输入：单位正方形。青色边界是输出：以两列 $\mathbf{a}_1=(2,0)$、$\mathbf{a}_2=(1,1)$ 为边的平行四边形。</p>
+    <p>矩阵的列就是"输入的两条边被送到哪里"。所以只要知道两列，整个平行四边形的像就确定了——这正是"线性映射由基上的作用决定"的图形版本。</p>
+    <p>面积从 $1$ 变成 $2$，放大倍数就是 $|\det A|=|2\cdot1-1\cdot0|=2$。第 10 节会把这件事推广成 $n$ 维体积。</p>
+  </div>
+</div>
+
+<h3>同一个方程，两种画面</h3>
+
+<p>方程 $A\mathbf{x}=\mathbf{b}$ 也可以两种读法。取</p>
+
+<script type="text/x-tex" data-display="1">A=\begin{pmatrix}1&1\\1&-1\end{pmatrix},\qquad \mathbf{b}=\begin{pmatrix}3\\1\end{pmatrix}.</script>
+
+<p><strong>列画面：</strong>$\mathbf{b}$ 是 $A$ 的两列 $(1,1)$ 与 $(1,-1)$ 的什么组合？解 $c_1(1,1)+c_2(1,-1)=(3,1)$，得 $c_1=2,\ c_2=1$。所以 $\mathbf{x}=(2,1)^{\mathsf{T}}$。</p>
+
+<p><strong>行画面：</strong>$A\mathbf{x}=\mathbf{b}$ 是两条方程：$x_1+x_2=3$ 与 $x_1-x_2=1$。它们在平面上是两条直线，交于 $(2,1)$。</p>
+
+<p>列画面问"$\mathbf{b}$ 在不在列空间里、配方是什么"，行画面问"哪些点同时满足所有约束"。对 $m$ 个方程、$n$ 个未知数，行画面的解集是 $m$ 个超平面的交集——它可能是一个点、一条线、一个平面，也可能空。列画面则告诉你这个交集为什么长这样：<strong>它等于一个特解加上零空间（第 7、9 节）。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>矩阵不是"一张权重表"</div>
+  <p>$a_{ij}$ 不是"输入 $j$ 对输出 $i$ 的重要性"这种模糊的东西。它的精确含义是：<strong>输入的第 $j$ 个基向量 $\mathbf{e}_j$ 被送到输出空间后，在第 $i$ 个坐标轴上的分量。</strong></p>
+  <p>这个区别在非线性模型里尤其重要：神经网络里的"权重矩阵"确实可以那样模糊地理解，但线性代数里的矩阵有严格得多的结构——它的列是像的生成元，它的行是约束的方向，它的秩是像的维数。把矩阵当权重表，你会错过所有这些。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>矩阵乘法：复合的算术</h2>
+
+<h3>定义：行乘列</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 矩阵乘法 <em>MATRIX MULTIPLICATION</em></div>
+  <p>设 $A$ 是 $m\times k$ 矩阵，$B$ 是 $k\times n$ 矩阵。它们的乘积 $AB$ 是 $m\times n$ 矩阵，其第 $(i,j)$ 个元素为</p>
+  <script type="text/x-tex" data-display="1">(AB)_{ij}=\sum_{p=1}^{k}a_{ip}b_{pj},</script>
+  <p>即 $A$ 的第 $i$ 行与 $B$ 的第 $j$ 列的内积。</p>
+</div>
+
+<p>这个定义看起来很任意：为什么不是逐元素相乘？为什么中间那一维必须相同？下一段会回答：因为矩阵是动作，而<strong>矩阵乘法就是"先做一个动作，再做另一个动作"</strong>。$B$ 把 $\mathbb{R}^n$ 送到 $\mathbb{R}^k$，$A$ 把 $\mathbb{R}^k$ 送到 $\mathbb{R}^m$，复合起来就是 $\mathbb{R}^n\to\mathbb{R}^m$。中间那一维 $k$ 必须对上，就像函数复合要求内层值域落在外层定义域里。</p>
+
+<h3>核心定理：$(AB)\mathbf{x}=A(B\mathbf{x})$</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 乘法就是复合 <em>COMPOSITION</em></div>
+  <p>对任意 $\mathbf{x}\in\mathbb{R}^n$，</p>
+  <script type="text/x-tex" data-display="1">(AB)\mathbf{x}=A(B\mathbf{x}).</script>
+  <div class="proof">
+    <p>逐分量计算。左边第 $i$ 个分量是</p>
+    <script type="text/x-tex" data-display="1">((AB)\mathbf{x})_i=\sum_{j=1}^{n}(AB)_{ij}x_j=\sum_{j=1}^{n}\left(\sum_{p=1}^{k}a_{ip}b_{pj}\right)x_j.</script>
+    <p>交换求和顺序：</p>
+    <script type="text/x-tex" data-display="1">=\sum_{p=1}^{k}a_{ip}\left(\sum_{j=1}^{n}b_{pj}x_j\right)=\sum_{p=1}^{k}a_{ip}(B\mathbf{x})_p=(A(B\mathbf{x}))_i.</script>
+    <p>对每个 $i$ 成立，故向量相等。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明只用了"交换有限求和顺序"一件事，但它解释了整个矩阵乘法的设计。反过来看：<em>如果矩阵乘法定义成逐元素相乘，$(AB)\mathbf{x}=A(B\mathbf{x})$ 就不成立，矩阵就不再是动作的表示。</em>所以"行乘列"不是某个人随便定的规矩，它是唯一能让乘法对应复合的定义。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>四种语言，同一个对象</div>
+  <p>现在同一个矩阵 $A$ 有了四种完全不同的描述：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>表格</strong>：$mn$ 个数排成矩形，可以存进内存、可以做行变换。</li>
+    <li><strong>动作</strong>：一个线性映射 $\mathbb{R}^n\to\mathbb{R}^m$，把箭头变成箭头。</li>
+    <li><strong>方程</strong>：$A\mathbf{x}=\mathbf{b}$ 是 $m$ 条线性约束，解集是超平面的交。</li>
+    <li><strong>几何</strong>：把单位正方形 / 单位立方体变成平行四边形 / 平行六面体，面积或体积乘以 $|\det A|$。</li>
+  </ol>
+  <p>美在哪？<strong>四种语言里的每一条定理，都能翻译成另外三种，而且翻译后仍然成立。</strong>"$A$ 可逆"在表格语言里是"存在 $A^{-1}$"，在动作语言里是"双射"，在方程语言里是"对每个 $\mathbf{b}$ 都有唯一解"，在几何语言里是"体积伸缩比不为零"。它们不是四个平行的事实，而是同一件事的四种说法。</p>
+  <p>更妙的是，<strong>证明可以在最方便的语言里做，结论自动在另外三种语言里成立。</strong>这就是为什么线性代数看起来"到处都是同一句话"——因为它确实是。</p>
+</div>
+
+<h3>不可交换：先旋转再拉伸 $\ne$ 先拉伸再旋转</h3>
+
+<p>矩阵乘法满足结合律、分配律，但<strong>不满足交换律</strong>。这不是一个技术性的缺陷，而是"动作有先后"的直接后果。用两个具体的矩阵算一遍。</p>
+
+<p>取 $90^\circ$ 逆时针旋转</p>
+
+<script type="text/x-tex" data-display="1">R=\begin{pmatrix}0&-1\\1&0\end{pmatrix},\qquad S=\begin{pmatrix}2&0\\0&1\end{pmatrix}\ \text{（把 }x\text{ 方向拉长两倍）}.</script>
+
+<p>先算 $SR$（先 $R$ 后 $S$）：</p>
+
+<script type="text/x-tex" data-display="1">SR=\begin{pmatrix}2&0\\0&1\end{pmatrix}\begin{pmatrix}0&-1\\1&0\end{pmatrix}=\begin{pmatrix}0&-2\\1&0\end{pmatrix}.</script>
+
+<p>再算 $RS$（先 $S$ 后 $R$）：</p>
+
+<script type="text/x-tex" data-display="1">RS=\begin{pmatrix}0&-1\\1&0\end{pmatrix}\begin{pmatrix}2&0\\0&1\end{pmatrix}=\begin{pmatrix}0&-1\\2&0\end{pmatrix}.</script>
+
+<p>两个结果不同。看它们对 $\mathbf{e}_1=(1,0)$ 做了什么：</p>
+
+<ul>
+  <li>$SR\,\mathbf{e}_1=(0,1)$：先旋转，$\mathbf{e}_1$ 变成 $(0,1)$，落在 $y$ 轴上；再拉伸 $x$ 方向，$x$ 分量是 $0$，所以没被拉长。长度仍是 $1$。</li>
+  <li>$RS\,\mathbf{e}_1=(0,2)$：先拉伸，$\mathbf{e}_1$ 变成 $(2,0)$；再旋转，变成 $(0,2)$。长度是 $2$。</li>
+</ul>
+
+<p>同一个输入，同样的两个动作，只因为顺序不同，输出长度从 $1$ 变成了 $2$。<strong>这就是 $AB\ne BA$ 的几何内容：动作不对易。</strong>旋转与旋转对易（同轴时）；平移不是线性的，所以它不在矩阵的世界里。</p>
+
+<p>顺带一个观察：$\det(SR)=\det(RS)=2$。两个复合都把面积放大两倍，尽管它们把具体的点送到不同的地方。<strong>行列式只记录"体积放大多少"，不记录"具体怎么放大"。</strong>这也是第 10 节要展开的。</p>
+
+<h3>乘法的几条规矩</h3>
+
+<table>
+  <thead><tr><th style="width:26%">性质</th><th>内容</th><th style="width:34%">注意</th></tr></thead>
+  <tbody>
+    <tr><td>结合律</td><td>$(AB)C=A(BC)$</td><td>成立，所以可以写 $ABC$ 而不歧义</td></tr>
+    <tr><td>分配律</td><td>$A(B+C)=AB+AC$</td><td>成立</td></tr>
+    <tr><td>单位元</td><td>$IA=AI=A$</td><td>$I$ 是单位矩阵</td></tr>
+    <tr><td>交换律</td><td style="color:var(--crimson)">$AB\ne BA$（一般）</td><td>不成立；见上面的旋转与拉伸</td></tr>
+    <tr><td>消去律</td><td style="color:var(--crimson)">$AB=AC$ 推不出 $B=C$（一般）</td><td>只有当 $A$ 可逆时才能消去</td></tr>
+    <tr><td>零因子</td><td style="color:var(--crimson)">$AB=0$ 推不出 $A=0$ 或 $B=0$</td><td>例如 $A=\begin{pmatrix}1&0\\0&0\end{pmatrix}$、$B=\begin{pmatrix}0&0\\1&0\end{pmatrix}$，$AB=0$</td></tr>
+    <tr><td>转置</td><td>$(AB)^{\mathsf{T}}=B^{\mathsf{T}}A^{\mathsf{T}}$</td><td>顺序反转，像穿脱衣服</td></tr>
+  </tbody>
+</table>
+
+<p>最后一条转置法则值得单独看一眼：$(AB)^{\mathsf{T}}=B^{\mathsf{T}}A^{\mathsf{T}}$ 而不是 $A^{\mathsf{T}}B^{\mathsf{T}}$。原因是转置把"行乘列"翻成"列乘行"，复合的顺序必须跟着翻。这条法则在第 12 节推导投影矩阵时会直接用上。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>分块乘法：把大矩阵当小矩阵用</div>
+  <p>如果 $A$ 与 $B$ 按相同的方式分块（中间的块尺寸对齐），那么可以把每个块当成一个"数"来做乘法。例如</p>
+  <script type="text/x-tex" data-display="1">\begin{pmatrix}A_{11}&A_{12}\\ A_{21}&A_{22}\end{pmatrix}\begin{pmatrix}B_{11}&B_{12}\\ B_{21}&B_{22}\end{pmatrix}=\begin{pmatrix}A_{11}B_{11}+A_{12}B_{21}&A_{11}B_{12}+A_{12}B_{22}\\ A_{21}B_{11}+A_{22}B_{21}&A_{21}B_{12}+A_{22}B_{22}\end{pmatrix}.</script>
+  <p>这不是新运算，只是把"行乘列"按块写了一遍。它在工程里非常实用：状态空间模型 $\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u}$ 经常按"快变量 / 慢变量"分块，控制器按"前馈 / 反馈"分块；分块乘法让你在不展开整个大矩阵的情况下推理。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>秩与四个基本子空间：空间的账本</h2>
+
+<p>上一节说矩阵是动作。这一节问一个非常工程的问题：<strong>这个动作把多少维的输入真正送到了输出，又把多少维压没了？</strong>答案由两个数决定：秩与零化度。它们之间有一个等式，是整个线性代数最像"守恒律"的东西。</p>
+
+<h3>两个最自然的子空间</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 列空间、零空间与秩 <em>COLUMN SPACE, KERNEL, RANK</em></div>
+  <p>设 $A$ 是 $m\times n$ 矩阵。</p>
+  <ul style="margin:.4rem 0">
+    <li><strong>列空间</strong>（column space）：$\operatorname{col} A=\operatorname{span}\{A\text{ 的各列}\}=\{A\mathbf{x}:\mathbf{x}\in\mathbb{R}^n\}\subseteq\mathbb{R}^m$。它也是 $A$ 的<strong>像</strong>（image）。</li>
+    <li><strong>零空间</strong>（nullspace / kernel）：$\ker A=\{\mathbf{x}\in\mathbb{R}^n:A\mathbf{x}=\mathbf{0}\}\subseteq\mathbb{R}^n$。</li>
+    <li><strong>秩</strong>（rank）：$\operatorname{rank} A=\dim\operatorname{col} A$。</li>
+    <li><strong>零化度</strong>（nullity）：$\operatorname{nullity} A=\dim\ker A$。</li>
+  </ul>
+</div>
+
+<p>这两个子空间回答了 $A\mathbf{x}=\mathbf{b}$ 的两个最基本问题：</p>
+
+<ul>
+  <li><strong>有没有解？</strong>有解 $\iff \mathbf{b}\in\operatorname{col} A$。因为 $A\mathbf{x}$ 按列视角就是各列的组合，能组合出 $\mathbf{b}$ 就说明 $\mathbf{b}$ 在列空间里。</li>
+  <li><strong>解有多少个？</strong>如果有一个解 $\mathbf{x}_p$，那么全部解是 $\mathbf{x}_p+\ker A$。零空间越大，解的自由度越大。</li>
+</ul>
+
+<p>先用一个具体的 $3\times3$ 矩阵把四个子空间都算出来，后面再抽象。</p>
+
+<div class="theorem">
+  <div class="head">例 · 一个 $3\times3$ 矩阵的四个子空间 <em>WORKED EXAMPLE</em></div>
+  <p>设</p>
+  <script type="text/x-tex" data-display="1">A=\begin{pmatrix}1&2&3\\ 2&4&6\\ 1&0&1\end{pmatrix}.</script>
+  <p><strong>行：</strong>第 2 行是第 1 行的两倍，第 3 行 $(1,0,1)$ 与第 1 行无关。所以行空间的基是 $(1,2,3)$ 与 $(1,0,1)$，维数 $2$。</p>
+  <p><strong>列：</strong>三列分别是 $(1,2,1)$、$(2,4,0)$、$(3,6,1)$。直接验证 $(2,4,0)=-(1,2,1)+(3,6,1)$，所以列空间的基取第 1、3 列，维数也是 $2$。</p>
+  <p><strong>零空间：</strong>解 $A\mathbf{x}=\mathbf{0}$。第 1 行给 $x_1+2x_2+3x_3=0$，第 3 行给 $x_1+x_3=0$，即 $x_1=-x_3$；代回得 $2x_2+2x_3=0$，即 $x_2=-x_3$。所以</p>
+  <script type="text/x-tex" data-display="1">\ker A=\operatorname{span}\{(1,1,-1)\},\qquad \dim\ker A=1.</script>
+  <p><strong>左零空间：</strong>解 $A^{\mathsf{T}}\mathbf{y}=\mathbf{0}$，即</p>
+  <script type="text/x-tex" data-display="1">y_1+2y_2+y_3=0,\qquad 2y_1+4y_2=0,\qquad 3y_1+6y_2+y_3=0.</script>
+  <p>第二式给 $y_1=-2y_2$；代入第一式得 $y_3=0$；第三式自动满足。所以</p>
+  <script type="text/x-tex" data-display="1">\ker A^{\mathsf{T}}=\operatorname{span}\{(-2,1,0)\},\qquad \dim\ker A^{\mathsf{T}}=1.</script>
+  <p>四个维数：$2,1,2,1$。注意 $\operatorname{rank}A+\dim\ker A=2+1=3=n$，$\operatorname{rank}A+\dim\ker A^{\mathsf{T}}=2+1=3=m$——这不是巧合，是下一段的定理。</p>
+</div>
+
+<h3>秩-零化度定理：信息守恒</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 秩-零化度 <em>RANK–NULLITY</em></div>
+  <p>设 $A$ 是 $m\times n$ 矩阵，则</p>
+  <script type="text/x-tex" data-display="1">\operatorname{rank} A+\dim\ker A=n.</script>
+  <div class="proof">
+    <p>记 $k=\dim\ker A$。取零空间的一组基 $\mathbf{v}_1,\dots,\mathbf{v}_k$。由第 4 节的延拓引理，可以把它扩充成 $\mathbb{R}^n$ 的一组基</p>
+    <script type="text/x-tex" data-display="1">\mathbf{v}_1,\dots,\mathbf{v}_k,\ \mathbf{u}_1,\dots,\mathbf{u}_{n-k}.</script>
+    <p>断言：$\{A\mathbf{u}_1,\dots,A\mathbf{u}_{n-k}\}$ 是 $\operatorname{col} A$ 的一组基。</p>
+    <p><strong>张成：</strong>任取 $\mathbf{b}\in\operatorname{col} A$，有 $\mathbf{b}=A\mathbf{x}$。把 $\mathbf{x}$ 用上面的基展开：</p>
+    <script type="text/x-tex" data-display="1">\mathbf{x}=\sum_{i=1}^{k}\alpha_i\mathbf{v}_i+\sum_{j=1}^{n-k}\beta_j\mathbf{u}_j.</script>
+    <p>因为 $A\mathbf{v}_i=\mathbf{0}$，所以</p>
+    <script type="text/x-tex" data-display="1">\mathbf{b}=A\mathbf{x}=\sum_{j=1}^{n-k}\beta_j A\mathbf{u}_j.</script>
+    <p><strong>无关：</strong>设 $\sum_j\beta_j A\mathbf{u}_j=\mathbf{0}$。令 $\mathbf{y}=\sum_j\beta_j\mathbf{u}_j$，则 $A\mathbf{y}=\mathbf{0}$，故 $\mathbf{y}\in\ker A$。于是 $\mathbf{y}$ 可以写成 $\sum_i\alpha_i\mathbf{v}_i$。移项得</p>
+    <script type="text/x-tex" data-display="1">\sum_j\beta_j\mathbf{u}_j-\sum_i\alpha_i\mathbf{v}_i=\mathbf{0}.</script>
+    <p>而 $\{\mathbf{v}_i\}\cup\{\mathbf{u}_j\}$ 是一组基，线性无关，所以所有 $\beta_j=0$（所有 $\alpha_i=0$）。</p>
+    <p>因此 $\dim\operatorname{col} A=n-k$，即 $\operatorname{rank} A+\dim\ker A=n$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明值得逐行读，因为它不只是"证了一个等式"，它<strong>构造了一组像的基</strong>：从定义域的一组基出发，把落在零空间里的那 $k$ 个扔掉，剩下的 $n-k$ 个的像就是像空间的基。用一句话说：</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>信息守恒：要么到达，要么被碾平</div>
+  <p>输入的 $n$ 个维度分成两份：$k$ 个被压进零空间（$A\mathbf{v}_i=\mathbf{0}$），$n-k$ 个被送到像空间（$A\mathbf{u}_j$ 线性无关）。<strong>没有第三种命运，也没有维度凭空消失。</strong></p>
+  <p>所以 $\operatorname{rank}A+\dim\ker A=n$ 不是一条需要背的公式，它是一句会计恒等式：<em>进入的维度 = 到达的维度 + 被压掉的维度。</em></p>
+  <p>美在哪？它把两个看起来不相干的问题钉在了一起：<strong>"像有多大"（秩）与"解有多自由"（零化度）是同一枚硬币的两面。</strong>你想让像大（秩高），就必须让零空间小（解少）；你想让解多（零化度大），就必须接受像被压小。工程上这就是"分辨率与自由度的权衡"：一个测量系统能区分的独立方向越多，它能容忍的未建模自由度就越少。</p>
+  <p>更美的是，这个等式对<strong>任何</strong>矩阵都成立，不管它来自图像、控制、统计还是四个轮速。它是结构的守恒律，不是某个应用的特殊性质。</p>
+</div>
+
+<h3>行秩等于列秩</h3>
+
+<p>秩定义在列空间上，但行空间也有一个维数。它们相等吗？相等——而这个事实一点都不显然：列空间在 $\mathbb{R}^m$ 里，行空间在 $\mathbb{R}^n$ 里，两个完全不同的空间，维数却总是一样。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 行秩 = 列秩 <em>ROW RANK = COLUMN RANK</em></div>
+  <p>$\dim\operatorname{row} A=\operatorname{rank} A$。等价地，$\operatorname{rank} A^{\mathsf{T}}=\operatorname{rank} A$。</p>
+  <div class="proof">
+    <p>用高斯消元把 $A$ 化成行最简形 $R$。初等行变换有两个关键性质（第 9 节会展开）：</p>
+    <ul style="margin:.3rem 0">
+      <li><strong>保持行空间</strong>：每一步行变换都把某一行换成行与行的线性组合，行空间不变。</li>
+      <li><strong>保持零空间</strong>：行变换相当于左乘一个可逆矩阵 $E$，$A\mathbf{x}=\mathbf{0}\iff EA\mathbf{x}=\mathbf{0}$。</li>
+    </ul>
+    <p>设 $R$ 有 $r$ 个非零行。行最简形的每个非零行都有一个主元 $1$，且主元所在列的其他元素全为 $0$；这 $r$ 个行向量线性无关，所以 $\dim\operatorname{row} R=r$。</p>
+    <p>同时，$R$ 的主元列恰好是 $\mathbf{e}_1,\dots,\mathbf{e}_r$（在 $\mathbb{R}^m$ 中），它们张成 $\operatorname{col} R$，故 $\operatorname{rank} R=r$。</p>
+    <p>因为行变换保持零空间，$\dim\ker R=\dim\ker A$。对 $A$ 与 $R$ 分别用秩-零化度：</p>
+    <script type="text/x-tex" data-display="1">\operatorname{rank} A=n-\dim\ker A=n-\dim\ker R=\operatorname{rank} R=r.</script>
+    <p>又 $\dim\operatorname{row} A=\dim\operatorname{row} R=r$，故 $\dim\operatorname{row} A=\operatorname{rank} A$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明顺便说明了一件工程上极常用的事：<strong>消元后非零行的个数就是秩。</strong>你不需要去求列空间的基，只要数主元。第 9 节会把消元写成算法。</p>
+
+<h3>两组正交：行空间 $\perp$ 零空间，列空间 $\perp$ 左零空间</h3>
+
+<p>定义<strong>行空间</strong>（row space）为 $A$ 的各行张成的子空间，记 $\operatorname{row} A\subseteq\mathbb{R}^n$；定义<strong>左零空间</strong>（left nullspace）为 $\ker A^{\mathsf{T}}\subseteq\mathbb{R}^m$。注意 $\operatorname{row} A=\operatorname{col} A^{\mathsf{T}}$。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 正交分解 <em>ORTHOGONAL DECOMPOSITION</em></div>
+  <p>（1）$\operatorname{row} A\perp\ker A$，即行空间里每个向量与零空间里每个向量正交。</p>
+  <p>（2）$\operatorname{col} A\perp\ker A^{\mathsf{T}}$。</p>
+  <p>（3）$\mathbb{R}^n=\operatorname{row} A\oplus\ker A$，$\mathbb{R}^m=\operatorname{col} A\oplus\ker A^{\mathsf{T}}$（直和，两块正交）。</p>
+  <div class="proof">
+    <p>（1）设 $\mathbf{y}\in\operatorname{row} A$，则存在 $\mathbf{z}$ 使 $\mathbf{y}=A^{\mathsf{T}}\mathbf{z}$。设 $\mathbf{x}\in\ker A$，即 $A\mathbf{x}=\mathbf{0}$。则</p>
+    <script type="text/x-tex" data-display="1">\langle\mathbf{y},\mathbf{x}\rangle=\mathbf{y}^{\mathsf{T}}\mathbf{x}=(A^{\mathsf{T}}\mathbf{z})^{\mathsf{T}}\mathbf{x}=\mathbf{z}^{\mathsf{T}}A\mathbf{x}=\mathbf{z}^{\mathsf{T}}\mathbf{0}=0.</script>
+    <p>（2）设 $\mathbf{y}=A\mathbf{x}\in\operatorname{col} A$，$\mathbf{z}\in\ker A^{\mathsf{T}}$，即 $A^{\mathsf{T}}\mathbf{z}=\mathbf{0}$。则</p>
+    <script type="text/x-tex" data-display="1">\langle\mathbf{z},\mathbf{y}\rangle=\mathbf{z}^{\mathsf{T}}A\mathbf{x}=(A^{\mathsf{T}}\mathbf{z})^{\mathsf{T}}\mathbf{x}=\mathbf{0}^{\mathsf{T}}\mathbf{x}=0.</script>
+    <p>（3）由秩-零化度，$\dim\operatorname{row} A+\dim\ker A=r+(n-r)=n$。又两者的交只有 $\mathbf{0}$：若 $\mathbf{x}$ 同时在两者中，则 $\langle\mathbf{x},\mathbf{x}\rangle=0$，故 $\mathbf{x}=\mathbf{0}$。两个正交子空间维数相加等于全空间维数，故它们张成整个 $\mathbb{R}^n$，且分解唯一。$\mathbb{R}^m$ 的情形同理。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>第 (3) 条是"四个基本子空间"的骨架：<strong>输入空间被切成两块正交的：行空间与零空间；输出空间也被切成两块正交的：列空间与左零空间。</strong>而 $A$ 在两块上的行为截然不同：</p>
+
+<ul>
+  <li>在 $\ker A$ 上，$A$ 把一切压成 $\mathbf{0}$；</li>
+  <li>在 $\operatorname{row} A$ 上，$A$ 是<strong>单射</strong>（因为核只有零），并且像恰好是 $\operatorname{col} A$，所以 $A$ 把行空间<strong>同构</strong>地搬到列空间。</li>
+</ul>
+
+<p>换句话说：<strong>$A$ 的行为完全由"在行空间上的可逆部分"与"在零空间上的归零部分"组成。</strong>这就是为什么秩 $r$ 同时是行空间与列空间的维数——它们是同一个 $r$ 维对象在两个空间里的两份拷贝。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,10], "y":[0,6], "w":660, "h":400, "grid":0, "axis":0,
+  "title":"四个基本子空间：左边是输入空间 Rⁿ，右边是输出空间 Rᵐ，两个正交对",
+  "series":[
+    {"rect":[0.7,3.0,3.1,4.7],"color":"indigo","opacity":0.20,"stroke":1},
+    {"rect":[0.7,0.9,2.3,2.5],"color":"gold","opacity":0.22,"stroke":1},
+    {"rect":[6.9,3.0,9.3,4.7],"color":"teal","opacity":0.20,"stroke":1},
+    {"rect":[6.9,0.9,8.5,2.5],"color":"crimson","opacity":0.20,"stroke":1},
+    {"text":[1.9,4.1,"行空间 row A"],"color":"indigo","size":12.5},
+    {"text":[1.9,3.5,"维数 r"],"color":"indigo","size":11},
+    {"text":[1.5,1.9,"零空间 ker A"],"color":"gold","size":12.5},
+    {"text":[1.5,1.3,"维数 n − r"],"color":"gold","size":11},
+    {"text":[8.1,4.1,"列空间 col A"],"color":"teal","size":12.5},
+    {"text":[8.1,3.5,"维数 r"],"color":"teal","size":11},
+    {"text":[7.7,1.9,"左零空间 ker Aᵀ"],"color":"crimson","size":12.5},
+    {"text":[7.7,1.3,"维数 m − r"],"color":"crimson","size":11},
+    {"seg":[[0.7,2.78],[3.1,2.78]],"color":"muted","dash":1,"width":1},
+    {"seg":[[6.9,2.78],[9.3,2.78]],"color":"muted","dash":1,"width":1},
+    {"text":[3.25,2.82,"⊥"],"color":"muted","size":13},
+    {"text":[9.45,2.82,"⊥"],"color":"muted","size":13},
+    {"arrow":[3.25,3.85,6.75,3.85],"color":"ink","width":2.2},
+    {"text":[5.0,4.12,"A：同构（一对一，保持维数）"],"color":"ink","size":11.5},
+    {"arrow":[2.45,1.7,5.0,1.7],"color":"gold","width":2.2},
+    {"arrow":[5.0,1.7,5.0,0.55],"color":"gold","width":2.2},
+    {"text":[5.0,0.32,"0"],"color":"gold","size":15},
+    {"text":[4.55,2.15,"A：压成零"],"color":"gold","size":11,"anchor":"end"},
+    {"text":[0.7,5.55,"输入：n 个维度"],"color":"muted","size":11,"anchor":"start"},
+    {"text":[6.9,5.55,"输出：m 个维度"],"color":"muted","size":11,"anchor":"start"},
+    {"text":[5.0,2.95,"A 只在行空间上可逆"],"color":"muted","size":11}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">左列是输入空间 $\mathbb{R}^n$，被切成行空间（维数 $r$）与零空间（维数 $n-r$），两块正交。右列是输出空间 $\mathbb{R}^m$，被切成列空间（维数 $r$）与左零空间（维数 $m-r$），两块也正交。</p>
+    <p>横向的箭头是 $A$ 在行空间上的作用：一对一，把 $r$ 维原样搬到列空间。向下的箭头是 $A$ 在零空间上的作用：整块压成 $\mathbf{0}$。</p>
+    <p>这张图就是"信息守恒"的图像版本：<strong>没有一个维度凭空消失；它要么横向到达像，要么向下被压平。</strong></p>
+  </div>
+</div>
+
+<h3>四个子空间的账本</h3>
+
+<table>
+  <thead><tr><th style="width:17%">子空间</th><th style="width:14%">记法</th><th style="width:12%">所在空间</th><th style="width:12%">维数</th><th>正交于</th></tr></thead>
+  <tbody>
+    <tr><td>列空间</td><td>$\operatorname{col} A$</td><td>$\mathbb{R}^m$</td><td>$r$</td><td>$\ker A^{\mathsf{T}}$</td></tr>
+    <tr><td>零空间</td><td>$\ker A$</td><td>$\mathbb{R}^n$</td><td>$n-r$</td><td>$\operatorname{row} A$</td></tr>
+    <tr><td>行空间</td><td>$\operatorname{row} A$</td><td>$\mathbb{R}^n$</td><td>$r$</td><td>$\ker A$</td></tr>
+    <tr><td>左零空间</td><td>$\ker A^{\mathsf{T}}$</td><td>$\mathbb{R}^m$</td><td>$m-r$</td><td>$\operatorname{col} A$</td></tr>
+  </tbody>
+</table>
+
+<p>整个账本由三个数（$r,m,n$）决定，只有两条独立的加法：</p>
+
+<script type="text/x-tex" data-display="1">r+(n-r)=n,\qquad r+(m-r)=m.</script>
+
+<p>你甚至可以把四个子空间理解成两个正交分解：<strong>$\mathbb{R}^n=\operatorname{row}A\oplus\ker A$，$\mathbb{R}^m=\operatorname{col}A\oplus\ker A^{\mathsf{T}}$。</strong>秩 $r$ 是"行空间与列空间这一对"的共同维数，$n-r$ 与 $m-r$ 分别是两个"被压掉 / 达不到"的维数。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于秩的四个真实误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"秩 = 非零元素的个数"。</strong>错。$\begin{pmatrix}1&2\\2&4\end{pmatrix}$ 有四个非零元素，秩却是 $1$（两列成比例）。秩是<em>独立方向的个数</em>，不是非零数字的个数。</li>
+    <li><strong>"行空间与列空间是同一个子空间"。</strong>错。它们维数相同，但住在不同的空间里（$\mathbb{R}^n$ 与 $\mathbb{R}^m$）。只有方阵且特殊情况下才可能作为集合重合。维数相同不代表集合相同。</li>
+    <li><strong>"消元会改变列空间"。</strong>对，这一点要小心。行变换保持行空间与零空间，但<strong>会改变列空间</strong>。例：$\begin{pmatrix}1&1\\1&1\end{pmatrix}$ 的列空间是 $\operatorname{span}\{(1,1)\}$，消成 $\begin{pmatrix}1&1\\0&0\end{pmatrix}$ 后列空间变成 $\operatorname{span}\{(1,0)\}$。所以"用消元求列空间的基"是错的；消元求的是<em>主元列的位置</em>，列空间的基要回原矩阵取对应的列。</li>
+    <li><strong>"秩小于 $n$ 就说明矩阵没有用"。</strong>错。秩小于 $n$ 只说明有零空间、有信息被压掉；这在工程里往往是<em>设计意图</em>（投影、降维、约束）。真正的问题是：被压掉的方向是不是你不在乎的方向。</li>
+  </ol>
+</div>
+
+<p>最后补上第 3 节欠的债：<strong>$\mathbb{R}^n$ 中任意 $n+1$ 个向量必线性相关。</strong>把它们作为列拼成 $n\times(n+1)$ 矩阵 $A$。由秩-零化度，</p>
+
+<script type="text/x-tex" data-display="1">\dim\ker A=(n+1)-\operatorname{rank} A\ge(n+1)-n=1.</script>
+
+<p>所以存在非零的 $\mathbf{c}$ 使 $A\mathbf{c}=\mathbf{0}$，即这些列的一个非平凡线性组合等于零——这正是线性相关。</p>
+
+<h2 id="s8"><span class="num">8</span>可逆性：五种说法，一件事</h2>
+
+<h3>逆矩阵：撤销动作</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 可逆矩阵 <em>INVERTIBLE MATRIX</em></div>
+  <p>设 $A$ 是 $n\times n$ 方阵。若存在 $n\times n$ 矩阵 $B$ 使</p>
+  <script type="text/x-tex" data-display="1">AB=BA=I,</script>
+  <p>则称 $A$ <strong>可逆</strong>（invertible），$B$ 称为 $A$ 的<strong>逆</strong>（inverse），记作 $A^{-1}$。逆若存在则唯一。</p>
+</div>
+
+<p>唯一性的证明只需一行：若 $B,C$ 都是逆，则 $B=BI=B(AC)=(BA)C=IC=C$。<strong>这个证明只用了结合律与单位元，没有用任何具体数字</strong>——典型的线性代数证明：结构一到位，结论自动成立。</p>
+
+<p>可逆的含义是"动作可以撤销"：$A$ 把 $\mathbf{x}$ 送到 $\mathbf{y}=A\mathbf{x}$，$A^{-1}$ 把 $\mathbf{y}$ 送回去。几何上，$A$ 不压扁任何方向、不把两个不同的点送到同一个点、也不漏掉任何一个点。用 u02 的语言：<strong>$A$ 是 $\mathbb{R}^n\to\mathbb{R}^n$ 的双射。</strong></p>
+
+<h3>一个把五种说法钉在一起的定理</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 可逆的等价条件 <em>EQUIVALENT CONDITIONS</em></div>
+  <p>设 $A$ 是 $n\times n$ 矩阵。下列条件等价：</p>
+  <ol style="margin:.3rem 0">
+    <li>$A$ 可逆；</li>
+    <li>$\ker A=\{\mathbf{0}\}$（$A\mathbf{x}=\mathbf{0}$ 只有零解）；</li>
+    <li>$\operatorname{rank} A=n$（满秩）；</li>
+    <li>$A$ 的列线性无关；</li>
+    <li>对每个 $\mathbf{b}\in\mathbb{R}^n$，$A\mathbf{x}=\mathbf{b}$ 有唯一解；</li>
+    <li>$\det A\ne0$（第 10 节证明）。</li>
+  </ol>
+  <div class="proof">
+    <p><strong>(1)$\Rightarrow$(2)：</strong>若 $A\mathbf{x}=\mathbf{0}$，两边左乘 $A^{-1}$ 得 $\mathbf{x}=A^{-1}\mathbf{0}=\mathbf{0}$。</p>
+    <p><strong>(2)$\Rightarrow$(3)：</strong>由秩-零化度，$\operatorname{rank} A=n-\dim\ker A=n-0=n$。</p>
+    <p><strong>(3)$\Rightarrow$(5)：</strong>$\operatorname{col} A$ 是 $\mathbb{R}^n$ 的 $n$ 维子空间，故 $\operatorname{col} A=\mathbb{R}^n$，存在性成立。又 $\dim\ker A=n-\operatorname{rank} A=0$，故零空间只有零，唯一性成立。</p>
+    <p><strong>(5)$\Rightarrow$(1)：</strong>记 $T(\mathbf{x})=A\mathbf{x}$。条件 (5) 说 $T$ 是双射。由 u02 第 5 节，双射有逆映射 $T^{-1}$。还需说明 $T^{-1}$ 是线性的：对任意 $\mathbf{b}_1,\mathbf{b}_2$ 与标量 $\alpha,\beta$，令 $\mathbf{x}_i=T^{-1}(\mathbf{b}_i)$，则</p>
+    <script type="text/x-tex" data-display="1">T(\alpha\mathbf{x}_1+\beta\mathbf{x}_2)=\alpha T(\mathbf{x}_1)+\beta T(\mathbf{x}_2)=\alpha\mathbf{b}_1+\beta\mathbf{b}_2.</script>
+    <p>两边作用 $T^{-1}$ 得 $T^{-1}(\alpha\mathbf{b}_1+\beta\mathbf{b}_2)=\alpha T^{-1}(\mathbf{b}_1)+\beta T^{-1}(\mathbf{b}_2)$。所以 $T^{-1}$ 是线性映射，它有矩阵，就是 $A^{-1}$。</p>
+    <p><strong>(2)$\Leftrightarrow$(4)：</strong>$A\mathbf{x}=\sum_j x_j\mathbf{a}_j$，所以 $A\mathbf{x}=\mathbf{0}$ 只有零解，当且仅当各列线性无关。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>回到 u02：双射就是"能撤销"</div>
+  <p>u02 第 5 节证明了：<strong>映射 $f$ 存在逆映射，当且仅当 $f$ 是双射。</strong>这一节只是把这句话用在 $T(\mathbf{x})=A\mathbf{x}$ 上。当时你可能觉得"单射、满射、双射"是集合论里的抽象概念；现在它们变成了矩阵的<em>可计算</em>性质：单射 $\iff\ker A=\{\mathbf{0}\}$，满射 $\iff\operatorname{rank} A=n$，双射 $\iff$ 可逆。</p>
+  <p>而且这里多了一句 u02 没说的话：<strong>线性双射的逆自动是线性的。</strong>所以"逆矩阵"不需要额外构造，它就是逆映射的矩阵。集合论与线性代数在这里精确接轨。</p>
+</div>
+
+<h3>$2\times2$ 的逆：一个可以背的公式</h3>
+
+<p>对 $A=\begin{pmatrix}a&b\\ c&d\end{pmatrix}$，若 $ad-bc\ne0$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^{-1}=\frac{1}{ad-bc}\begin{pmatrix}d&-b\\ -c&a\end{pmatrix}.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>验证只需乘一遍：$A A^{-1}$ 的左上角是 $(ad-bc)/(ad-bc)=1$，右上角是 $(-ab+ab)/(ad-bc)=0$，其余同理。分母 $ad-bc$ 就是行列式，它不为零正是可逆的条件——第 10 节会解释为什么。</p>
+
+<p>用第 5 节的矩阵试一下：</p>
+
+<script type="text/x-tex" data-display="1">A=\begin{pmatrix}2&1\\ 0&1\end{pmatrix},\qquad A^{-1}=\frac{1}{2}\begin{pmatrix}1&-1\\ 0&2\end{pmatrix}=\begin{pmatrix}0.5&-0.5\\ 0&1\end{pmatrix}.</script>
+
+<p>检查：$A A^{-1}=\begin{pmatrix}1&0\\0&1\end{pmatrix}$。几何上，$A$ 把 $\mathbf{e}_1$ 拉到 $(2,0)$、把 $\mathbf{e}_2$ 送到 $(1,1)$；$A^{-1}$ 把 $(2,0)$ 送回 $(1,0)$、把 $(1,1)$ 送回 $(0,1)$。它撤销了那个"剪切 + 拉伸"。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>可逆性的三个常见误判</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"$A\mathbf{x}=\mathbf{b}$ 对某个 $\mathbf{b}$ 有唯一解，所以 $A$ 可逆。"</strong>不够。必须对<em>每一个</em> $\mathbf{b}$ 都有解。投影矩阵 $P$ 对 $\mathbf{b}\in\operatorname{col}P$ 有解，但对垂直于列空间的 $\mathbf{b}$ 无解，所以 $P$ 不可逆。</li>
+    <li><strong>"$A$ 有左逆就一定有右逆。"</strong>只对方阵成立。长方形矩阵可能只有单侧逆：$m&gt;n$ 时可能有左逆（单射），$n&gt;m$ 时可能有右逆（满射），但不可能两侧都有。</li>
+    <li><strong>"逆矩阵就是转置矩阵。"</strong>只有正交矩阵才满足 $A^{-1}=A^{\mathsf{T}}$（第 13 节）。一般矩阵的逆与转置毫无关系。</li>
+  </ol>
+</div>
+
+<h2 id="s9"><span class="num">9</span>高斯消元：把方程变成阶梯</h2>
+
+<h3>三种行变换，三种"合法的动作"</h3>
+
+<p>解方程组时你可以做三件事，而不改变解集：</p>
+
+<ol>
+  <li><strong>交换两行</strong>；</li>
+  <li><strong>把某一行乘以一个非零常数</strong>；</li>
+  <li><strong>把某一行的倍数加到另一行</strong>。</li>
+</ol>
+
+<p>这三种操作称为<strong>初等行变换</strong>（elementary row operations）。它们的共同点是：每一种都相当于左乘一个<strong>可逆</strong>的<strong>初等矩阵</strong>（elementary matrix）$E$。于是</p>
+
+<script type="text/x-tex" data-display="1">A\mathbf{x}=\mathbf{b}\quad\iff\quad EA\mathbf{x}=E\mathbf{b},</script>
+
+<p>因为 $E$ 可逆，两边可以互相乘回去。<strong>这就是"行变换不改变解集"的严格理由</strong>——不是"看起来显然"，而是"每一步都乘了一个可逆矩阵"。</p>
+
+<p>行变换保持什么、不保持什么，必须记清楚：</p>
+
+<table>
+  <thead><tr><th style="width:24%">对象</th><th style="width:14%">保持？</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>解集 / 零空间</td><td>保持</td><td>$A\mathbf{x}=\mathbf{0}\iff EA\mathbf{x}=\mathbf{0}$</td></tr>
+    <tr><td>行空间</td><td>保持</td><td>新行是旧行的线性组合，张成不变</td></tr>
+    <tr><td>列空间</td><td style="color:var(--crimson)">不保持</td><td>会变！不要把消元后的列空间当原矩阵的列空间</td></tr>
+    <tr><td>行列式</td><td>按规则变</td><td>交换变号、倍乘缩放、倍加不变</td></tr>
+  </tbody>
+</table>
+
+<p>列空间会变这件事，用一个 $2\times2$ 例子看清楚：</p>
+
+<script type="text/x-tex" data-display="1">A=\begin{pmatrix}1&1\\ 1&1\end{pmatrix}\ \longrightarrow\ \begin{pmatrix}1&1\\ 0&0\end{pmatrix}=R\qquad(\text{第二行减第一行}).</script>
+
+<p>$A$ 的列空间是 $\operatorname{span}\{(1,1)\}$，$R$ 的列空间是 $\operatorname{span}\{(1,0)\}$——完全不同。但两者的零空间都是 $\operatorname{span}\{(1,-1)\}$：解 $x_1+x_2=0$ 没有变。所以<strong>消元是研究零空间与行空间的工具，不是研究列空间的工具。</strong>求列空间的基，要回到原矩阵，取主元所在的那几列。</p>
+
+<h3>阶梯形、主元、秩</h3>
+
+<p>用行变换把矩阵化成<strong>行阶梯形</strong>（row echelon form）：非零行在零行上方；每个非零行的第一个非零元素（称为<strong>主元</strong>，pivot）在上一行主元的右边。再进一步化成<strong>行最简形</strong>（reduced row echelon form, RREF）：主元全为 $1$，且主元所在列的其他元素全为 $0$。</p>
+
+<p>关键事实：<strong>主元的个数等于秩。</strong>理由在第 7 节已经给过：RREF 的 $r$ 个非零行线性无关，且主元列张成列空间。所以"数主元"就是"算秩"。</p>
+
+<p>解 $A\mathbf{x}=\mathbf{b}$ 的流程：</p>
+
+<ol>
+  <li>把 $[A\mid\mathbf{b}]$ 化成行阶梯形；</li>
+  <li>若出现形如 $[0\ \cdots\ 0\mid c]$ 且 $c\ne0$ 的行，则无解（方程 $0=c$）；</li>
+  <li>否则，主元列对应的变量是<strong>基本变量</strong>，其余列对应的变量是<strong>自由变量</strong>；</li>
+  <li>自由变量任取，回代求基本变量。</li>
+</ol>
+
+<p>看一个具体系统：</p>
+
+<script type="text/x-tex" data-display="1">\begin{cases}x+2y+z=4,\\ 2x+4y+3z=9,\\ x+y+z=3.\end{cases}</script>
+
+<p>第二行减两倍第一行：$z=1$。第三行减第一行：$-y=-1$，即 $y=1$。代回第一行：$x+2+1=4$，即 $x=1$。解是 $(1,1,1)$。代回验证：$1+2+1=4$，$2+4+3=9$，$1+1+1=3$，全对。</p>
+
+<p>如果方程组有自由变量，解集就不是一个点，而是一个<strong>仿射子空间</strong>：</p>
+
+<div class="theorem">
+  <div class="head">定理 · 解集的结构 <em>SOLUTION SET</em></div>
+  <p>若 $A\mathbf{x}=\mathbf{b}$ 有解 $\mathbf{x}_p$，则全部解为</p>
+  <script type="text/x-tex" data-display="1">\mathbf{x}_p+\ker A=\{\mathbf{x}_p+\mathbf{z}:\mathbf{z}\in\ker A\}.</script>
+  <div class="proof">
+    <p>若 $\mathbf{z}\in\ker A$，则 $A(\mathbf{x}_p+\mathbf{z})=\mathbf{b}+\mathbf{0}=\mathbf{b}$，所以 $\mathbf{x}_p+\ker A$ 中的都是解。</p>
+    <p>反之，若 $\mathbf{x}$ 是解，则 $A(\mathbf{x}-\mathbf{x}_p)=\mathbf{b}-\mathbf{b}=\mathbf{0}$，即 $\mathbf{x}-\mathbf{x}_p\in\ker A$，故 $\mathbf{x}=\mathbf{x}_p+(\mathbf{x}-\mathbf{x}_p)$ 在 $\mathbf{x}_p+\ker A$ 中。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理把"解方程"与"子空间"接上了：<strong>解集 = 一个特解 + 零空间。</strong>零空间是子空间（含零、封闭），但解集本身通常不是子空间——除非 $\mathbf{b}=\mathbf{0}$，此时 $\mathbf{x}_p=\mathbf{0}$，解集就是零空间。工程上"通解"与"特解"的说法，就是这句话。</p>
+
+<h3>求逆与 $PA=LU$</h3>
+
+<p>把 $[A\mid I]$ 消成 $[I\mid A^{-1}]$，就得到逆矩阵。原理是：消元过程是一串初等矩阵的乘积 $E_k\cdots E_1A=I$，所以 $E_k\cdots E_1=A^{-1}$；你对 $I$ 做的同样一串操作，正好把它变成 $A^{-1}$。</p>
+
+<p>实际计算中，我们很少真的去求逆。<strong>解 $A\mathbf{x}=\mathbf{b}$ 只需要消元 + 回代，比求逆再相乘快得多，也稳定得多。</strong>当有多个右端 $\mathbf{b}$ 时，用 LU 分解：</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>$PA=LU$：把消元过程记下来</div>
+  <p>带部分主元（partial pivoting）的高斯消元可以写成</p>
+  <script type="text/x-tex" data-display="1">PA=LU,</script>
+  <p>其中 $P$ 是置换矩阵（记录行交换），$L$ 是单位下三角矩阵（记录每一步的乘数），$U$ 是上三角矩阵（消元结果）。解 $A\mathbf{x}=\mathbf{b}$ 变成三步：$P\mathbf{b}$、解 $L\mathbf{y}=P\mathbf{b}$（前代）、解 $U\mathbf{x}=\mathbf{y}$（回代）。</p>
+  <p>它的价值在于<strong>复用</strong>：$A$ 不变、$\mathbf{b}$ 变时，分解一次就够。计算量约 $\tfrac{2}{3}n^3$ 次浮点运算，和一次消元同阶。并且 $\det A=\pm\prod_i u_{ii}$（符号由行交换次数决定）——行列式顺手就算出来了，这是第 10 节的一个实用副产品。</p>
+  <p>为什么需要 $P$？因为主元可能很小甚至为零。把绝对值最大的元素换到主元位置（部分主元），可以避免"除以一个接近零的数"导致的误差放大。这不是理论洁癖：在浮点世界里，不选主元的消元可能把一位有效数字变成零位。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>行列式：体积的语言</h2>
+
+<h3>一个数，回答"放大多少倍"</h3>
+
+<p>第 5 节的图里，矩阵 $A=\begin{pmatrix}2&1\\0&1\end{pmatrix}$ 把单位正方形变成面积为 $2$ 的平行四边形。这个"面积放大倍数"就是行列式。在 $n$ 维，它是<strong>体积的伸缩因子</strong>，并且带符号——符号记录"定向有没有被翻转"。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 行列式（公理化） <em>DETERMINANT</em></div>
+  <p>$n\times n$ 矩阵的行列式 $\det A$ 是满足以下三条的唯一函数：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>对每一列线性</strong>（多重线性，multilinear）：固定其余列，$\det$ 是这一列的线性函数；</li>
+    <li><strong>交替性</strong>（alternating）：交换两列，$\det$ 变号；</li>
+    <li><strong>归一化</strong>：$\det I=1$。</li>
+  </ol>
+  <p>等价地，$\det A$ 是以 $A$ 的列为边的平行六面体的<strong>带符号体积</strong>：$|\det A|$ 是体积，$\det A&lt;0$ 表示定向被翻转。</p>
+</div>
+
+<p>"存在且唯一"这件事本身可以证明（用排列展开），这里不展开；重要的是这三条公理<strong>逼出了</strong>所有你记得的性质。逐条看：</p>
+
+<ul>
+  <li><strong>两列相同 $\Rightarrow\det=0$。</strong>交换这两列，矩阵没变，但行列式变号，所以 $\det=-\det$，即 $\det=0$。</li>
+  <li><strong>把一列的倍数加到另一列，$\det$ 不变。</strong>由多重线性拆开，多出来的一项是"某列与另一列成比例"的行列式，由交替性为零。</li>
+  <li><strong>某一列乘以 $c$，$\det$ 乘以 $c$。</strong>这是多重线性的直接结果。</li>
+  <li><strong>上三角 / 下三角矩阵的行列式 = 对角线之积。</strong>消元时只用"倍加"不改变行列式，化成三角后按第一列展开即可。</li>
+  <li><strong>$\det=0\iff$ 列线性相关。</strong>若相关，某一列是其余列的组合；用倍加把它消成零列，行列式为 $0$。反之若无关，列构成一组基，可以用列变换（交换、倍加、倍乘）化成 $I$，每一步的行列式因子都非零，故原行列式非零。</li>
+</ul>
+
+<p>最后一条把行列式与第 8 节接上了：<strong>$\det A\ne0\iff$ 列线性无关 $\iff A$ 可逆。</strong>几何上，$\det A=0$ 意味着矩阵把 $n$ 维体积压成了更低维的东西——正方形变成线段，立方体变成平面片。压扁了，就不可逆。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.5,4.0], "y":[-0.5,2.5], "w":600, "h":412, "grid":1,
+  "xlabel":"x₁", "ylabel":"x₂", "title":"退化的矩阵 A = [[1,2],[0.5,1]]：det A = 0，单位正方形被压成一条线段",
+  "series":[
+    {"rect":[0,0,1,1],"color":"indigo","opacity":0.16,"stroke":1},
+    {"seg":[[0,0],[3,1.5]],"color":"crimson","width":3},
+    {"arrow":[0,0,1,0.5],"color":"crimson","width":2.4},
+    {"arrow":[0,0,2,1],"color":"crimson","width":2.4},
+    {"points":[[1,0.5],[2,1],[3,1.5]],"mark":"dot","color":"crimson","size":4},
+    {"text":[1.0,-0.22,"Ae₁ = (1,0.5)"],"color":"crimson","size":11},
+    {"text":[1.35,1.05,"Ae₂ = (2,1)"],"color":"crimson","size":11},
+    {"text":[2.45,1.62,"A(e₁+e₂) = (3,1.5)"],"color":"crimson","size":10.5},
+    {"text":[1.45,0.35,"四个顶点全落在这条线上：面积 = |det A| = 0"],"color":"ink","size":11},
+    {"text":[0.5,0.5,"单位正方形"],"color":"indigo","size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">这个矩阵的两列 $\mathbf{a}_1=(1,0.5)$ 与 $\mathbf{a}_2=(2,1)$ 共线（$\mathbf{a}_2=2\mathbf{a}_1$），所以 $\det A=1\cdot1-2\cdot0.5=0$。</p>
+    <p>单位正方形的四个顶点被送到同一条直线上，整个正方形被压成一条线段，面积从 $1$ 变成 $0$。信息被压掉了：你无法从像里恢复原来的两个坐标。</p>
+    <p><strong>$\det=0$ 的几何意义就是"降维"。</strong>这正是"不可逆"的图像版本。</p>
+  </div>
+</div>
+
+<h3>怎么算</h3>
+
+<p>$2\times2$：</p>
+
+<script type="text/x-tex" data-display="1">\det\begin{pmatrix}a&b\\ c&d\end{pmatrix}=ad-bc.</script>
+
+<p>$3\times3$ 可以用对角线法则（Sarrus）或按一行展开。按第一行展开：</p>
+
+<script type="text/x-tex" data-display="1">\det\begin{pmatrix}a&b&c\\ d&e&f\\ g&h&i\end{pmatrix}=a(ei-fh)-b(di-fg)+c(dh-eg).</script>
+
+<p>看一个具体数字：</p>
+
+<script type="text/x-tex" data-display="1">\det\begin{pmatrix}1&2&3\\ 0&1&4\\ 5&6&0\end{pmatrix}=1(1\cdot0-4\cdot6)-2(0\cdot0-4\cdot5)+3(0\cdot6-1\cdot5)=-24+40-15=1.</script>
+
+<p>一般 $n\times n$ 可以按任一行或任一列展开（余子式展开，cofactor expansion）。更对称的写法是 Leibniz 公式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\det A=\sum_{\sigma\in S_n}\operatorname{sgn}(\sigma)\,a_{1,\sigma(1)}a_{2,\sigma(2)}\cdots a_{n,\sigma(n)},</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>其中 $S_n$ 是 $1,\dots,n$ 的全部排列，$\operatorname{sgn}(\sigma)=\pm1$ 是排列的符号（逆序数的奇偶）。这个公式把"$n!$ 项、每项取每行每列各一个元素、按排列奇偶定符号"说尽了。它不适合手算（$n=10$ 就有三百多万项），但它适合证明——下面两条性质都从它一眼看出。</p>
+
+<h3>四条必须记住的性质</h3>
+
+<table>
+  <thead><tr><th style="width:38%">性质</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>$\det(AB)=\det A\det B$</td><td>体积伸缩因子相乘：先 $B$ 放大 $|\det B|$，再 $A$ 放大 $|\det A|$，总共乘起来</td></tr>
+    <tr><td>$\det A^{\mathsf{T}}=\det A$</td><td>行列式对行与列一视同仁；Leibniz 公式里转置只是把排列取逆</td></tr>
+    <tr><td>$\det(A^{-1})=1/\det A$</td><td>由 $\det(A A^{-1})=\det I=1$ 直接得到（若 $A$ 可逆）</td></tr>
+    <tr><td>$\det(cA)=c^n\det A$</td><td>每一列都被乘了 $c$，共 $n$ 列</td></tr>
+  </tbody>
+</table>
+
+<p>$\det(AB)=\det A\det B$ 的证明有一个漂亮的"结构"版本：固定 $B$，考虑函数 $f(A)=\det(AB)$。它对 $A$ 的每一行是线性的、交换 $A$ 的两行会变号，且 $f(I)=\det B$。而"对每行线性、交替、在 $I$ 处取 $1$"的函数是唯一的（就是 $\det$），所以 $f(A)=\det B\cdot\det A$。<strong>又一次，唯一性替我们做了计算。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>$\det(A+B)\ne\det A+\det B$</div>
+  <p>行列式对<strong>每一列</strong>线性，不是对整个矩阵线性。取 $A=B=I$（$2\times2$）：</p>
+  <script type="text/x-tex" data-display="1">\det(A+B)=\det(2I)=4,\qquad \det A+\det B=1+1=2.</script>
+  <p>差了一倍。同样，$\det(A-B)$、$\det(A+B)$ 也没有"逐项相减 / 相加"的简单公式。唯一的例外是乘法的同态性：$\det(AB)=\det A\det B$——这也是为什么行列式在乘法下那么好用，在加法下一无是处。</p>
+</div>
+
+<p>最后，行列式与消元的关系值得记一句：消元时"倍加"不改变行列式，"交换"变号，"倍乘"按倍数缩放。所以<strong>行列式 = 行交换符号 $\times$ 主元之积</strong>。这也是 LU 分解顺手给出 $\det$ 的原因。计算上，$O(n^3)$ 的消元比 $O(n!)$ 的展开快得不可比较——这也是一句工程常识：<em>能消元就别展开。</em></p>
+
+<h2 id="s11"><span class="num">11</span>内积与正交：角度回来了</h2>
+
+<h3>从"长度"到"角度"</h3>
+
+<p>到现在为止，向量空间只有加法与数乘，没有长度，也没有角度。加上<strong>内积</strong>（inner product），这两样东西就都回来了。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 内积与范数 <em>INNER PRODUCT &amp; NORM</em></div>
+  <p>对 $\mathbf{u},\mathbf{v}\in\mathbb{R}^n$，定义<strong>内积</strong></p>
+  <script type="text/x-tex" data-display="1">\langle\mathbf{u},\mathbf{v}\rangle=\sum_{i=1}^{n}u_iv_i=\mathbf{u}^{\mathsf{T}}\mathbf{v}.</script>
+  <p>它满足三条性质：<strong>对称</strong> $\langle\mathbf{u},\mathbf{v}\rangle=\langle\mathbf{v},\mathbf{u}\rangle$；<strong>对每个变量线性</strong>；<strong>正定</strong> $\langle\mathbf{v},\mathbf{v}\rangle\ge0$，且等号只在 $\mathbf{v}=\mathbf{0}$ 时成立。</p>
+  <p>由内积定义<strong>范数</strong>（norm，长度）</p>
+  <script type="text/x-tex" data-display="1">\|\mathbf{v}\|=\sqrt{\langle\mathbf{v},\mathbf{v}\rangle}=\sqrt{v_1^2+\cdots+v_n^2},</script>
+  <p>以及两点间的<strong>距离</strong> $\|\mathbf{u}-\mathbf{v}\|$。</p>
+</div>
+
+<p>这里的 $\langle\mathbf{u},\mathbf{v}\rangle$ 就是你在工程里写的点积（dot product）$\mathbf{u}\cdot\mathbf{v}$，也是 numpy 里的 <code>u @ v</code>。本课程统一用尖括号，因为它能自然地推广到函数空间（把求和换成积分），而"点"这个记号在函数上会显得别扭。</p>
+
+<p>内积同时编码了长度与角度。在 $\mathbb{R}^2$ 里，若 $\mathbf{u}$ 与 $\mathbf{v}$ 的夹角是 $\theta$，则</p>
+
+<script type="text/x-tex" data-display="1">\langle\mathbf{u},\mathbf{v}\rangle=\|\mathbf{u}\|\,\|\mathbf{v}\|\cos\theta.</script>
+
+<p>这个公式在中学是定义，在这里是<strong>待证明的结论</strong>——而且它依赖 Cauchy–Schwarz 不等式，因为必须先保证 $\dfrac{\langle\mathbf{u},\mathbf{v}\rangle}{\|\mathbf{u}\|\|\mathbf{v}\|}$ 落在 $[-1,1]$ 里，$\arccos$ 才有定义。</p>
+
+<h3>Cauchy–Schwarz：线性代数里最重要的不等式</h3>
+
+<div class="theorem">
+  <div class="head">定理 · Cauchy–Schwarz <em>CAUCHY–SCHWARZ</em></div>
+  <p>对任意 $\mathbf{u},\mathbf{v}\in\mathbb{R}^n$，</p>
+  <script type="text/x-tex" data-display="1">|\langle\mathbf{u},\mathbf{v}\rangle|\le\|\mathbf{u}\|\,\|\mathbf{v}\|.</script>
+  <p>等号成立当且仅当 $\mathbf{u}$ 与 $\mathbf{v}$ 线性相关。</p>
+  <div class="proof">
+    <p>若 $\mathbf{v}=\mathbf{0}$，两边都是 $0$，且 $\mathbf{u}$ 与 $\mathbf{0}$ 线性相关，结论成立。以下设 $\mathbf{v}\ne\mathbf{0}$。</p>
+    <p>对任意实数 $t$，由正定性，</p>
+    <script type="text/x-tex" data-display="1">0\le\|\mathbf{u}-t\mathbf{v}\|^2=\|\mathbf{u}\|^2-2t\langle\mathbf{u},\mathbf{v}\rangle+t^2\|\mathbf{v}\|^2.</script>
+    <p>右边是关于 $t$ 的二次函数，开口向上。既然它对所有 $t$ 都非负，它的判别式就必须 $\le0$：</p>
+    <script type="text/x-tex" data-display="1">{\left(-2\langle\mathbf{u},\mathbf{v}\rangle\right)}^2-4\|\mathbf{v}\|^2\|\mathbf{u}\|^2\le0
+    \quad\implies\quad \langle\mathbf{u},\mathbf{v}\rangle^2\le\|\mathbf{u}\|^2\|\mathbf{v}\|^2.</script>
+    <p>两边开平方即得。等号成立 $\iff$ 判别式为 $0$ $\iff$ 存在某个 $t$ 使 $\|\mathbf{u}-t\mathbf{v}\|=0$，即 $\mathbf{u}=t\mathbf{v}$，也就是两者线性相关。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明有一个更"构造"的版本，值得并排看：直接取 $t=\dfrac{\langle\mathbf{u},\mathbf{v}\rangle}{\|\mathbf{v}\|^2}$（也就是 $\mathbf{u}$ 在 $\mathbf{v}$ 上的投影系数，第 12 节），代入上面的二次式，立刻得到</p>
+
+<script type="text/x-tex" data-display="1">0\le\|\mathbf{u}\|^2-\frac{\langle\mathbf{u},\mathbf{v}\rangle^2}{\|\mathbf{v}\|^2}.</script>
+
+<p>移项就是 Cauchy–Schwarz。两个版本做的是同一件事：<strong>用"平方非负"这个最便宜的资源，榨出一个关于内积的界。</strong></p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：一个不等式，撑起了整个几何</div>
+  <p>Cauchy–Schwarz 之所以重要，不是因为它难，而是因为它<strong>把"内积"与"长度"这两个独立定义的东西锁在了一起</strong>。有了它，$\dfrac{\langle\mathbf{u},\mathbf{v}\rangle}{\|\mathbf{u}\|\|\mathbf{v}\|}$ 才保证落在 $[-1,1]$，角度才有定义；有了它，三角不等式 $\|\mathbf{u}+\mathbf{v}\|\le\|\mathbf{u}\|+\|\mathbf{v}\|$ 才成立；有了它，内积才能被解释为"一个向量在另一个方向上的投影长度乘以另一个的长度"。</p>
+  <p>更一般地，任何满足三条公理的内积都自动满足 Cauchy–Schwarz——包括 u06 里函数的内积 $\langle f,g\rangle=\int fg$。所以傅里叶级数里的那组正交性，与这里的内积不等式共享同一套结构。<strong>一个证明，覆盖了所有内积空间。</strong></p>
+</div>
+
+<p>由 Cauchy–Schwarz 立刻得到<strong>三角不等式</strong>：</p>
+
+<script type="text/x-tex" data-display="1">\|\mathbf{u}+\mathbf{v}\|^2=\|\mathbf{u}\|^2+2\langle\mathbf{u},\mathbf{v}\rangle+\|\mathbf{v}\|^2\le\|\mathbf{u}\|^2+2\|\mathbf{u}\|\|\mathbf{v}\|+\|\mathbf{v}\|^2={(\|\mathbf{u}\|+\|\mathbf{v}\|)}^2.</script>
+
+<p>开方即得。几何上就是"三角形两边之和不小于第三边"。</p>
+
+<h3>正交：内积为零</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 正交与正交补 <em>ORTHOGONAL &amp; COMPLEMENT</em></div>
+  <p>若 $\langle\mathbf{u},\mathbf{v}\rangle=0$，称 $\mathbf{u}$ 与 $\mathbf{v}$ <strong>正交</strong>（orthogonal），记 $\mathbf{u}\perp\mathbf{v}$。显然 $\mathbf{0}$ 与任何向量正交。</p>
+  <p>对子空间 $W\subseteq\mathbb{R}^n$，定义它的<strong>正交补</strong>（orthogonal complement）</p>
+  <script type="text/x-tex" data-display="1">W^{\perp}=\{\mathbf{x}\in\mathbb{R}^n:\langle\mathbf{x},\mathbf{w}\rangle=0\ \text{对一切}\ \mathbf{w}\in W\}.</script>
+</div>
+
+<p>$W^{\perp}$ 是一个子空间：若 $\mathbf{x},\mathbf{y}\perp W$，则对任意 $\mathbf{w}\in W$，$\langle\mathbf{x}+\mathbf{y},\mathbf{w}\rangle=0$、$\langle c\mathbf{x},\mathbf{w}\rangle=0$，所以对加法与数乘封闭；$\mathbf{0}$ 显然在其中。</p>
+
+<p>几个例子：</p>
+
+<ul>
+  <li>在 $\mathbb{R}^2$ 里，过原点的直线 $L$ 的正交补是过原点、与它垂直的那条直线。</li>
+  <li>在 $\mathbb{R}^3$ 里，平面 $z=0$（即 $\operatorname{span}\{\mathbf{e}_1,\mathbf{e}_2\}$）的正交补是 $z$ 轴 $\operatorname{span}\{\mathbf{e}_3\}$。</li>
+  <li>第 7 节已经证明：$(\operatorname{row} A)^{\perp}=\ker A$，$(\operatorname{col} A)^{\perp}=\ker A^{\mathsf{T}}$。这是四个基本子空间最深刻的一组关系。</li>
+</ul>
+
+<p>正交带来一个漂亮的"勾股定理"：若 $\mathbf{u}\perp\mathbf{v}$，则</p>
+
+<script type="text/x-tex" data-display="1">\|\mathbf{u}+\mathbf{v}\|^2=\|\mathbf{u}\|^2+\|\mathbf{v}\|^2.</script>
+
+<p>证明只是把内积展开，交叉项 $\langle\mathbf{u},\mathbf{v}\rangle=0$。这个式子在第 12 节会变成"最近点"定理的核心：<strong>正交分解让距离的平方可以拆成两项之和，而其中一项与你要最小化的变量无关。</strong></p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>函数也是向量：u06 的内积</div>
+  <p>u06 第 10 节定义过函数的内积</p>
+  <script type="text/x-tex" data-display="1">\langle f,g\rangle=\int_{-\pi}^{\pi}f(t)g(t)\,\mathrm{d}t.</script>
+  <p>它满足与这里完全相同的三条公理（对称、线性、正定），所以这一节的所有结论——Cauchy–Schwarz、正交、勾股、正交补——对函数空间全部成立。傅里叶系数</p>
+  <script type="text/x-tex" data-display="1">a_n=\frac{\langle f,\cos nt\rangle}{\langle\cos nt,\cos nt\rangle}</script>
+  <p>就是 $f$ 在"坐标轴" $\cos nt$ 上的投影系数。你现在看到的投影公式，就是 u06 那个公式的几何本质：<strong>把"求和"换成"积分"，把"向量"换成"函数"，结构一字不改。</strong></p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>投影：最近的点</h2>
+
+<h3>到一条直线的投影</h3>
+
+<p>设 $\mathbf{a}\ne\mathbf{0}$，想把 $\mathbf{b}$ 投影到直线 $L=\operatorname{span}\{\mathbf{a}\}$ 上。投影点 $\mathbf{p}$ 必须满足两件事：</p>
+
+<ol>
+  <li>$\mathbf{p}$ 在 $L$ 上，所以 $\mathbf{p}=t\mathbf{a}$ 对某个 $t$；</li>
+  <li>残差 $\mathbf{b}-\mathbf{p}$ 与 $L$ 垂直，即 $\langle\mathbf{b}-t\mathbf{a},\mathbf{a}\rangle=0$。</li>
+</ol>
+
+<p>第二条给出 $\langle\mathbf{b},\mathbf{a}\rangle-t\langle\mathbf{a},\mathbf{a}\rangle=0$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{p}=\frac{\langle\mathbf{b},\mathbf{a}\rangle}{\langle\mathbf{a},\mathbf{a}\rangle}\,\mathbf{a},\qquad
+P=\frac{\mathbf{a}\mathbf{a}^{\mathsf{T}}}{\mathbf{a}^{\mathsf{T}}\mathbf{a}}.</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>其中 $P$ 是投影<strong>矩阵</strong>：对任何 $\mathbf{b}$，$P\mathbf{b}$ 就是它在 $\mathbf{a}$ 方向上的投影。注意 $\mathbf{a}\mathbf{a}^{\mathsf{T}}$ 是 $n\times n$ 矩阵（列乘行），而 $\mathbf{a}^{\mathsf{T}}\mathbf{a}$ 是一个数（行乘列）——这个"外积 / 内积"的区别在代码里就是 <code>np.outer(a,a)</code> 与 <code>a @ a</code> 的区别，经常被写错。</p>
+
+<p>例子：$\mathbf{a}=(2,2)$，$\mathbf{b}=(3,1)$。则 $\langle\mathbf{b},\mathbf{a}\rangle=6+2=8$，$\langle\mathbf{a},\mathbf{a}\rangle=8$，所以 $\mathbf{p}=(2,2)$，残差 $\mathbf{b}-\mathbf{p}=(1,-1)$。验证正交：$\langle(1,-1),(2,2)\rangle=2-2=0$。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.3,3.6], "y":[-0.3,3.1], "w":520, "h":453, "grid":1,
+  "xlabel":"x₁", "ylabel":"x₂", "title":"把 b 投影到 span{(1,1)}：残差与列空间垂直",
+  "series":[
+    {"seg":[[-0.2,-0.2],[3.1,3.1]],"color":"muted","dash":1,"width":1.4},
+    {"arrow":[0,0,3,1],"color":"crimson","width":2.6},
+    {"arrow":[0,0,2,2],"color":"teal","width":2.6},
+    {"arrow":[2,2,3,1],"color":"gold","width":2.6},
+    {"points":[[2,2],[3,1]],"mark":"dot","color":"ink","size":5},
+    {"seg":[[2.127,2.127],[2.254,2.0]],"color":"ink","width":1.3},
+    {"seg":[[2.254,2.0],[2.127,1.873]],"color":"ink","width":1.3},
+    {"text":[3.08,0.82,"b = (3,1)"],"color":"crimson","size":11.5,"anchor":"start"},
+    {"text":[1.95,2.18,"p = Pb = (2,2)"],"color":"teal","size":11.5,"anchor":"end"},
+    {"text":[2.55,1.18,"b − p"],"color":"gold","size":11.5},
+    {"text":[2.30,2.72,"col A"],"color":"muted","size":11.5,"anchor":"start"},
+    {"text":[2.38,1.92,"90°"],"color":"ink","size":9.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">红色是 $\mathbf{b}$，青色是它在 $\operatorname{col}A=\operatorname{span}\{(1,1)\}$ 上的投影 $\mathbf{p}$，金色是残差 $\mathbf{b}-\mathbf{p}$。</p>
+    <p>残差与直线成直角——这是投影的定义性质。$\mathbf{p}$ 是直线上离 $\mathbf{b}$ 最近的点：任何别的点 $\mathbf{q}$ 都在直线上，$\mathbf{b}-\mathbf{q}$ 与 $\mathbf{p}-\mathbf{q}$ 正交，勾股定理给出 $\|\mathbf{b}-\mathbf{q}\|^2=\|\mathbf{b}-\mathbf{p}\|^2+\|\mathbf{p}-\mathbf{q}\|^2\ge\|\mathbf{b}-\mathbf{p}\|^2$。</p>
+  </div>
+</div>
+
+<h3>到一个子空间的投影</h3>
+
+<p>现在把直线换成 $A$ 的列空间。设 $A$ 是 $m\times n$，列线性无关（即秩为 $n$），$\mathbf{b}\in\mathbb{R}^m$。投影 $\mathbf{p}=A\hat{\mathbf{x}}$ 要满足：</p>
+
+<ol>
+  <li>$\mathbf{p}\in\operatorname{col} A$，所以 $\mathbf{p}=A\hat{\mathbf{x}}$；</li>
+  <li>$\mathbf{b}-A\hat{\mathbf{x}}\perp\operatorname{col} A$，即与 $A$ 的每一列正交：$A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})=\mathbf{0}$。</li>
+</ol>
+
+<p>第二条就是<strong>正规方程</strong>（normal equations）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>要解出 $\hat{\mathbf{x}}$，需要 $A^{\mathsf{T}}A$ 可逆。它确实可逆，理由只有一行：</p>
+
+<div class="theorem">
+  <div class="head">引理 · $A^{\mathsf{T}}A$ 可逆 <em>NORMAL MATRIX</em></div>
+  <p>若 $A$ 的列线性无关，则 $A^{\mathsf{T}}A$ 可逆。更一般地，$\ker(A^{\mathsf{T}}A)=\ker A$。</p>
+  <div class="proof">
+    <p>"$\supseteq$"：若 $A\mathbf{x}=\mathbf{0}$，则 $A^{\mathsf{T}}A\mathbf{x}=\mathbf{0}$。</p>
+    <p>"$\subseteq$"：若 $A^{\mathsf{T}}A\mathbf{x}=\mathbf{0}$，两边左乘 $\mathbf{x}^{\mathsf{T}}$：</p>
+    <script type="text/x-tex" data-display="1">0=\mathbf{x}^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{x}=(A\mathbf{x})^{\mathsf{T}}(A\mathbf{x})=\|A\mathbf{x}\|^2,</script>
+    <p>故 $A\mathbf{x}=\mathbf{0}$。所以两个零空间相等。若 $A$ 列满秩，$\ker A=\{\mathbf{0}\}$，故 $\ker(A^{\mathsf{T}}A)=\{\mathbf{0}\}$；$A^{\mathsf{T}}A$ 是 $n\times n$ 方阵，零空间为零即满秩，故可逆。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat{\mathbf{x}}=(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}\mathbf{b},\qquad
+P=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>$P$ 是 $m\times m$ 矩阵，把任何 $\mathbf{b}$ 投到 $\operatorname{col} A$ 上。注意 $P$ 只依赖 $A$ 的<strong>列空间</strong>，不依赖具体选了哪组基：若把 $A$ 换成 $AQ$（$Q$ 可逆），列空间不变，$P$ 也不变。你可以乘一遍验证：</p>
+
+<script type="text/x-tex" data-display="1">(AQ){\left((AQ)^{\mathsf{T}}(AQ)\right)}^{-1}(AQ)^{\mathsf{T}}=AQQ^{-1}(A^{\mathsf{T}}A)^{-1}(Q^{\mathsf{T}})^{-1}Q^{\mathsf{T}}A^{\mathsf{T}}=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}.</script>
+
+<h3>投影矩阵的两个代数指纹</h3>
+
+<div class="theorem">
+  <div class="head">定理 · $P^2=P$ 且 $P^{\mathsf{T}}=P$ <em>PROJECTION MATRIX</em></div>
+  <p>由 (7) 定义的 $P$ 满足</p>
+  <script type="text/x-tex" data-display="1">P^2=P,\qquad P^{\mathsf{T}}=P.</script>
+  <p>并且 $\operatorname{col}P=\operatorname{col}A$，$\ker P=(\operatorname{col}A)^{\perp}$，$I-P$ 是到 $(\operatorname{col}A)^{\perp}$ 的投影。</p>
+  <div class="proof">
+    <p><strong>幂等：</strong>把 $P$ 乘两次，中间出现 $A^{\mathsf{T}}A$ 与其逆的乘积，抵消：</p>
+    <script type="text/x-tex" data-display="1">P^2=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}=P.</script>
+    <p><strong>对称：</strong>转置把乘积顺序反转，并用 $(A^{\mathsf{T}}A)^{-1}$ 的对称性（它是自身转置）：</p>
+    <script type="text/x-tex" data-display="1">P^{\mathsf{T}}=A{\left((A^{\mathsf{T}}A)^{-1}\right)}^{\mathsf{T}}A^{\mathsf{T}}=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}=P.</script>
+    <p><strong>像与核：</strong>$P\mathbf{b}=A\hat{\mathbf{x}}\in\operatorname{col}A$，故 $\operatorname{col}P\subseteq\operatorname{col}A$；而 $A$ 的每一列 $\mathbf{a}_j$ 满足 $P\mathbf{a}_j=\mathbf{a}_j$（它在列空间里，投影不动），故 $\operatorname{col}A\subseteq\operatorname{col}P$。所以 $\operatorname{col}P=\operatorname{col}A$。</p>
+    <p>若 $P\mathbf{b}=\mathbf{0}$，则 $\mathbf{b}=P\mathbf{b}+(I-P)\mathbf{b}=(I-P)\mathbf{b}$；而 $I-P$ 的像是 $(\operatorname{col}A)^{\perp}$（因为 $\mathbf{b}-P\mathbf{b}$ 与列空间正交）。反过来，若 $\mathbf{b}\perp\operatorname{col}A$，则 $A^{\mathsf{T}}\mathbf{b}=\mathbf{0}$，故 $P\mathbf{b}=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}\mathbf{b}=\mathbf{0}$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这两个性质都有直白的读法：</p>
+
+<ul>
+  <li><strong>$P^2=P$：投两次和投一次一样。</strong>影子再照一次，还是那个影子。代数上这叫<strong>幂等</strong>（idempotent）。</li>
+  <li><strong>$P^{\mathsf{T}}=P$：投影在内积意义下"自伴"。</strong>它保证 $\langle P\mathbf{u},\mathbf{v}\rangle=\langle\mathbf{u},P\mathbf{v}\rangle$，也就是"先投影再配对"与"先配对再投影"一样。这个性质把正交投影与斜投影区分开：斜投影也幂等，但不对称。</li>
+</ul>
+
+<p>反过来也成立：若 $P^2=P$ 且 $P^{\mathsf{T}}=P$，则 $P$ 是到 $\operatorname{col}P$ 的正交投影。所以<strong>"幂等 + 对称"是正交投影的完整代数指纹</strong>。u08 讲对称矩阵时会再遇到这两个词。</p>
+
+<h3>正交分解与维数公式</h3>
+
+<p>把 $\mathbf{b}$ 写成</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{b}=P\mathbf{b}+(I-P)\mathbf{b}.</script>
+
+<p>第一项在 $\operatorname{col}A$ 里，第二项与 $\operatorname{col}A$ 正交（因为对任意 $\mathbf{y}=A\mathbf{x}$，$\langle\mathbf{b}-P\mathbf{b},A\mathbf{x}\rangle=\mathbf{x}^{\mathsf{T}}A^{\mathsf{T}}(\mathbf{b}-P\mathbf{b})=\mathbf{x}^{\mathsf{T}}\mathbf{0}=0$）。所以</p>
+
+<div class="theorem">
+  <div class="head">定理 · 正交分解 <em>ORTHOGONAL DECOMPOSITION</em></div>
+  <p>对任意子空间 $W\subseteq\mathbb{R}^n$，</p>
+  <script type="text/x-tex" data-display="1">\mathbb{R}^n=W\oplus W^{\perp},\qquad \dim W+\dim W^{\perp}=n.</script>
+  <p>并且每个 $\mathbf{b}$ 有唯一的分解 $\mathbf{b}=\mathbf{p}+\mathbf{r}$，其中 $\mathbf{p}\in W$、$\mathbf{r}\in W^{\perp}$；$\mathbf{p}$ 就是 $\mathbf{b}$ 在 $W$ 上的投影。</p>
+  <div class="proof">
+    <p>取 $A$ 的列张成 $W$（$n\times k$，列满秩）。上面的推导给出 $\mathbf{b}=P\mathbf{b}+(I-P)\mathbf{b}$ 是分解，且两块正交。正交保证和是直和：若 $\mathbf{x}\in W\cap W^{\perp}$，则 $\langle\mathbf{x},\mathbf{x}\rangle=0$，故 $\mathbf{x}=\mathbf{0}$。于是 $\dim W+\dim W^{\perp}=\dim(W+W^{\perp})=n$。</p>
+    <p>唯一性：若 $\mathbf{b}=\mathbf{p}_1+\mathbf{r}_1=\mathbf{p}_2+\mathbf{r}_2$，则 $\mathbf{p}_1-\mathbf{p}_2=\mathbf{r}_2-\mathbf{r}_1\in W\cap W^{\perp}=\{\mathbf{0}\}$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理把第 11 节欠的维数公式补上了，也给了"投影"一个不依赖坐标的定义：<strong>投影就是正交分解中落在 $W$ 里的那一块。</strong></p>
+
+<p>最后，投影点确实是最近点。对任意 $\mathbf{y}\in W$，</p>
+
+<script type="text/x-tex" data-display="1">\|\mathbf{b}-\mathbf{y}\|^2=\|(\mathbf{b}-P\mathbf{b})+(P\mathbf{b}-\mathbf{y})\|^2=\|\mathbf{b}-P\mathbf{b}\|^2+\|P\mathbf{b}-\mathbf{y}\|^2\ge\|\mathbf{b}-P\mathbf{b}\|^2,</script>
+
+<p>因为第一项在 $W^{\perp}$、第二项在 $W$，两者正交，勾股定理适用。<strong>等号只在 $\mathbf{y}=P\mathbf{b}$ 时成立。</strong>这就是"投影 = 最近点"的证明，也是下一节最小二乘的全部几何。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于投影的三个常见错误</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"$P$ 是投影，所以 $P^2=I$。"</strong>错。$P^2=P$ 才是幂等；$P^2=I$ 意味着 $P$ 可逆，而投影一般不可逆（它把垂直于 $W$ 的方向压成零）。只有 $W=\mathbb{R}^n$ 时 $P=I$。</li>
+    <li><strong>"$P$ 的公式里有 $(A^{\mathsf{T}}A)^{-1}$，所以 $P=A^{-1}$。"</strong>完全不同的东西。$A$ 是 $m\times n$，$A^{-1}$ 通常不存在；$P$ 是 $m\times m$，作用在输出空间上。</li>
+    <li><strong>"投影矩阵可以随便选一组列来算。"</strong>列空间相同则 $P$ 相同，但<strong>列必须线性无关</strong>，否则 $A^{\mathsf{T}}A$ 不可逆，公式失效。用一组冗余的列去套公式，得到的是 $0/0$ 型的灾难（数值上是条件数爆炸）。</li>
+  </ol>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>工程上不要真的去算 $P$</div>
+  <p>公式 (7) 很适合推导，不适合直接实现。$A^{\mathsf{T}}A$ 会把条件数平方：$\kappa(A^{\mathsf{T}}A)=\kappa(A)^2$。如果 $A$ 的条件数是 $10^4$，$A^{\mathsf{T}}A$ 就是 $10^8$，双精度下大约只剩 8 位有效数字。</p>
+  <p>实际做法是用 Cholesky 分解解正规方程，或者更稳地用 QR 分解 $A=QR$，把问题化成 $R\hat{\mathbf{x}}=Q^{\mathsf{T}}\mathbf{b}$。u11 会展开这些数值细节；这里只需记住：<strong>投影的几何是干净的，投影的浮点实现不是。</strong></p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>Gram–Schmidt 与正交矩阵</h2>
+
+<h3>为什么想要正交基</h3>
+
+<p>在一般的基下求坐标，要解一个线性方程组。在<strong>正交基</strong>下，坐标就是一个内积：</p>
+
+<p>若 $\mathbf{q}_1,\dots,\mathbf{q}_k$ 两两正交且长度为 $1$（称为<strong>标准正交组</strong>，orthonormal），则</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{x}=\sum_{i=1}^{k}\langle\mathbf{x},\mathbf{q}_i\rangle\,\mathbf{q}_i.</script>
+
+<p>验证只需两边与 $\mathbf{q}_j$ 作内积，由正交性右边只剩第 $j$ 项。这和 u06 的傅里叶系数是同一个公式：<strong>坐标 = 投影 = 内积。</strong>不需要解方程，不需要求逆——这就是正交基值钱的地方。</p>
+
+<h3>Gram–Schmidt：一组向量，逐步正交化</h3>
+
+<p>给定一组线性无关的 $\mathbf{a}_1,\dots,\mathbf{a}_k$，要造出一组标准正交的 $\mathbf{q}_1,\dots,\mathbf{q}_k$，使它们张成同一个空间。做法是"逐个减去已经造好的方向上的投影"：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{aligned}
+\mathbf{v}_1&=\mathbf{a}_1, &\mathbf{q}_1&=\frac{\mathbf{v}_1}{\|\mathbf{v}_1\|},\\
+\mathbf{v}_2&=\mathbf{a}_2-\langle\mathbf{a}_2,\mathbf{q}_1\rangle\mathbf{q}_1, &\mathbf{q}_2&=\frac{\mathbf{v}_2}{\|\mathbf{v}_2\|},\\
+\mathbf{v}_3&=\mathbf{a}_3-\langle\mathbf{a}_3,\mathbf{q}_1\rangle\mathbf{q}_1-\langle\mathbf{a}_3,\mathbf{q}_2\rangle\mathbf{q}_2, &\mathbf{q}_3&=\frac{\mathbf{v}_3}{\|\mathbf{v}_3\|},
+\end{aligned}</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>一般地，第 $j$ 步减去 $\mathbf{a}_j$ 在所有已造好的 $\mathbf{q}_i$（$i\le j-1$）上的投影，剩下的 $\mathbf{v}_j$ 就与它们全部正交。因为 $\mathbf{a}_j$ 不在前 $j-1$ 个向量的张成里（否则原组相关），$\mathbf{v}_j\ne\mathbf{0}$，可以归一化。</p>
+
+<p>看一个具体例子。$\mathbf{a}_1=(1,1,0)$，$\mathbf{a}_2=(1,0,1)$。</p>
+
+<p>第一步：$\|\mathbf{a}_1\|=\sqrt2$，所以 $\mathbf{q}_1=\tfrac{1}{\sqrt2}(1,1,0)$。</p>
+
+<p>第二步：$\langle\mathbf{a}_2,\mathbf{q}_1\rangle=\tfrac{1}{\sqrt2}(1+0+0)=\tfrac{1}{\sqrt2}$，所以</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{v}_2=(1,0,1)-\frac{1}{\sqrt2}\cdot\frac{1}{\sqrt2}(1,1,0)=(1,0,1)-\Big(\frac{1}{2},\frac{1}{2},0\Big)=\Big(\frac{1}{2},-\frac{1}{2},1\Big).</script>
+
+<p>$\|\mathbf{v}_2\|=\sqrt{\tfrac{1}{4}+\tfrac{1}{4}+1}=\sqrt{\tfrac{3}{2}}=\tfrac{\sqrt6}{2}$，所以</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{q}_2=\frac{2}{\sqrt6}\Big(\frac{1}{2},-\frac{1}{2},1\Big)=\Big(\frac{1}{\sqrt6},-\frac{1}{\sqrt6},\frac{2}{\sqrt6}\Big).</script>
+
+<p>检查正交：$\langle\mathbf{q}_1,\mathbf{q}_2\rangle=\tfrac{1}{\sqrt{12}}-\tfrac{1}{\sqrt{12}}+0=0$。长度都是 $1$。成功。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.3,2.3], "y":[-1.2,1.4], "w":480, "h":472, "grid":1,
+  "xlabel":"x₁", "ylabel":"x₂", "title":"Gram–Schmidt：减去投影，v₂ 与 a₁ 垂直",
+  "series":[
+    {"arrow":[0,0,1,1],"color":"teal","width":2.6},
+    {"arrow":[0,0,2,0],"color":"gold","width":2.6},
+    {"arrow":[1,1,2,0],"color":"crimson","width":2.6},
+    {"points":[[1,1]],"mark":"dot","color":"ink","size":5},
+    {"seg":[[1.085,1.085],[1.17,1.0]],"color":"ink","width":1.2},
+    {"seg":[[1.17,1.0],[1.085,0.915]],"color":"ink","width":1.2},
+    {"text":[0.42,1.14,"a₁ = (1,1)"],"color":"teal","size":11.5},
+    {"text":[1.38,-0.18,"a₂ = (2,0)"],"color":"gold","size":11.5},
+    {"text":[1.28,1.24,"投影 = (1,1)"],"color":"muted","size":10.5,"anchor":"start"},
+    {"text":[1.78,-0.58,"v₂ = (1,−1)"],"color":"crimson","size":11.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">青色是 $\mathbf{a}_1$，金色是 $\mathbf{a}_2$。把 $\mathbf{a}_2$ 投影到 $\mathbf{a}_1$ 上，投影点是 $(1,1)$（因为 $\mathbf{a}_2=(2,0)$ 在 $(1,1)$ 方向的投影系数是 $1$）。</p>
+    <p>从 $\mathbf{a}_2$ 减去这个投影，剩下的红色 $\mathbf{v}_2=(1,-1)$ 与 $\mathbf{a}_1=(1,1)$ 垂直：$\langle(1,-1),(1,1)\rangle=1-1=0$。</p>
+    <p>这就是 Gram–Schmidt 的全部动作：<strong>把"新方向"里混进来的旧方向成分减干净。</strong>三个、四个、一千个向量，都是同一个动作的重复。</p>
+  </div>
+</div>
+
+<p>把 Gram–Schmidt 写成矩阵形式，就是 <strong>QR 分解</strong>：</p>
+
+<script type="text/x-tex" data-display="1">A=QR,</script>
+
+<p>其中 $Q$ 的列是标准正交的 $\mathbf{q}_i$，$R$ 是上三角矩阵，$R_{ij}=\langle\mathbf{q}_i,\mathbf{a}_j\rangle$（$i\le j$）。$R$ 的上三角形状来自"第 $j$ 列只用前 $j$ 个 $\mathbf{q}$ 表示"。QR 分解是数值线性代数的主力：解最小二乘、求特征值、算 SVD 都用它。</p>
+
+<h3>正交矩阵：不改变长度与角度的动作</h3>
+
+<div class="theorem">
+  <div class="head">定义与定理 · 正交矩阵 <em>ORTHOGONAL MATRIX</em></div>
+  <p>方阵 $Q$ 称为<strong>正交矩阵</strong>（orthogonal matrix），若</p>
+  <script type="text/x-tex" data-display="1">Q^{\mathsf{T}}Q=I.</script>
+  <p>等价地，$Q^{-1}=Q^{\mathsf{T}}$，且 $Q$ 的列是一组标准正交基。对正交矩阵：</p>
+  <ul style="margin:.4rem 0">
+    <li><strong>保内积</strong>：$\langle Q\mathbf{u},Q\mathbf{v}\rangle=\langle\mathbf{u},\mathbf{v}\rangle$；</li>
+    <li><strong>保长度</strong>：$\|Q\mathbf{x}\|=\|\mathbf{x}\|$；</li>
+    <li><strong>保角度</strong>：夹角不变；</li>
+    <li><strong>行列式</strong>：$\det Q=\pm1$。</li>
+  </ul>
+  <div class="proof">
+    <p>保内积：$\langle Q\mathbf{u},Q\mathbf{v}\rangle=(Q\mathbf{u})^{\mathsf{T}}(Q\mathbf{v})=\mathbf{u}^{\mathsf{T}}Q^{\mathsf{T}}Q\mathbf{v}=\mathbf{u}^{\mathsf{T}}\mathbf{v}$。取 $\mathbf{u}=\mathbf{v}$ 得保长度；由内积公式得保角度。</p>
+    <p>行列式：$1=\det I=\det(Q^{\mathsf{T}}Q)=(\det Q)^2$，故 $\det Q=\pm1$。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>二维旋转是最熟悉的例子：</p>
+
+<script type="text/x-tex" data-display="1">R(\theta)=\begin{pmatrix}\cos\theta&-\sin\theta\\ \sin\theta&\cos\theta\end{pmatrix}.</script>
+
+<p>直接算 $R(\theta)^{\mathsf{T}}R(\theta)$：</p>
+
+<script type="text/x-tex" data-display="1">\begin{pmatrix}\cos\theta&\sin\theta\\ -\sin\theta&\cos\theta\end{pmatrix}\begin{pmatrix}\cos\theta&-\sin\theta\\ \sin\theta&\cos\theta\end{pmatrix}=\begin{pmatrix}\cos^2+\sin^2&-\cos\sin+\sin\cos\\ -\sin\cos+\cos\sin&\sin^2+\cos^2\end{pmatrix}=I.</script>
+
+<p>$\det R(\theta)=\cos^2\theta+\sin^2\theta=1$。旋转把单位圆送到单位圆，把角度原样保留。反射也是正交矩阵，但行列式是 $-1$：它翻转定向。</p>
+
+<p>正交矩阵在工程里的地位，来自一句话：<strong>它是唯一不扭曲形状的线性动作。</strong>旋转、反射、以及它们的复合，就是全部的"刚体线性变换"。坐标变换用它，是因为换一套坐标轴不应该改变物体的长度、也不应该改变两个方向之间的夹角——否则你测量的就不是同一个物理世界了。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 为什么姿态解算偏爱正交矩阵</div>
+  <p>车上一个 IMU 固定在车身坐标系里，它测到的加速度必须转到大地坐标系才能积分成速度。设旋转矩阵为 $R$，则 $\mathbf{a}_{\text{大地}}=R\,\mathbf{a}_{\text{车身}}$。</p>
+  <p>如果 $R$ 只是"看起来像旋转"，数值误差会让它慢慢偏离正交性。一旦 $Q^{\mathsf{T}}Q\ne I$，变换就会悄悄地把向量拉长或压短：走 $100\ \text{m}$ 可能变成 $100.3\ \text{m}$，积分几分钟后位置就飘了。<strong>正交性不是一个美学要求，它是误差不累积的结构保证。</strong></p>
+  <p>这也是为什么姿态解算要用四元数或旋转矩阵，而不是三个欧拉角：欧拉角在万向锁附近会退化，而且三个角度的插值不保持正交性。四元数用四个数表示旋转，约束是单位长度，更新时再做归一化，正交性更容易维持。这一段点到为止，u08 讲复特征值与旋转时会再回来。</p>
+</div>
+
+<h2 id="s14"><span class="num">14</span>最小二乘的几何预告</h2>
+
+<h3>方程无解时，找最近的那个</h3>
+
+<p>工程里最常见的方程不是 $A\mathbf{x}=\mathbf{b}$，而是 $A\mathbf{x}\approx\mathbf{b}$：方程比未知数多（超定），而且数据有噪声，精确解不存在。</p>
+
+<p>例如用一条直线 $y=c_0+c_1t$ 拟合三个点 $(0,1)$、$(1,2)$、$(2,2)$。写成矩阵：</p>
+
+<script type="text/x-tex" data-display="1">\begin{pmatrix}1&0\\ 1&1\\ 1&2\end{pmatrix}\begin{pmatrix}c_0\\ c_1\end{pmatrix}\approx\begin{pmatrix}1\\ 2\\ 2\end{pmatrix}.</script>
+
+<p>把左边的 $3\times2$ 矩阵记作 $A$、右边的向量记作 $\mathbf{b}$，这个近似就是 $A\mathbf{x}\approx\mathbf{b}$。</p>
+
+<p>三个方程、两个未知数，一般无解。那怎么办？<strong>找一个 $\hat{\mathbf{x}}$，使残差 $\|A\hat{\mathbf{x}}-\mathbf{b}\|$ 最小。</strong>这就是最小二乘（least squares）。</p>
+
+<p>几何上，$A\hat{\mathbf{x}}$ 只能在 $\operatorname{col}A$ 里跑。要让离 $\mathbf{b}$ 最近，就取 $\mathbf{b}$ 在 $\operatorname{col}A$ 上的<strong>投影</strong>：</p>
+
+<script type="text/x-tex" data-display="1">A\hat{\mathbf{x}}=P\mathbf{b},\qquad P=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}.</script>
+
+<p>两边左乘 $A^{\mathsf{T}}$（并用 $A^{\mathsf{T}}P=A^{\mathsf{T}}$），就得到正规方程</p>
+
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}.</script>
+
+<p>这正是第 12 节的 (6)。所以<strong>最小二乘不是一个新的算法，它就是投影</strong>：残差 $\mathbf{b}-A\hat{\mathbf{x}}$ 垂直于列空间，$\hat{\mathbf{x}}$ 是正规方程的解。第 12 节证明的"投影点是最近点"，在这里直接变成"最小二乘解使残差平方和最小"。</p>
+
+<h3>把例子算完</h3>
+
+<p>对上面的 $A$ 与 $\mathbf{b}$：</p>
+
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}A=\begin{pmatrix}3&3\\ 3&5\end{pmatrix},\qquad A^{\mathsf{T}}\mathbf{b}=\begin{pmatrix}5\\ 6\end{pmatrix}.</script>
+
+<p>解 $\begin{pmatrix}3&3\\3&5\end{pmatrix}\begin{pmatrix}c_0\\ c_1\end{pmatrix}=\begin{pmatrix}5\\6\end{pmatrix}$：第一式给 $c_0+c_1=\tfrac{5}{3}$，第二式给 $3c_0+5c_1=6$。相减得 $2c_1=1$，所以</p>
+
+<script type="text/x-tex" data-display="1">c_1=\frac{1}{2},\qquad c_0=\frac{5}{3}-\frac{1}{2}=\frac{7}{6}.</script>
+
+<p>拟合直线是 $y=\tfrac{7}{6}+\tfrac{1}{2}t$。三个点的拟合值与残差：</p>
+
+<table>
+  <thead><tr><th>$t$</th><th class="num">$y$</th><th class="num">拟合值</th><th class="num">残差</th></tr></thead>
+  <tbody>
+    <tr><td>0</td><td class="num">1</td><td class="num">1.1667</td><td class="num">−0.1667</td></tr>
+    <tr><td>1</td><td class="num">2</td><td class="num">1.6667</td><td class="num">+0.3333</td></tr>
+    <tr><td>2</td><td class="num">2</td><td class="num">2.1667</td><td class="num">−0.1667</td></tr>
+  </tbody>
+</table>
+
+<p>残差的和是 $0$，残差与 $t$ 的内积也是 $0$（$0\cdot(-\tfrac{1}{6})+1\cdot\tfrac{1}{3}+2\cdot(-\tfrac{1}{6})=0$）——这正好是正规方程 $A^{\mathsf{T}}\mathbf{r}=\mathbf{0}$ 的两个分量。<strong>残差垂直于列空间</strong>，在这里就是"垂直于常数方向与 $t$ 方向"。</p>
+
+<p>残差范数 $\|\mathbf{r}\|=\sqrt{\tfrac{1}{36}+\tfrac{1}{9}+\tfrac{1}{36}}=\sqrt{\tfrac{1}{6}}\approx0.408$。这是这条直线能达到的最小误差；任何别的斜率或截距都会更大。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>u11 会补上什么</div>
+  <p>这里只给了几何：<strong>最小二乘 = 把 $\mathbf{b}$ 投影到 $\operatorname{col}A$。</strong>u11 会补上统计与数值的部分：噪声模型与最大似然、$\hat{\mathbf{x}}$ 的协方差、$R^2$ 与置信区间、为什么用 QR 而不是正规方程、以及当 $A$ 列不满秩时怎么办（伪逆与正则化）。</p>
+  <p>但那些都是"在这个几何之上加东西"。核心的一句话现在就可以带走：<strong>残差垂直于列空间，这就是最小二乘。</strong>回到开场的四个轮速——残差 $\mathbf{v}-P\mathbf{v}$ 垂直于 $\operatorname{span}\{\mathbf{1}\}$，正因为它是最接近的公共值留下的误差。</p>
+</div>
+
+<h2 id="s15"><span class="num">15</span>工程现场：把四个轮速装进矩阵</h2>
+
+<p>现在把这一单元的语言全部用一遍。目标不是"展示应用"，而是让你看到：<strong>同一个几何（向量到子空间的距离），在四个不同的工程问题里，只是换了子空间的名字。</strong></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 轮速、横摆与一致性</div>
+  <p><strong>（1）阈值是一个模型选择，不是一个魔法数字。</strong>一维模型假设四轮同速，残差是 $\|\mathbf{v}-P_1\mathbf{v}\|$，其中 $P_1=\tfrac{1}{4}\mathbf{1}\mathbf{1}^{\mathsf{T}}$。对开场的读数，基线残差 $0.296\ \text{km/h}$；取阈值 $0.5\ \text{km/h}$ 可以通过。若第 3 个传感器偏 $+a$，在没有基线残差时残差是 $\tfrac{\sqrt3}{2}a\approx0.866a$，所以理论最小可检测幅度是 $2\tau/\sqrt3\approx0.577\ \text{km/h}$。</p>
+  <p>但真实数据有基线残差，而故障方向与基线残差<strong>不一定正交</strong>。第 16 节的实验会看到：正偏置要 $0.86\ \text{km/h}$ 才越过阈值，负偏置只要 $0.26\ \text{km/h}$。原因很朴素——第 3 个传感器的基线残差是 $-0.225$，负偏置与它同向，正偏置与它相消。<strong>阈值检查的是"残差范数"，而范数是方向盲的；同样的故障幅度，方向不同，可检测性差三倍。</strong></p>
+  <p><strong>（2）转弯时一维模型必然误报。</strong>设车速 $100\ \text{km/h}$、横摆角速度 $\omega=0.2\ \text{rad/s}$、轮距 $b=1.6\ \text{m}$。左右轮的线速度差是 $\omega b=0.32\ \text{m/s}=1.152\ \text{km/h}$，所以每侧相对车心偏 $\pm0.576\ \text{km/h}$。四个读数是 $(99.424,\ 100.576,\ 99.424,\ 100.576)$，一维残差就是 $1.152\ \text{km/h}$——超过 $0.5$ 的阈值，报警。但车没坏，它在转弯。</p>
+  <p>正确的模型是二维的。轮速满足</p>
+  <script type="text/x-tex" data-display="1">v_{\text{左}}=v-\frac{\omega b}{2},\qquad v_{\text{右}}=v+\frac{\omega b}{2}\qquad(v\ \text{用 m/s}),</script>
+  <p>写成向量就是 $\mathbf{v}=v\,\mathbf{1}+\tfrac{\omega b}{2}\,\mathbf{s}$，其中 $\mathbf{s}=(-1,1,-1,1)^{\mathsf{T}}$（左负右正）。这里 $v$ 用 m/s；若换成 km/h，把 $\tfrac{\omega b}{2}$ 乘以 $3.6$（下面的数值就是这样算的）。所以正常轮速落在一个<strong>二维子空间</strong> $\operatorname{span}\{\mathbf{1},\mathbf{s}\}$ 里。向这个子空间投影，投影矩阵是</p>
+  <script type="text/x-tex" data-display="1">P_2=\frac{1}{4}\big(\mathbf{1}\mathbf{1}^{\mathsf{T}}+\mathbf{s}\mathbf{s}^{\mathsf{T}}\big)=\begin{pmatrix}0.5&0&0.5&0\\ 0&0.5&0&0.5\\ 0.5&0&0.5&0\\ 0&0.5&0&0.5\end{pmatrix}.</script>
+  <p>它的作用很直观：<strong>把左前与左后平均、右前与右后平均</strong>，正好消掉横摆模式。转弯数据的二维残差是 $0$；同样数据里给 3 号传感器加 $+1\ \text{km/h}$ 故障，二维残差是 $0.707\ \text{km/h}$，仍然可检测，而且残差里不再混着横摆——<strong>阈值可以设得更低，灵敏度更高。</strong></p>
+  <p><strong>（3）CAN 信号的线性组合。</strong>由四个轮速反算车速与横摆角速度，是一个 $2\times4$ 的线性映射：</p>
+  <script type="text/x-tex" data-display="1">\begin{pmatrix}v\\ \omega\end{pmatrix}=\begin{pmatrix}\tfrac{1}{4}&\tfrac{1}{4}&\tfrac{1}{4}&\tfrac{1}{4}\\ -\tfrac{1}{2b}&\tfrac{1}{2b}&-\tfrac{1}{2b}&\tfrac{1}{2b}\end{pmatrix}\begin{pmatrix}v_{\text{FL}}\\ v_{\text{FR}}\\ v_{\text{RL}}\\ v_{\text{RR}}\end{pmatrix}.</script>
+  <p>这个矩阵的秩是 $2$，所以由秩-零化度，它的零空间是 $4-2=2$ 维。也就是说：<strong>有两整类轮速误差模式，会让 $v$ 与 $\omega$ 完全不变</strong>——例如"前轴同时偏 $+a$、后轴同时偏 $-a$"（前后模式），或"左前与右后偏 $+a$、右前与左后偏 $-a$"（扭转模式）。只靠 $(v,\omega)$ 这两个数，永远发现不了这些模式。<em>这就是为什么还需要四轮一致性检验：它用的是完整的四维向量，而 $(v,\omega)$ 只是它的一个二维投影。</em></p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 标定与坐标变换</div>
+  <p><strong>（4）传感器标定 = 解一个超定方程组。</strong>某压力传感器在五个点上做了标定：</p>
+  <table style="margin:.5rem 0">
+    <thead><tr><th>输入 $x$（V）</th><th class="num">0</th><th class="num">1</th><th class="num">2</th><th class="num">3</th><th class="num">4</th></tr></thead>
+    <tbody><tr><td>参考 $y$（bar）</td><td class="num">1.02</td><td class="num">1.98</td><td class="num">3.05</td><td class="num">3.96</td><td class="num">5.01</td></tr></tbody>
+  </table>
+  <p>假设模型是 $y=ax+b$。五个点给五个方程、两个未知数，一般无解。正规方程 $A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{y}$ 给出 $a\approx0.996$、$b\approx1.012$；拟合值 $1.012,\ 2.008,\ 3.004,\ 4.000,\ 4.996$，最大残差 $0.046$（满量程 $5$ 的 $0.9\%$）。这五行数字就是最小二乘：<strong>不是让每个点都对上，而是让残差平方和最小。</strong>u11 会讨论噪声、异常点与置信区间。</p>
+  <p><strong>（5）旋转矩阵是正交矩阵。</strong>二维旋转</p>
+  <script type="text/x-tex" data-display="1">R(\theta)=\begin{pmatrix}\cos\theta&-\sin\theta\\ \sin\theta&\cos\theta\end{pmatrix}</script>
+  <p>满足 $R^{\mathsf{T}}R=I$，所以 $R^{-1}=R^{\mathsf{T}}$，且 $\det R=1$。取 $\theta=30^\circ$、$\mathbf{p}=(1,0)$，则 $R\mathbf{p}=(0.866,0.5)$，长度仍是 $1$。坐标变换用它，是因为换一套坐标轴不应该改变距离与夹角；如果 $R$ 不正交，变换就会悄悄拉伸物体，积分久了就飘。<strong>反射也是正交矩阵，但 $\det=-1$，它翻转定向；旋转要求 $\det=+1$。</strong>三维姿态用四元数而不是欧拉角，核心原因之一就是正交性更容易维持（u08 会再提）。</p>
+</div>
+
+<h2 id="s16"><span class="num">16</span>LAB：numpy 做一致性检验</h2>
+
+<p>下面这段代码只用 numpy，直接运行就能看到四件事：投影矩阵长什么样、故障幅度如何影响残差、阈值与误报如何权衡、以及"换个模型"如何消掉转弯误报。</p>
+
+<div class="block ex">
+  <div class="label"><span class="ico">⚙</span>LAB · 四轮轮速一致性检验</div>
+  <p>把代码存成 <code>lab_u07.py</code> 运行。第 1 段是一维模型；第 2 段扫描单传感器故障；第 3 段用蒙特卡洛估计误报率；第 4 段换成"车速 + 横摆"的二维模型。</p>
+<pre><code>import numpy as np
+np.set_printoptions(precision=4, suppress=True)
+
+# ---------- 1. 一维模型：正常读数落在 span{(1,1,1,1)} ----------
+one = np.ones(4)
+P1 = np.outer(one, one) / 4.0          # 到"四个轮速相等"这条直线的投影
+resid = lambda v: np.linalg.norm(v - P1 @ v)
+
+v0 = np.array([100.0, 100.2, 99.8, 100.1])
+print("P1 =\n", P1)
+print("均值 = %.4f km/h，基线残差 = %.4f km/h" % (one @ v0 / 4, resid(v0)))
+
+# ---------- 2. 单传感器故障：扫描幅度 ----------
+print("\n故障幅度 a (km/h) -&gt; 残差 (km/h)")
+for a in [0.2, 0.5, 1.0, 2.0, 3.0]:
+    v = v0.copy()
+    v[2] += a                           # 第 3 个轮速传感器加一个正偏置
+    print("  a=%+.1f -&gt; %.4f   (无基线残差时理论值 %.4f)"
+          % (a, resid(v), abs(a) * np.sqrt(3) / 2))
+
+tau = 0.5                                # 报警阈值 km/h
+grid = np.arange(-1.5, 1.5001, 0.01)
+r = np.array([resid(v0 + a * np.array([0, 0, 1, 0])) for a in grid])
+pos = grid[(grid &gt; 0) &amp; (r &gt; tau)][0]
+neg = grid[(grid &lt; 0) &amp; (r &gt; tau)][-1]
+print("\n阈值 %.2f km/h，扫描步长 0.01 km/h" % tau)
+print("正偏置最小可检测 %.2f km/h，负偏置最小可检测 %.2f km/h" % (pos, abs(neg)))
+print("理论下限（基线残差为 0 时）2*tau/sqrt(3) = %.3f km/h" % (2 * tau / np.sqrt(3)))
+
+# ---------- 3. 阈值与误报：纯噪声下残差超过阈值的概率 ----------
+rng = np.random.default_rng(0)
+print("\nsigma(km/h)  残差均值   P(残差&gt;0.5)")
+for sigma in [0.05, 0.10, 0.20]:
+    noise = rng.normal(0, sigma, size=(200000, 4))
+    rr = np.linalg.norm(noise - noise @ P1, axis=1)   # P1 对称，右乘即逐行投影
+    print("  %.2f       %.4f      %.4f" % (sigma, rr.mean(), (rr &gt; tau).mean()))
+
+# ---------- 4. 转弯：一维模型误报，二维模型修复 ----------
+b, w, v_kmh = 1.6, 0.2, 100.0            # 轮距 m，横摆角速度 rad/s，车速 km/h
+dv = w * b / 2 * 3.6                     # 每侧轮速相对车心的偏移 km/h
+v_turn = np.array([v_kmh - dv, v_kmh + dv, v_kmh - dv, v_kmh + dv])
+s = np.array([-1.0, 1.0, -1.0, 1.0])     # 左负右正的"横摆模式"
+B = np.column_stack([one, s])
+P2 = B @ np.linalg.inv(B.T @ B) @ B.T
+resid2 = lambda v: np.linalg.norm(v - P2 @ v)
+
+print("\n转弯：左右偏移 ±%.3f km/h，一维残差 %.3f km/h，二维残差 %.3f km/h"
+      % (dv, resid(v_turn), resid2(v_turn)))
+fault = v_turn.copy()
+fault[2] += 1.0
+print("转弯且 3 号传感器 +1 km/h：一维残差 %.3f，二维残差 %.3f"
+      % (resid(fault), resid2(fault)))
+print("P2 =\n", P2)
+</code></pre>
+  <p><strong>预期输出：</strong></p>
+<pre><code>P1 =
+ [[0.25 0.25 0.25 0.25]
+ [0.25 0.25 0.25 0.25]
+ [0.25 0.25 0.25 0.25]
+ [0.25 0.25 0.25 0.25]]
+均值 = 100.0250 km/h，基线残差 = 0.2958 km/h
+
+故障幅度 a (km/h) -&gt; 残差 (km/h)
+  a=+0.2 -&gt; 0.1658   (无基线残差时理论值 0.1732)
+  a=+0.5 -&gt; 0.2236   (无基线残差时理论值 0.4330)
+  a=+1.0 -&gt; 0.6225   (无基线残差时理论值 0.8660)
+  a=+2.0 -&gt; 1.4790   (无基线残差时理论值 1.7321)
+  a=+3.0 -&gt; 2.3425   (无基线残差时理论值 2.5981)
+
+阈值 0.50 km/h，扫描步长 0.01 km/h
+正偏置最小可检测 0.86 km/h，负偏置最小可检测 0.26 km/h
+理论下限（基线残差为 0 时）2*tau/sqrt(3) = 0.577 km/h
+
+sigma(km/h)  残差均值   P(残差&gt;0.5)
+  0.05       0.0798      0.0000
+  0.10       0.1594      0.0000
+  0.20       0.3190      0.0994
+
+转弯：左右偏移 ±0.576 km/h，一维残差 1.152 km/h，二维残差 0.000 km/h
+转弯且 3 号传感器 +1 km/h：一维残差 0.962，二维残差 0.707
+P2 =
+ [[0.5 0.  0.5 0. ]
+ [0.  0.5 0.  0.5]
+ [0.5 0.  0.5 0. ]
+ [0.  0.5 0.  0.5]]
+</code></pre>
+  <p><strong>输出里有四件事值得停下来看。</strong></p>
+  <p><strong>第一，$P_1$ 全是 $0.25$。</strong>这不是巧合：到 $\operatorname{span}\{\mathbf{1}\}$ 的投影就是"取平均"，所以每个分量都是四个读数的算术平均。矩阵形式 $\tfrac{1}{4}\mathbf{1}\mathbf{1}^{\mathsf{T}}$ 只是把"求平均"写成了一个动作。</p>
+  <p><strong>第二，故障幅度与残差不是线性关系。</strong>看 $a=+0.5$：无基线残差时理论值 $0.4330$，实测只有 $0.2236$；而 $a=+1.0$ 时实测 $0.6225$，仍明显低于理论值 $0.8660$——基线残差还在抵消一部分。原因是残差向量是"基线残差 $+$ 故障残差"的叠加，两者不一定正交，可能相加也可能相消。正偏置最小可检测 $0.86$、负偏置只要 $0.26$，差了三倍多——<strong>同一个阈值，对不同方向的故障灵敏度完全不同。</strong>工程上叫"故障遮蔽"（fault masking），解决办法是用方向性残差（把残差投影到已知的故障方向上），而不是只看范数。</p>
+  <p><strong>第三，阈值与误报是一对矛盾。</strong>$\sigma=0.05$ 与 $0.10\ \text{km/h}$ 时，$0.5$ 的阈值一次误报都没有（$200000$ 次蒙特卡洛，概率显示为 $0.0000$）；$\sigma=0.20$ 时误报率跳到 $9.94\%$。$0.5$ 对 $\sigma=0.2$ 只有 $2.5$ 倍标准差，而残差是三维的，$2.5\sigma$ 的尾部并不小。<strong>把阈值降到 $0.3$，灵敏度上去了，误报也上去了；把阈值升到 $0.8$，误报没了，$0.5\ \text{km/h}$ 的故障也漏了。</strong>这就是 ROC 曲线的雏形，u11 会用统计语言重讲。</p>
+  <p><strong>第四，模型选错，阈值再调也没用。</strong>转弯时一维残差 $1.152$，是阈值的两倍多——这不是噪声，是模型误差。换成二维模型，同一组数据的残差是 $0.000$；加 $+1\ \text{km/h}$ 故障后是 $0.707$，仍然可检测，而且残差里没有横摆成分，阈值可以设得更低。看 $P_2$：它把左前与左后平均、右前与右后平均，正好是"消掉横摆、保留左右差"的动作。<strong>投影矩阵的结构，就是你对物理模型的理解。</strong></p>
+  <p>没有 Python 也能读：这四段分别证明了"投影 = 平均"、"故障方向影响可检测性"、"阈值与误报的权衡"、"模型 = 子空间"。你可以把 <code>sigma</code> 改成 <code>0.3</code>、把 <code>b</code> 改成 <code>2.0</code>、把 <code>w</code> 改成 <code>0.05</code> 自己试——每一个数字变化，都会在这四句话里找到解释。</p>
+</div>
+
+<h2 id="s17"><span class="num">17</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 设 $\mathbf{v}_1=(1,2,0)$、$\mathbf{v}_2=(0,1,1)$、$\mathbf{v}_3=(1,3,1)$。
+    <br>（1）计算 $2\mathbf{v}_1-\mathbf{v}_2+\mathbf{v}_3$；
+    <br>（2）判断这三个向量是否线性无关；
+    <br>（3）判断 $(2,5,1)$ 是否在 $\operatorname{span}\{\mathbf{v}_1,\mathbf{v}_2,\mathbf{v}_3\}$ 中，并写出系数。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$2(1,2,0)-(0,1,1)+(1,3,1)=(2,4,0)+(0,-1,-1)+(1,3,1)=(3,6,0)$。</p>
+      <p>（2）相关。注意 $\mathbf{v}_1+\mathbf{v}_2=(1,3,1)=\mathbf{v}_3$，所以 $\mathbf{v}_1+\mathbf{v}_2-\mathbf{v}_3=\mathbf{0}$，存在非平凡组合。</p>
+      <p>（3）在。设 $a\mathbf{v}_1+b\mathbf{v}_2=(a,\ 2a+b,\ b)=(2,5,1)$，则 $a=2$、$b=1$，且 $2a+b=5$ 满足。所以 $(2,5,1)=2\mathbf{v}_1+\mathbf{v}_2$。因为 $\mathbf{v}_3=\mathbf{v}_1+\mathbf{v}_2$，也可以写成 $\mathbf{v}_1+\mathbf{v}_3$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 设 $A=\begin{pmatrix}2&1\\ 0&1\end{pmatrix}$、$\mathbf{x}=(3,-1)^{\mathsf{T}}$。
+    <br>（1）用列视角算 $A\mathbf{x}$；（2）用行视角算 $A\mathbf{x}$；（3）求 $\det A$，并说明单位正方形被映射成什么、面积是多少。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$A$ 的两列是 $(2,0)$ 与 $(1,1)$，所以 $A\mathbf{x}=3(2,0)+(-1)(1,1)=(6,0)+(-1,-1)=(5,-1)$。</p>
+      <p>（2）第一行 $\langle(2,1),(3,-1)\rangle=6-1=5$；第二行 $\langle(0,1),(3,-1)\rangle=-1$。结果 $(5,-1)$，与列视角一致。</p>
+      <p>（3）$\det A=2\cdot1-1\cdot0=2$。单位正方形的四个顶点 $(0,0),(1,0),(1,1),(0,1)$ 被送到 $(0,0),(2,0),(3,1),(1,1)$，构成以两列为边的平行四边形，面积 $=|\det A|=2$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 判断下列 $\mathbb{R}^2$ 的子集是否为子空间，并说明理由：
+    <br>（1）$\{(x,y):x+y=0\}$；（2）$\{(x,y):x+y=1\}$；（3）$\{(x,y):xy\ge0\}$；（4）$\{(x,y):x=0\ \text{或}\ y=0\}$；（5）$\{(x,y):x=2y\}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）是。它就是直线 $y=-x$，过原点；对加法与数乘封闭。</p>
+      <p>（2）否。不含 $(0,0)$（$0+0\ne1$）。</p>
+      <p>（3）否。它由第一、第三象限（含轴）组成。$(1,2)$ 与 $(-2,-1)$ 都在其中（乘积为正），但它们的和 $(-1,1)$ 乘积为 $-1&lt;0$，不在其中。对加法不封闭。</p>
+      <p>（4）否。含 $(1,0)$ 与 $(0,1)$，但和 $(1,1)$ 不在两条轴上。对数乘封闭、含零，唯独加法不封闭。</p>
+      <p>（5）是。过原点的直线 $x=2y$，即 $y=x/2$；对加法与数乘封闭。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $B=\begin{pmatrix}1&0&1\\ 2&1&3\\ 1&1&2\end{pmatrix}$。求 $\operatorname{rank}B$，并给出列空间、零空间、行空间、左零空间各一组基；验证维数关系与两组正交关系。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>行：$\mathbf{r}_1=(1,0,1)$、$\mathbf{r}_2=(2,1,3)$、$\mathbf{r}_3=(1,1,2)$，且 $\mathbf{r}_3=\mathbf{r}_2-\mathbf{r}_1$，所以行空间的基取 $\mathbf{r}_1,\mathbf{r}_2$，行秩 $2$。</p>
+      <p>列：$\mathbf{c}_1=(1,2,1)$、$\mathbf{c}_2=(0,1,1)$、$\mathbf{c}_3=(1,3,2)$，且 $\mathbf{c}_3=\mathbf{c}_1+\mathbf{c}_2$，所以列空间的基取 $\mathbf{c}_1,\mathbf{c}_2$，秩 $2$。</p>
+      <p>零空间：解 $B\mathbf{x}=\mathbf{0}$。由第一行 $x_1+x_3=0$，第二行 $2x_1+x_2+3x_3=0$，第三行 $x_1+x_2+2x_3=0$。由 $x_1=-x_3$ 代入第二行得 $x_2=-x_3$，第三行自动满足。所以 $\ker B=\operatorname{span}\{(1,1,-1)\}$，维数 $1$。</p>
+      <p>左零空间：解 $B^{\mathsf{T}}\mathbf{y}=\mathbf{0}$，即 $y_1+2y_2+y_3=0$、$y_2+y_3=0$、$y_1+3y_2+2y_3=0$。由第二式 $y_3=-y_2$，代入第一式得 $y_1=-y_2$，第三式自动满足。所以 $\ker B^{\mathsf{T}}=\operatorname{span}\{(1,-1,1)\}$，维数 $1$。</p>
+      <p>维数：行空间 $2$ + 零空间 $1$ = $3=n$；列空间 $2$ + 左零空间 $1$ = $3=m$。正交：$\langle\mathbf{r}_1,(1,1,-1)\rangle=1-1=0$，$\langle\mathbf{r}_2,(1,1,-1)\rangle=2+1-3=0$；$\langle\mathbf{c}_1,(1,-1,1)\rangle=1-2+1=0$，$\langle\mathbf{c}_2,(1,-1,1)\rangle=0-1+1=0$。全部成立。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $A=\begin{pmatrix}1&1\\ 0&1\end{pmatrix}$（剪切）、$B=\begin{pmatrix}2&0\\ 0&1\end{pmatrix}$（$x$ 方向拉伸两倍）。
+    <br>（1）分别计算 $AB$ 与 $BA$；（2）分别作用于 $\mathbf{e}_1,\mathbf{e}_2$，解释为什么不同；（3）计算 $\det(AB)$ 与 $\det(BA)$，并说明这说明什么。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$AB=\begin{pmatrix}1&1\\0&1\end{pmatrix}\begin{pmatrix}2&0\\0&1\end{pmatrix}=\begin{pmatrix}2&1\\0&1\end{pmatrix}$；$BA=\begin{pmatrix}2&0\\0&1\end{pmatrix}\begin{pmatrix}1&1\\0&1\end{pmatrix}=\begin{pmatrix}2&2\\0&1\end{pmatrix}$。不相等。</p>
+      <p>（2）$AB\,\mathbf{e}_1=(2,0)$，$BA\,\mathbf{e}_1=(2,0)$——在 $\mathbf{e}_1$ 上恰好相同。但 $AB\,\mathbf{e}_2=(1,1)$，$BA\,\mathbf{e}_2=(2,1)$，不同。</p>
+      <p>几何解释：$AB$ 是"先拉伸 $x$，再剪切"，$\mathbf{e}_2$ 先被拉伸（不变，因为它在 $y$ 轴），再被剪切送到 $(1,1)$；$BA$ 是"先剪切，再拉伸"，$\mathbf{e}_2$ 先被剪切送到 $(1,1)$，再被拉伸成 $(2,1)$。两个动作的顺序不同，结果就不同。</p>
+      <p>（3）$\det(AB)=2\cdot1-1\cdot0=2$，$\det(BA)=2\cdot1-2\cdot0=2$。行列式相同，因为 $\det(AB)=\det A\det B=\det B\det A=\det(BA)$。<strong>同样的体积伸缩比，可以对应完全不同的动作</strong>——行列式只记录"放大多少"，不记录"怎么放大"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 设 $A$ 是 $m\times n$ 矩阵，$\mathbf{v}_1,\dots,\mathbf{v}_k$ 是 $\ker A$ 的一组基，$\mathbf{u}_1,\dots,\mathbf{u}_{n-k}$ 把它扩充成 $\mathbb{R}^n$ 的一组基。证明：$\{A\mathbf{u}_1,\dots,A\mathbf{u}_{n-k}\}$ 是 $\operatorname{col}A$ 的一组基，并说明这个引理在秩-零化度定理中起什么作用。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>张成：</strong>任取 $\mathbf{b}\in\operatorname{col}A$，有 $\mathbf{b}=A\mathbf{x}$。把 $\mathbf{x}$ 用这组基展开：</p>
+      <script type="text/x-tex" data-display="1">\mathbf{x}=\sum_{i=1}^{k}\alpha_i\mathbf{v}_i+\sum_{j=1}^{n-k}\beta_j\mathbf{u}_j.</script>
+      <p>因为 $A\mathbf{v}_i=\mathbf{0}$，所以 $\mathbf{b}=A\mathbf{x}=\sum_j\beta_j A\mathbf{u}_j$。这说明 $\{A\mathbf{u}_j\}$ 张成 $\operatorname{col}A$。</p>
+      <p><strong>无关：</strong>设 $\sum_j\beta_j A\mathbf{u}_j=\mathbf{0}$。令 $\mathbf{y}=\sum_j\beta_j\mathbf{u}_j$，则 $A\mathbf{y}=\mathbf{0}$，故 $\mathbf{y}\in\ker A$。于是 $\mathbf{y}=\sum_i\alpha_i\mathbf{v}_i$，移项得</p>
+      <script type="text/x-tex" data-display="1">\sum_j\beta_j\mathbf{u}_j-\sum_i\alpha_i\mathbf{v}_i=\mathbf{0}.</script>
+      <p>而 $\{\mathbf{v}_i\}\cup\{\mathbf{u}_j\}$ 是一组基，线性无关，所以所有 $\beta_j=0$（所有 $\alpha_i=0$）。因此 $\{A\mathbf{u}_j\}$ 线性无关。</p>
+      <p><strong>作用：</strong>它把"定义域的一组基"直接变成了"像空间的一组基"：$k$ 个落在核里的方向被扔掉，剩下的 $n-k$ 个方向的像仍然独立。于是 $\dim\operatorname{col}A=n-k$，即 $\operatorname{rank}A+\dim\ker A=n$。这就是秩-零化度定理的证明核心；而第 4 节的延拓引理保证"包含核基的整组基"确实存在。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 工程建模：某车以 $v=100\ \text{km/h}$ 直线行驶时四轮读数一致；转入一个稳态弯，横摆角速度 $\omega=0.2\ \text{rad/s}$，轮距 $b=1.6\ \text{m}$。
+    <br>（1）写出四个轮速（km/h），并算一维一致性残差；
+    <br>（2）说明为什么 $0.5\ \text{km/h}$ 的阈值会误报；
+    <br>（3）写出二维模型 $\operatorname{span}\{\mathbf{1},\mathbf{s}\}$ 的投影矩阵，验证转弯数据在其中的残差为 $0$；
+    <br>（4）在转弯数据上给 3 号传感器加 $+1\ \text{km/h}$ 故障，求二维残差，并解释模型选择对阈值的影响。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）每侧相对车心的偏移 $\omega b/2=0.16\ \text{m/s}=0.576\ \text{km/h}$。左轮 $99.424$，右轮 $100.576$，所以</p>
+      <script type="text/x-tex" data-display="1">\mathbf{v}=(99.424,\ 100.576,\ 99.424,\ 100.576)^{\mathsf{T}}.</script>
+      <p>均值是 $100$，残差是 $(-0.576,\ 0.576,\ -0.576,\ 0.576)$，一维残差 $\|\mathbf{v}-P_1\mathbf{v}\|=1.152\ \text{km/h}$。</p>
+      <p>（2）因为四个轮速并不"相等"，而是服从一个<strong>二维</strong>的物理关系：$\mathbf{v}=v\mathbf{1}+(\omega b/2)\mathbf{s}$（这里 $v$ 与 $\omega b/2$ 都换算成 km/h）。一维模型把"横摆"误判成"不一致"，残差 $1.152$ 超过 $0.5$，于是误报。</p>
+      <p>（3）$\mathbf{s}=(-1,1,-1,1)^{\mathsf{T}}$，$B=[\mathbf{1}\ \mathbf{s}]$，$B^{\mathsf{T}}B=4I$，所以</p>
+      <script type="text/x-tex" data-display="1">P_2=B(B^{\mathsf{T}}B)^{-1}B^{\mathsf{T}}=\frac{1}{4}(\mathbf{1}\mathbf{1}^{\mathsf{T}}+\mathbf{s}\mathbf{s}^{\mathsf{T}})=\begin{pmatrix}0.5&0&0.5&0\\ 0&0.5&0&0.5\\ 0.5&0&0.5&0\\ 0&0.5&0&0.5\end{pmatrix}.</script>
+      <p>因为 $\mathbf{v}=100\mathbf{1}+0.576\mathbf{s}$ 本身就在 $\operatorname{col}B$ 里，$P_2\mathbf{v}=\mathbf{v}$，残差为 $0$。</p>
+      <p>（4）故障向量 $\mathbf{v}'=\mathbf{v}+(0,0,1,0)^{\mathsf{T}}$。把 $\mathbf{e}_3$ 分解：</p>
+      <script type="text/x-tex" data-display="1">\mathbf{e}_3=\frac{1}{4}\mathbf{1}-\frac{1}{4}\mathbf{s}+\mathbf{r},\qquad \mathbf{r}=\Big(-\frac{1}{2},0,\frac{1}{2},0\Big),</script>
+      <p>其中 $\mathbf{r}\perp\operatorname{span}\{\mathbf{1},\mathbf{s}\}$，$\|\mathbf{r}\|=\sqrt{\tfrac{1}{2}}=0.707$。所以二维残差是 $0.707\ \text{km/h}$，仍然超过 $0.5$，故障可检测。</p>
+      <p>模型选择的影响：一维模型的残差里混着 $1.152$ 的横摆成分，阈值必须设得比它高，否则转弯就误报；阈值一高，$0.5\ \text{km/h}$ 量级的小故障就被淹没。二维模型把横摆精确消掉，残差只剩故障与噪声，阈值可以降到 $0.2$ 甚至更低。<strong>模型越准，阈值越能贴近噪声底，检测灵敏度越高。</strong></p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s18"><span class="num">18</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">设 $A=\begin{pmatrix}1&2\\ 3&4\end{pmatrix}$，$B=\begin{pmatrix}0&1\\ 1&0\end{pmatrix}$，则 $AB$ 等于？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$\begin{pmatrix}0&2\\ 3&0\end{pmatrix}$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$\begin{pmatrix}2&1\\ 4&3\end{pmatrix}$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\begin{pmatrix}0&1\\ 3&0\end{pmatrix}$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\begin{pmatrix}1&3\\ 2&4\end{pmatrix}$</button>
+  <div class="fb">矩阵乘法是"行乘列"：$AB$ 的第 $(1,1)$ 项是 $\langle(1,2),(0,1)\rangle=2$，第 $(1,2)$ 项是 $\langle(1,2),(1,0)\rangle=1$，第二行同理得 $(4,3)$。答案是 B。A 是逐元素相乘（Hadamard 积），不是矩阵乘法；C 和 D 是随便交换/取行的结果。记住：$B$ 的作用是交换两个坐标，所以 $AB$ 就是交换 $A$ 的两列——这正好是 B。</div>
+</div>
+
+<div class="quiz" data-answer="A">
+  <div class="q">矩阵 $A=\begin{pmatrix}1&2\\ 2&4\end{pmatrix}$ 的秩是？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$1$，因为两列成比例</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$2$，因为有四个非零元素</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$0$，因为它不可逆</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$4$，因为它是 $2\times2$ 矩阵</button>
+  <div class="fb">第二列是第一列的两倍，列空间只有一维，所以秩是 $1$。B 把"非零元素的个数"当成秩——这是最常见的误解；秩是<strong>独立方向的个数</strong>。C 把秩与行列式混了：秩 $1&lt;2$ 确实不可逆，但不可逆不等于秩为零。由秩-零化度，零化度 $=2-1=1$，零空间是 $\operatorname{span}\{(2,-1)\}$。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">对任意 $2\times2$ 矩阵 $A,B$，下列哪条<strong>总是</strong>成立？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$AB=BA$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$\det(A+B)=\det A+\det B$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\det(AB)=\det A\det B$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>若 $AB=0$，则 $A=0$ 或 $B=0$</button>
+  <div class="fb">C 是行列式的乘法性，总成立。A 错：旋转与拉伸不对易。B 错：取 $A=B=I$，$\det(2I)=4$，而 $\det I+\det I=2$——行列式对每一列线性，不是对整个矩阵线性。D 错：$A=\begin{pmatrix}1&0\\0&0\end{pmatrix}$、$B=\begin{pmatrix}0&0\\1&0\end{pmatrix}$ 都非零，但 $AB=0$。矩阵有零因子，这正是它不像实数的原因之一。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:30%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>线性组合 / 张成</td><td>$c_1\mathbf{v}_1+\cdots+c_k\mathbf{v}_k$；所有组合构成 $\operatorname{span}$，它是最小的子空间</td></tr>
+    <tr><td>子空间三公理</td><td>含 $\mathbf{0}$；对加法封闭；对数乘封闭</td></tr>
+    <tr><td>线性无关</td><td>$\sum c_i\mathbf{v}_i=\mathbf{0}\Rightarrow$ 所有 $c_i=0$；等价于没有向量能被其余表示</td></tr>
+    <tr><td>基 / 维数</td><td>无关 + 张成；维数 = 基的元素个数（良定义）</td></tr>
+    <tr><td>坐标</td><td>$\mathbf{x}=\sum x_i\mathbf{b}_i$；$[\mathbf{x}]_{\mathcal{B}}=(x_1,\dots,x_n)$ 依赖基</td></tr>
+    <tr><td>$A\mathbf{x}$ 两种读法</td><td>列：$A\mathbf{x}=\sum x_j\mathbf{a}_j$；行：$(A\mathbf{x})_i=\langle\mathbf{r}_i,\mathbf{x}\rangle$</td></tr>
+    <tr><td>矩阵乘法</td><td>$(AB)_{ij}=\sum_p a_{ip}b_{pj}$；$(AB)\mathbf{x}=A(B\mathbf{x})$；一般 $AB\ne BA$</td></tr>
+    <tr><td>秩-零化度</td><td>$\operatorname{rank}A+\dim\ker A=n$（$A$ 是 $m\times n$）</td></tr>
+    <tr><td>四个子空间</td><td>$\operatorname{col}A\perp\ker A^{\mathsf{T}}$，$\operatorname{row}A\perp\ker A$；维数 $r,\ n-r,\ r,\ m-r$</td></tr>
+    <tr><td>可逆等价</td><td>可逆 $\iff\ker A=\{\mathbf{0}\}\iff\operatorname{rank}A=n\iff$ 列无关 $\iff\det A\ne0$</td></tr>
+    <tr><td>行列式</td><td>体积伸缩因子（带符号）；$\det(AB)=\det A\det B$；$\det A^{\mathsf{T}}=\det A$；$\det=0\iff$ 降维</td></tr>
+    <tr><td>Cauchy–Schwarz</td><td>$|\langle\mathbf{u},\mathbf{v}\rangle|\le\|\mathbf{u}\|\|\mathbf{v}\|$，等号 $\iff$ 相关</td></tr>
+    <tr><td>投影</td><td>$\mathbf{p}=\dfrac{\langle\mathbf{b},\mathbf{a}\rangle}{\langle\mathbf{a},\mathbf{a}\rangle}\mathbf{a}$；$P=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}$；$P^2=P$，$P^{\mathsf{T}}=P$</td></tr>
+    <tr><td>正交矩阵</td><td>$Q^{\mathsf{T}}Q=I$；保长度、保内积；$\det Q=\pm1$</td></tr>
+    <tr><td>正规方程</td><td>$A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$；残差 $\mathbf{b}-A\hat{\mathbf{x}}\perp\operatorname{col}A$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>矩阵是动作，不是表格。</strong>$A\mathbf{x}$ 是列的组合，$AB$ 是复合；列给你像，行给你约束。每当你看到一个矩阵，先问"它在对空间做什么"。</li>
+    <li><strong>秩-零化度是信息守恒。</strong>进入的维度 = 到达像的维度 + 被压进零空间的维度。四个基本子空间把输入输出各切成两个正交块，$A$ 在行空间上可逆、在零空间上归零。</li>
+    <li><strong>投影是"最近点"，也是最小二乘的全部几何。</strong>残差垂直于列空间；正交基让坐标变成内积；正交矩阵保长度保角度。工程里的"一致性""标定""拟合"，都是同一个投影换了子空间。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们要问一个更细的问题。这一单元已经知道：$A$ 把某些方向压成零（那些方向构成零空间），把另一些方向送到像里。但<strong>大部分方向都被转弯了</strong>——进去是 $\mathbf{x}$，出来是 $A\mathbf{x}$，方向变了。有没有一些特殊方向，$A$ 对它们<em>只伸缩、不转弯</em>？</p>
+
+<p>答案是有的，它们叫<strong>特征向量</strong>（eigenvector），伸缩倍数叫<strong>特征值</strong>（eigenvalue）：$A\mathbf{v}=\lambda\mathbf{v}$。一旦找到足够多这样的方向，$A$ 就变成对角矩阵，矩阵的幂、微分方程的解、控制系统的稳定性，全都变成对 $\lambda$ 的算术。而寻找 $\lambda$ 的方程 $\det(A-\lambda I)=0$，正是这一单元行列式与可逆性的直接应用——<strong>问"$A-\lambda I$ 什么时候不可逆"，就得到了 $A$ 最重要的结构。</strong></p>
+
+<p>所以 u08 的一句话是：<strong>给线性映射找一副好眼镜。</strong>这一单元造好了眼镜的镜片（基、矩阵、行列式、投影），下一单元把它们戴上。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "判断一组向量是否线性无关，并求出张成空间的维数",
+  "用「列的组合」与「逐行内积」两种读法解释 $A\\mathbf{x}$",
+  "叙述秩-零化度定理，并画出四个基本子空间的关系图",
+  "用行列式的几何意义判断可逆性，并说出 $\\det(AB)=\\det A\\det B$ 的含义",
+  "计算一个向量到子空间的投影，写出投影矩阵 $P=A(A^{\\mathsf{T}}A)^{-1}A^{\\mathsf{T}}$",
+  "把最小二乘问题翻译成「投影」这个几何问题"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

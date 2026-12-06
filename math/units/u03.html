@@ -1,0 +1,1246 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>极限：无穷小的严格化 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u03" data-root="../">
+
+<p class="kicker">第一阶段 · 地基 · 第 3 单元</p>
+<h1>极限：无穷小的严格化</h1>
+<p class="lede">前两个单元给了你两件工具：把一句话拆成量词的逻辑（u01），和把函数看成映射的眼光（u02）。这一单元把它们合起来，去驯服数学里最滑溜的一个词——「趋近」。你会看到，$6$ 不是一个「越来越像」的目标，而是一个<strong>逃不掉</strong>的结论。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">$6$ 为什么逃不掉</a></li>
+    <li><a href="#s2">$\varepsilon$-$N$：把极限翻译成一句可检查的话</a></li>
+    <li><a href="#s3">找 $N$ 的算法：四个完整证明</a></li>
+    <li><a href="#s4">极限的三条保命性质</a></li>
+    <li><a href="#s5">四则运算、夹逼与 $\sin x/x$</a></li>
+    <li><a href="#s6">函数极限与 $\varepsilon$-$\delta$</a></li>
+    <li><a href="#s7">连续性：三种说法，同一种东西</a></li>
+    <li><a href="#s8">闭区间上的三大定理与二分法</a></li>
+    <li><a href="#s9">$e$：被复利逼出来的数</a></li>
+    <li><a href="#s10">无穷小的阶：$o$、$O$ 与等价替换</a></li>
+    <li><a href="#s11">工程现场：抖动、温漂与稳态误差</a></li>
+    <li><a href="#s12">LAB：用 numpy 看极限</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先算一个你每天在车上都会遇到的量：瞬时速度。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一个除不出来的除法</div>
+  <p>一辆车沿直线行驶，位置（单位：m）是 $s(t)=t^2$，$t$ 的单位是 s。它的速度是 $v(t)=2t$——先接受这个事实，u04 会证明它。现在问：<strong>$t=3$ s 时的瞬时速度是多少？</strong></p>
+  <p>「瞬时」的意思是「某一瞬间」，可速度的定义是「位置的变化量除以时间的变化量」。在 $t=3$ 附近取一个很小的时间间隔 $\Delta t&gt;0$，从 $3$ 到 $3+\Delta t$ 的平均速度是</p>
+  <script type="text/x-tex" data-display="1">\bar v(\Delta t)=\frac{s(3+\Delta t)-s(3)}{\Delta t}
+  =\frac{(3+\Delta t)^2-9}{\Delta t}
+  =\frac{9+6\Delta t+\Delta t^2-9}{\Delta t}=6+\Delta t.</script>
+  <p>把具体数字代进去，别只看公式：</p>
+  <table style="max-width:44rem">
+    <thead><tr><th class="num">$\Delta t$ / s</th><th class="num">$0.1$</th><th class="num">$0.01$</th><th class="num">$0.001$</th><th class="num">$0.0001$</th></tr></thead>
+    <tbody>
+      <tr><td>从右侧逼近：$\bar v(+\Delta t)$</td><td class="num">$6.1$</td><td class="num">$6.01$</td><td class="num">$6.001$</td><td class="num">$6.0001$</td></tr>
+      <tr><td>从左侧逼近：$\bar v(-\Delta t)$</td><td class="num">$5.9$</td><td class="num">$5.99$</td><td class="num">$5.999$</td><td class="num">$5.9999$</td></tr>
+    </tbody>
+  </table>
+  <p>无论从哪边，数字都挤向 $6$。可是请注意两件事。第一，$\Delta t=0$ 时这个式子变成 $0/0$，没有定义；你不能「把 $\Delta t$ 代成 $0$」来算。第二，只要 $\Delta t&gt;0$，平均值就<strong>永远不等于</strong> $6$，它只是越来越近。</p>
+  <p>所以「$t=3$ 时的瞬时速度是 $6$」这句话，真正的意思不是「算出来等于 $6$」，而是「当 $\Delta t$ 趋于 $0$ 时，平均速度趋于 $6$」。可是，「趋于」到底是什么？如果我叫一台机器检查这句话，它该检查哪几个数字、检查多少步？</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>$6$ 为什么逃不掉</h2>
+
+<p>先把「逃不掉」说清楚。上面那个平均速度和 $6$ 的差，不是「大概很小」，而是一个精确的等式：</p>
+
+<script type="text/x-tex" data-display="1">|\bar v(\Delta t)-6|=|\Delta t|.</script>
+
+<p>这句话的信息量比看起来大。它不是「$\Delta t$ 越小，差越小」这种含糊的观察，而是说：<strong>误差和步长是同一个数。</strong>你要求误差小于 $0.001$，我就取 $\Delta t&lt;0.001$；你要求小于 $10^{-9}$，我就取 $\Delta t&lt;10^{-9}$。你报一个标准，我就能报一个步长，而且这个步长是算出来的，不是猜的。</p>
+
+<p>更狠一点：假设有人坚持说极限是 $6.0001$。你取 $\varepsilon=0.00005$。只要 $\Delta t&lt;0.00005$，平均速度与 $6$ 的差就小于 $0.00005$，于是它与 $6.0001$ 的差至少是 $0.0001-0.00005=0.00005$——它再也进不了 $6.0001$ 的 $\varepsilon$ 邻域。任何不等于 $6$ 的候选值，都能用同样的办法排除。这就是「$6$ 是逃不掉的」的精确含义：不是它看起来最像，而是<strong>所有别的候选值都被某个 $\varepsilon$ 挡住了</strong>。</p>
+
+<p>这个论证已经包含了本单元的全部种子：一个候选值、一个误差标准、一个「足够小」的范围。剩下的工作，只是把这三种东西写成没有歧义的句子。</p>
+
+<h3>三种「越来越接近」，为什么都不够</h3>
+
+<p>你可能会说：这有什么难？「越来越接近」不就是极限吗？我们来试三种最常见的说法，看看它们各自死在哪里。</p>
+
+<p><strong>说法一：「$a_n$ 越来越接近 $L$。」</strong>反例：$a_n=1/n$。它越来越接近 $0$，这没错。但按字面，它也「越来越接近」$-1$：距离</p>
+
+<script type="text/x-tex" data-display="1">\left|\frac1n-(-1)\right|=1+\frac1n</script>
+
+<p>确实随着 $n$ 增大而变小，最后趋近于 $1$。它甚至「越来越接近」任何不大于 $0$ 的数。一个短语如果同时指向无穷多个目标，它就不能用来<strong>定义</strong>极限——极限必须是唯一的。</p>
+
+<p><strong>说法二：「相邻两项的差越来越小。」</strong>反例：$a_n=\ln n$。相邻差是</p>
+
+<script type="text/x-tex" data-display="1">\ln(n+1)-\ln n=\ln\left(1+\frac1n\right)\to 0,</script>
+
+<p>变化确实越来越慢，但 $\ln n$ 一路奔向无穷，根本不收敛。「步子越来越小」不等于「停下来」；它也可能是在走一条越来越平、却永远不到头的路。</p>
+
+<p><strong>说法三：「无限接近，但永远达不到。」</strong>这句话有两个毛病。第一，常数数列 $6,6,6,\dots$ 每一项都等于 $6$，它当然收敛到 $6$——「达不到」不是极限的要求，极限也允许数列在某处取到极限值。第二，也是最要命的：「无限接近」正是我们要定义的东西。用一个未定义的词去定义它自己，是循环。</p>
+
+<p><strong>说法四（最隐蔽）：「$n$ 足够大时，$a_n$ 与 $L$ 很接近。」</strong>这句话有两个洞：「多大算足够大」「多接近算很接近」都没有量。更糟的是，它可能被读成「存在某一项很近」。看 $a_n=(-1)^n$：偶数项等于 $1$，所以存在任意大的 $n$ 使 $a_n$ 与 $1$ 的距离为 $0$，可这个数列根本不收敛。极限要求的是<strong>从某一项起，之后的每一项都近</strong>，而不是「总有一些项」近。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>核心洞见</div>
+  <p>极限不是「走到」某处，而是「最终被关进任意小的笼子」。你报笼子的大小 $\varepsilon$，我报一个时刻 $N$；从 $N$ 以后，所有项都在笼子里。这个「你报—我报」的结构，就是下一节要写的 $\varepsilon$-$N$ 定义。它只做了一件事：把「越来越」换成一个关于<strong>任意</strong>与<strong>存在</strong>的句子。</p>
+</div>
+
+<p>把上面四个说法里的模糊点各换成一个量词：把「任意小」换成 $\forall\varepsilon&gt;0$，把「从某项起」换成 $\exists N$，把「之后的每一项」换成 $\forall n&gt;N$，把「接近」换成 $|a_n-L|&lt;\varepsilon$。四个替换做完，含糊就消失了。下一节我们逐字读这句话。</p>
+
+<h2 id="s2"><span class="num">2</span>$\varepsilon$-$N$：把极限翻译成一句可检查的话</h2>
+
+<p>先给数列一个正式的名字。数列就是定义在正整数上的函数 $a:\mathbb{N}\to\mathbb{R}$，第 $n$ 项记作 $a_n$。u02 说函数是映射；这里定义域是离散的，所以图像是一串点，不是一条曲线。数列的极限，就是问这串点最终会不会全部落进某个水平带子里。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 数列的极限 <em>LIMIT OF A SEQUENCE</em></div>
+  <p>设 $\{a_n\}$ 是数列，$L\in\mathbb{R}$。若</p>
+  <script type="text/x-tex" data-display="1">\forall \varepsilon>0,\ \exists N\in\mathbb{N},\ \forall n>N,\ |a_n-L|<\varepsilon,</script>
+  <p>则称数列<strong>收敛</strong>于 $L$，记作 $\displaystyle\lim_{n\to\infty}a_n=L$ 或 $a_n\to L$；否则称它<strong>发散</strong>。</p>
+</div>
+
+<p>这句话只有四段。我们把它拆成四行，每行读成一句中文，并标出「谁负责」：</p>
+
+<table>
+  <thead><tr><th style="width:20%">符号</th><th style="width:52%">逐字读成</th><th>谁负责</th></tr></thead>
+  <tbody>
+    <tr><td>$\forall \varepsilon&gt;0$</td><td>任给一个正数 $\varepsilon$，无论它多小。</td><td>挑战者出题</td></tr>
+    <tr><td>$\exists N\in\mathbb{N}$</td><td>我都能找到一个自然数 $N$；它通常依赖 $\varepsilon$。</td><td>应战者作答</td></tr>
+    <tr><td>$\forall n&gt;N$</td><td>使得从第 $N+1$ 项起，之后的<strong>每一项</strong>。</td><td>定义的要求</td></tr>
+    <tr><td>$|a_n-L|&lt;\varepsilon$</td><td>与 $L$ 的距离都小于 $\varepsilon$，也就是都落在 $L$ 的 $\varepsilon$-邻域里。</td><td>裁判检查</td></tr>
+  </tbody>
+</table>
+
+<p>把四行连起来读：<strong>「任给你一个误差，我都能找到一个起点，使得起点之后的每一项，误差都小于你给的那个数。」</strong>注意「之后」两个字：不是某一项，是尾巴上的所有项。也要注意 $\varepsilon$ 是<strong>任给</strong>的，不是我们挑一个方便的；证明里不能写「取 $\varepsilon=0.1$」就完事，除非你说明这对任意 $\varepsilon$ 都成立。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,26], "y":[0.75,2.1], "w":620, "h":340, "grid":0,
+  "xlabel":"n", "ylabel":"a_n", "title":"数列收敛的管子图：ε=0.2，N=5",
+  "alt":"数列 a_n=1+1/n 从第 6 项起全部落入 1 加减 0.2 的带子里",
+  "series":[
+    {"rect":[5,0.8,26,1.2], "color":"gold", "opacity":0.12},
+    {"seg":[[0,1.2],[26,1.2]], "color":"crimson", "dash":1, "width":1.3},
+    {"seg":[[0,0.8],[26,0.8]], "color":"crimson", "dash":1, "width":1.3},
+    {"seg":[[0,1],[26,1]], "color":"ink", "dash":1, "width":1.1},
+    {"seg":[[5,0.76],[5,1.24]], "color":"teal", "width":1.4},
+    {"points":[[1,2.000000],[2,1.500000],[3,1.333333],[4,1.250000],[5,1.200000],[6,1.166667],[7,1.142857],[8,1.125000],[9,1.111111],[10,1.100000],[11,1.090909],[12,1.083333],[13,1.076923],[14,1.071429],[15,1.066667],[16,1.062500],[17,1.058824],[18,1.055556],[19,1.052632],[20,1.050000],[21,1.047619],[22,1.045455],[23,1.043478],[24,1.041667],[25,1.040000]], "mark":"dot", "color":"indigo", "size":3.4},
+    {"text":[25.5,1.28,"L+ε"],"color":"crimson","size":10.5,"anchor":"end"},
+    {"text":[25.5,0.73,"L−ε"],"color":"crimson","size":10.5,"anchor":"end"},
+    {"text":[25.5,1.05,"L=1"],"color":"ink","size":10.5,"anchor":"end"},
+    {"text":[5.2,1.30,"N=5"],"color":"teal","size":10.5,"anchor":"start"},
+    {"text":[7.5,1.55,"从第 6 项起，全部进入带内"],"color":"muted","size":10.5,"anchor":"start"},
+    {"text":[0.4,1.75,"前几项在带外"],"color":"muted","size":10,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">这是 $a_n=1+\frac1n$ 的前 $25$ 项。两条红色虚线是 $L\pm\varepsilon$，这里取 $L=1$、$\varepsilon=0.2$；金色带子就是「误差小于 $0.2$」的笼子。</p>
+    <p>青色竖线在 $N=5$。第 $5$ 项 $a_5=1.2$ 恰好落在边界上，定义不要求它进来；从第 $6$ 项开始，所有点都在带子里，而且永远不再出去。这就是 $\forall n&gt;N$ 的几何含义。</p>
+    <p>把 $\varepsilon$ 改小，带子会变窄，竖线 $N$ 会向右移；但只要你给一个正的 $\varepsilon$，总能找到这样一条竖线。图只画了 $\varepsilon=0.2$ 这一个回合，定义要求的是<strong>每一个</strong>回合。</p>
+  </div>
+</div>
+
+<h3>为什么量词顺序不能换</h3>
+
+<p>写证明时，最好把 $N$ 写成 $N(\varepsilon)$，提醒自己：$\varepsilon$ 变了，$N$ 可以变。这个依赖关系是定义的灵魂。为了看清这一点，把量词换几个位置，看看句子会变成什么：</p>
+
+<table>
+  <thead><tr><th style="width:34%">换序后的写法</th><th>它的实际含义</th><th style="width:22%">问题</th></tr></thead>
+  <tbody>
+    <tr><td>$\exists N\ \forall\varepsilon&gt;0\ \forall n&gt;N,\ |a_n-L|&lt;\varepsilon$</td><td>存在一个起点，之后所有项与 $L$ 的误差小于<strong>任意</strong>正数。</td><td>太强：这迫使 $a_n=L$ 对所有 $n&gt;N$ 成立。</td></tr>
+    <tr><td>$\forall\varepsilon&gt;0\ \forall N\ \exists n&gt;N,\ |a_n-L|&lt;\varepsilon$</td><td>对每个误差标准，不管走多远，后面总还能找到<strong>某一项</strong>合格。</td><td>太弱：$1,0,1,0,\dots$ 对 $L=1$ 也满足，但它不收敛。</td></tr>
+    <tr><td>$\forall\varepsilon&gt;0\ \exists N\ \exists n&gt;N,\ |a_n-L|&lt;\varepsilon$</td><td>对每个误差标准，存在<strong>某一项</strong>合格。</td><td>更弱：几乎任何数列都满足。</td></tr>
+  </tbody>
+</table>
+
+<p>第一行错在把「最终全部」换成了「最终恒等于」；第二、三行错在把「尾巴上所有项」换成了「尾巴上存在某一项」。u01 说过，$\forall$ 与 $\exists$ 的顺序决定强度；这里是它最著名的一次应用。<strong>极限定义的力量，全在「$\exists N$ 在 $\forall n$ 前面，而 $\forall\varepsilon$ 又在 $\exists N$ 前面」这个顺序里。</strong></p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美感时刻 · 挑战者与应战者的博弈</div>
+  <p>把定义读成一场两个人的游戏。挑战者负责「找茬」：他报一个误差 $\varepsilon$，而且可以一次比一次报得小。应战者负责「兜住」：你报一个起点 $N$。裁判只检查一件事：从第 $N+1$ 项开始，是不是<strong>所有</strong>项都落在 $L$ 的 $\varepsilon$-带里。</p>
+  <p>极限存在，意思不是「图像看起来靠过去了」，而是：<strong>无论挑战者把带子收得多窄，你都有办法报出一个起点，让整条尾巴留在带子里。</strong>你永远能应战。反过来，如果存在某个 $\varepsilon$ 让你无论报多大的 $N$ 都会被尾巴上某一项逃出去，那极限就不存在——挑战者赢了。</p>
+  <p>为什么这算美？因为「无限接近」原本是一个只能靠眼睛和感觉判断的短语，没有长度、没有量词、也没有否定。现在它变成了一串有限符号：$\forall\varepsilon\exists N\forall n$。这句话可以被逐字检查：给定 $\varepsilon$ 和 $N$，剩下的不等式是一个关于 $n$ 的命题；证明它是代数，不是玄学。<strong>数学由此第一次变得可以被逐字检查。</strong></p>
+  <p>严格性不是把直觉变繁琐，而是把只属于一个人的直觉，变成一份别人可以复核、机器可以验证的证书。柯西、魏尔斯特拉斯那一代人做的事，本质上就是发明这种语言——把「无穷」关进有限的句法里。这是分析学最重要的一次转身，也是这一单元真正的主角。</p>
+</div>
+
+<h3>否定：怎么证明一个极限不存在</h3>
+
+<p>u01 的翻转机器再用一次：否定会同时翻转 $\forall/\exists$、$\land/\lor$ 和不等号。对极限定义取否定，得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\neg\big(\forall\varepsilon>0\ \exists N\ \forall n>N,\ |a_n-L|<\varepsilon\big)
+\;\equiv\;
+\exists\varepsilon>0\ \forall N\ \exists n>N,\ |a_n-L|\ge\varepsilon.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>读作：<strong>「存在一个误差 $\varepsilon$，不管你走多远，后面总还有一项不合格。」</strong>注意否定之后，$\forall n&gt;N$ 变成了 $\exists n&gt;N$：要打破「所有项都进来」，只需要找到一项逃出去。</p>
+
+<p>例：$a_n=(-1)^n$ 不收敛于 $1$。取 $\varepsilon=1$。对任意 $N$，取奇数 $n&gt;N$，则</p>
+
+<script type="text/x-tex" data-display="1">|a_n-1|=|-1-1|=2\ge 1.</script>
+
+<p>所以 $1$ 不是它的极限。要证明它不收敛于<strong>任何</strong> $L$，取 $\varepsilon=1$：对任意实数 $L$，$|1-L|$ 与 $|-1-L|$ 不可能同时小于 $1$（两个点 $1$ 与 $-1$ 的距离是 $2$，$L$ 不可能同时离它们都小于 $1$）。于是总能选到与 $L$ 距离至少 $1$ 的那一项，再选足够大的同奇偶性的 $n$，就找到了逃出带子的项。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于 $N$ 的三个常见误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>以为 $N$ 要「最小」。</strong>定义只要求存在。你算出 $N=1001$，用 $N=10^6$ 也完全合法——只要尾巴上的项都进来，起点再往后挪不影响结论。证明里写「取一个更大的 $N$」是标准动作。</li>
+    <li><strong>让 $N$ 依赖 $n$。</strong>$N$ 可以在 $\varepsilon$ 之后选，但必须在 $n$ 之前定下来。如果 $N$ 随 $n$ 变，这句话就变成了「每一项都能找到自己的起点」，几乎恒真，什么也没说。</li>
+    <li><strong>只验证前几项。</strong>极限是尾巴的性质，前 $10^{100}$ 项长什么样都无关紧要。改变有限项不影响极限——下一节会给出证明。</li>
+  </ol>
+</div>
+
+<p>定义给完了。但知道定义不等于会证明。真正的工作是：给定 $\varepsilon$，把 $N$ <strong>算出来</strong>。这是下一节的全部内容，也是本单元最值得练的手艺。</p>
+
+<h2 id="s3"><span class="num">3</span>找 $N$ 的算法：四个完整证明</h2>
+
+<p>定义告诉你「存在 $N$」，却没告诉你 $N$ 长什么样。实际证明里，$N$ 是<strong>算出来</strong>的。给定 $\varepsilon$，按下面四步走，几乎不会失手：</p>
+
+<ol>
+  <li><strong>写误差。</strong>把 $|a_n-L|$ 写成关于 $n$ 的表达式。</li>
+  <li><strong>放缩。</strong>找一个只含 $n$ 的简单上界 $g(n)$，使得 $|a_n-L|\le g(n)$，并且 $g(n)$ 容易解不等式。</li>
+  <li><strong>解出 $n$。</strong>令 $g(n)&lt;\varepsilon$，解出 $n&gt;N(\varepsilon)$。</li>
+  <li><strong>取整并回代。</strong>取 $N=\lfloor N(\varepsilon)\rfloor+1$（或任何更大的整数），再把不等式验算一遍。</li>
+</ol>
+
+<p>这套流程的重点在第二步。放缩不是「把式子变简单」，而是<strong>朝着对你有利的方向变</strong>：你要证明误差小，所以必须把误差<strong>放大</strong>成一个仍然会趋于 $0$ 的上界。放得越松，$N$ 越大，但证明仍然成立；放得越小，当然更好，但没必要追求最优。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>放缩的两个纪律</div>
+  <p><strong>纪律一：只能放大，不能缩小。</strong>如果你写 $|a_n-L|\ge g(n)$，那么 $g(n)&lt;\varepsilon$ 并不能推出 $|a_n-L|&lt;\varepsilon$——方向反了。必须写成 $|a_n-L|\le g(n)$，再由 $g(n)&lt;\varepsilon$ 推出结论。</p>
+  <p><strong>纪律二：放缩后的 $g(n)$ 必须仍然趋于 $0$。</strong>把 $|a_n-L|$ 放大成 $1$ 当然成立，但 $1&lt;\varepsilon$ 对小的 $\varepsilon$ 不成立，证明就卡死了。好的放缩是「大到足够简单，小到仍然能压进 $\varepsilon$」。</p>
+</div>
+
+<div class="theorem">
+  <div class="head">命题 · $\dfrac1n\to0$ <em>EXAMPLE 1</em></div>
+  <p>$\displaystyle\lim_{n\to\infty}\frac1n=0$。</p>
+  <div class="proof">
+    <p>任给 $\varepsilon&gt;0$。取</p>
+    <script type="text/x-tex" data-display="1">N=\left\lfloor\frac1\varepsilon\right\rfloor+1.</script>
+    <p>由取整的定义，$N&gt;\frac1\varepsilon$，所以 $\frac1N&lt;\varepsilon$。对任意 $n&gt;N$，</p>
+    <script type="text/x-tex" data-display="1">\left|\frac1n-0\right|=\frac1n<\frac1N<\varepsilon.</script>
+    <p>这正是定义要求的不等式。因此 $\frac1n\to0$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明短，但每一句都在干活。第一句处理 $\forall\varepsilon$；第二句构造 $N$；第三句把「$n&gt;N$」翻译成「$\frac1n&lt;\frac1N$」；最后一句回到定义。你可以把 $\varepsilon=0.001$ 代进去：$N=1001$，于是 $n&gt;1001$ 时 $\frac1n&lt;\frac1{1001}&lt;0.001$。其实 $N=1000$ 也行（$n&gt;1000$ 时 $\frac1n&lt;\frac1{1000}=\varepsilon$），但定义不要求最优，$1001$ 是公式直接给出的、无需额外讨论的选择。</p>
+
+<div class="theorem">
+  <div class="head">命题 · $\dfrac{2n+1}{n}\to2$ <em>EXAMPLE 2</em></div>
+  <p>$\displaystyle\lim_{n\to\infty}\frac{2n+1}{n}=2$。</p>
+  <div class="proof">
+    <p>先算误差：</p>
+    <script type="text/x-tex" data-display="1">\left|\frac{2n+1}{n}-2\right|=\left|2+\frac1n-2\right|=\frac1n.</script>
+    <p>和上一题一模一样。于是取同一个 $N=\left\lfloor\frac1\varepsilon\right\rfloor+1$，当 $n&gt;N$ 时误差 $&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>注意这个数列的每一项都<strong>大于</strong> $2$，从右边逼近。极限不关心「从哪边来」，只关心「距离」；绝对值把方向抹掉了。</p>
+
+<div class="theorem">
+  <div class="head">命题 · $\dfrac{(-1)^n}{n}\to0$ <em>EXAMPLE 3</em></div>
+  <p>$\displaystyle\lim_{n\to\infty}\frac{(-1)^n}{n}=0$。</p>
+  <div class="proof">
+    <p>误差是</p>
+    <script type="text/x-tex" data-display="1">\left|\frac{(-1)^n}{n}-0\right|=\frac1n.</script>
+    <p>符号被绝对值吃掉了，剩下的还是 $\frac1n$。取 $N=\left\lfloor\frac1\varepsilon\right\rfloor+1$，当 $n&gt;N$ 时误差 $&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个例子说明：<strong>振荡不可怕，只要振幅被压到 $0$。</strong>后面 $\sin(1/x)$ 之所以不收敛，不是因为它在振荡，而是因为它的振幅没有被压下去——它在 $-1$ 与 $1$ 之间来回，永远逃不出某个固定的带子。</p>
+
+<div class="theorem">
+  <div class="head">命题 · $q^n\to0$（$|q|&lt;1$） <em>EXAMPLE 4</em></div>
+  <p>设 $|q|&lt;1$，则 $\displaystyle\lim_{n\to\infty}q^n=0$。</p>
+  <div class="proof">
+    <p>$q=0$ 时 $q^n=0$，取 $N=1$ 即可。下面设 $0&lt;|q|&lt;1$。令</p>
+    <script type="text/x-tex" data-display="1">h=\frac1{|q|}-1>0,</script>
+    <p>则 $\frac1{|q|}=1+h$，即 $|q|=\frac1{1+h}$。先用归纳法证明<strong>伯努利不等式</strong>：对 $h&gt;0$ 与 $n\ge1$，</p>
+    <script type="text/x-tex" data-display="1">(1+h)^n\ge1+nh.</script>
+    <p>$n=1$ 时取等号。若 $n$ 时成立，则</p>
+    <script type="text/x-tex" data-display="1">(1+h)^{n+1}=(1+h)^n(1+h)\ge(1+nh)(1+h)=1+(n+1)h+nh^2\ge1+(n+1)h.</script>
+    <p>由归纳法，不等式对一切 $n\ge1$ 成立。于是</p>
+    <script type="text/x-tex" data-display="1">|q^n-0|=|q|^n=\frac1{(1+h)^n}\le\frac1{1+nh}<\frac1{nh}.</script>
+    <p>任给 $\varepsilon&gt;0$，取 $N=\left\lfloor\frac1{h\varepsilon}\right\rfloor+1$。当 $n&gt;N$ 时，$n&gt;\frac1{h\varepsilon}$，所以 $\frac1{nh}&lt;\varepsilon$。因此 $|q^n-0|&lt;\varepsilon$，即 $q^n\to0$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明里最值钱的一步，是把 $|q|^n$ 写成 $(1+h)^{-n}$，再用伯努利不等式把它压到 $1/(nh)$。这里 $q$ 可以是负数，绝对值先把它变成正数；$|q|&gt;1$ 时这套放缩失效，事实上 $|q|^n$ 会无界，$q=-1$ 时则来回振荡。所以「$|q|&lt;1$」不是装饰性的条件，它是结论成立的全部原因。</p>
+
+<p>用 $q=0.5$ 感受一下指数衰减有多快：$0.5^{10}\approx9.77\times10^{-4}$，$0.5^{20}\approx9.54\times10^{-7}$，$0.5^{30}\approx9.31\times10^{-10}$。每 10 步大致多掉 3 个数量级。这个「$q^n\to0$」是 u06 几何级数收敛的发动机，也是控制里「离散系统稳定」的最基本判据：误差每步乘以一个小于 $1$ 的因子，最终趋于 $0$。</p>
+
+<h3>两个常用的事实：改有限项、取子列</h3>
+
+<p><strong>事实一：改变有限项不影响极限。</strong>若 $a_n\to L$，而 $b_n$ 与 $a_n$ 只在有限多个下标处不同，则 $b_n\to L$。证明只需把 $N$ 取在「最后一个被改动的下标」之后：从那里起，$b_n=a_n$，误差自然小于 $\varepsilon$。</p>
+
+<p><strong>事实二：收敛数列的任意子列也收敛到同一个极限。</strong>设 $a_n\to L$，$n_1&lt;n_2&lt;\cdots$ 是严格递增的下标，$a_{n_k}$ 是子列。给定 $\varepsilon&gt;0$，取定义里的 $N$；因为 $n_k\to\infty$，存在 $K$ 使 $k&gt;K$ 时 $n_k&gt;N$，于是 $|a_{n_k}-L|&lt;\varepsilon$。这个事实在证明「极限不存在」时特别好用：只要找到两条子列，它们各自收敛到不同的值，原数列就不可能收敛。</p>
+
+<h2 id="s4"><span class="num">4</span>极限的三条保命性质</h2>
+
+<p>定义给严格性，性质给效率。下面三条性质，几乎在每个极限证明里都会用到。它们的证明都很短，但都值得读一遍——因为它们是「极限」这个概念真正开始像代数的地方。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 极限唯一 <em>UNIQUENESS</em></div>
+  <p>若 $a_n\to L$ 且 $a_n\to M$，则 $L=M$。</p>
+  <div class="proof">
+    <p>反设 $L\ne M$，取 $\varepsilon=\frac{|L-M|}{2}&gt;0$。由 $a_n\to L$，存在 $N_1$，当 $n&gt;N_1$ 时 $|a_n-L|&lt;\varepsilon$；由 $a_n\to M$，存在 $N_2$，当 $n&gt;N_2$ 时 $|a_n-M|&lt;\varepsilon$。取 $n&gt;\max(N_1,N_2)$，由三角不等式</p>
+    <script type="text/x-tex" data-display="1">|L-M|\le|L-a_n|+|a_n-M|<2\varepsilon=|L-M|,</script>
+    <p>矛盾。所以 $L=M$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明是「用定义打架」的模板：假设两个极限不同，取它们距离的一半作为误差，让同一个 $a_n$ 同时靠近两个点，距离不够分，矛盾。它也解释了为什么我们敢写「<strong>这个</strong>极限」——极限如果存在，只能有一个。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 收敛必有界 <em>BOUNDEDNESS</em></div>
+  <p>若 $a_n\to L$，则存在 $M&gt;0$，使对一切 $n$，$|a_n|\le M$。</p>
+  <div class="proof">
+    <p>在定义里取 $\varepsilon=1$。存在 $N$，当 $n&gt;N$ 时 $|a_n-L|&lt;1$，于是</p>
+    <script type="text/x-tex" data-display="1">|a_n|\le|a_n-L|+|L|<1+|L|.</script>
+    <p>前 $N$ 项只有有限多个，取</p>
+    <script type="text/x-tex" data-display="1">M=\max\{|a_1|,|a_2|,\dots,|a_N|,\ |L|+1\}.</script>
+    <p>则对一切 $n$，$|a_n|\le M$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>注意这个证明的结构：<strong>尾巴用极限控制，头部用「有限个数的最大值」控制。</strong>这是分析学里反复出现的套路——无限的部分用 $\varepsilon$ 压，剩下的有限部分用 $\max$ 收。u04 证明「可导必连续」、u05 证明「连续必可积」时，都会再见到它。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 保号性 <em>SIGN PRESERVATION</em></div>
+  <p>若 $a_n\to L$ 且 $L&gt;0$，则存在 $N$，当 $n&gt;N$ 时 $a_n&gt;\frac L2&gt;0$。若 $L&lt;0$，则从某项起 $a_n&lt;\frac L2&lt;0$。</p>
+  <div class="proof">
+    <p>设 $L&gt;0$，取 $\varepsilon=\frac L2$。存在 $N$，当 $n&gt;N$ 时</p>
+    <script type="text/x-tex" data-display="1">|a_n-L|<\frac L2\ \Longrightarrow\ a_n>L-\frac L2=\frac L2>0.</script>
+    <p>$L&lt;0$ 的情况对称（或对 $-a_n$ 用已证结论）。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>保号性的逆命题不成立：$a_n=\frac1n&gt;0$ 对一切 $n$ 成立，但极限是 $0$，不是正数。<strong>「最终为正」推不出「极限为正」</strong>，只能推出「极限非负」。这个细微差别在不等式取极限时经常救你一命。</p>
+
+<p>由保号性还能得到<strong>保序性</strong>：若从某项起 $a_n\le b_n$，且 $a_n\to A$、$b_n\to B$，则 $A\le B$。反设 $A&gt;B$，取 $\varepsilon=\frac{A-B}{2}$，则最终 $a_n&gt;\frac{A+B}{2}&gt;b_n$，与 $a_n\le b_n$ 矛盾。注意结论是「$\le$」不是「$&lt;$」：$a_n=0&lt;b_n=\frac1n$，但两个极限都是 $0$。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>有界不等于收敛</div>
+  <p>收敛 $\Rightarrow$ 有界，但反过来不成立。$a_n=(-1)^n$ 有界（$|a_n|=1$），却在 $-1$ 与 $1$ 之间跳，不收敛。另一个方向是：无界 $\Rightarrow$ 发散，这是逆否命题，成立。比如 $a_n=n$ 无界，所以发散。</p>
+  <p>「有界」只说明数列没有跑出某个笼子；「收敛」还要求它最终缩进<strong>任意小</strong>的笼子。这是两个不同强度的条件，别混。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>四则运算、夹逼与 $\sin x/x$</h2>
+
+<p>如果每算一个极限都要回到 $\varepsilon$-$N$，数学就没法用了。好在我们可以把已经证明的极限像代数式一样组合。下面这条定理是「合法运算」的清单。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 极限的四则运算 <em>ALGEBRA OF LIMITS</em></div>
+  <p>设 $a_n\to A$，$b_n\to B$，则</p>
+  <ul style="margin:.4rem 0">
+    <li>$a_n\pm b_n\to A\pm B$；</li>
+    <li>$a_nb_n\to AB$；</li>
+    <li>若 $B\ne0$，则从某项起 $b_n\ne0$，且 $\dfrac{a_n}{b_n}\to\dfrac AB$。</li>
+  </ul>
+  <div class="proof">
+    <p><strong>和：</strong>给定 $\varepsilon&gt;0$。取 $N_1$ 使 $n&gt;N_1$ 时 $|a_n-A|&lt;\frac\varepsilon2$，取 $N_2$ 使 $n&gt;N_2$ 时 $|b_n-B|&lt;\frac\varepsilon2$。令 $N=\max(N_1,N_2)$，则 $n&gt;N$ 时</p>
+    <script type="text/x-tex" data-display="1">|(a_n+b_n)-(A+B)|\le|a_n-A|+|b_n-B|<\frac\varepsilon2+\frac\varepsilon2=\varepsilon.</script>
+    <p><strong>积：</strong>由收敛必有界，存在 $M&gt;0$ 使 $|a_n|\le M$。拆项：</p>
+    <script type="text/x-tex" data-display="1">|a_nb_n-AB|=|a_n(b_n-B)+B(a_n-A)|\le|a_n||b_n-B|+|B||a_n-A|.</script>
+    <p>给定 $\varepsilon&gt;0$，先取 $N_1$ 使 $|b_n-B|&lt;\frac{\varepsilon}{2M}$，再取 $N_2$ 使 $|a_n-A|&lt;\frac{\varepsilon}{2(|B|+1)}$；当 $n&gt;\max(N_1,N_2)$ 时，两项分别小于 $\frac\varepsilon2$，和小于 $\varepsilon$。</p>
+    <p><strong>商：</strong>由 $B\ne0$ 与保号性，从某项起 $|b_n|&gt;\frac{|B|}{2}$。于是</p>
+    <script type="text/x-tex" data-display="1">\left|\frac1{b_n}-\frac1B\right|=\frac{|b_n-B|}{|b_n||B|}\le\frac{2|b_n-B|}{|B|^2}.</script>
+    <p>右边趋于 $0$，所以 $\frac1{b_n}\to\frac1B$；再用乘积法则，$\frac{a_n}{b_n}=a_n\cdot\frac1{b_n}\to\frac AB$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这条定理让你可以像初中代数一样算极限。例如</p>
+
+<script type="text/x-tex" data-display="1">\lim_{n\to\infty}\frac{3n^2+2}{2n^2-1}
+=\lim_{n\to\infty}\frac{3+\frac2{n^2}}{2-\frac1{n^2}}
+=\frac{3+0}{2-0}=\frac32,</script>
+
+<p>前提是分子分母各自收敛、分母极限不为 $0$。每一步都能指回上面的定理，所以这不是「凭感觉」，而是合法的代数。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>不能对发散数列做算术</div>
+  <p>四则运算定理的前提是「两个极限都存在」。如果其中一个发散，任何事都可能发生：</p>
+  <ul style="margin:.3rem 0">
+    <li>$a_n=n$，$b_n=-n$：两者都发散，但 $a_n+b_n=0\to0$。</li>
+    <li>$a_n=n$，$b_n=\frac1n$：$a_n$ 发散、$b_n\to0$，乘积 $1\to1$。</li>
+    <li>$a_n=n$，$b_n=\frac1{n^2}$：乘积 $\frac1n\to0$。</li>
+  </ul>
+  <p>所以看到 $\infty-\infty$、$0\cdot\infty$、$\frac00$ 这类形式，不能直接套定理；必须先变形，把「未定」的部分消掉。这正是 u04 洛必达法则要系统处理的事。</p>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · 夹逼定理 <em>SQUEEZE THEOREM</em></div>
+  <p>若从某项起 $a_n\le b_n\le c_n$，且 $a_n\to L$、$c_n\to L$，则 $b_n\to L$。</p>
+  <div class="proof">
+    <p>给定 $\varepsilon&gt;0$。存在 $N_1$，当 $n&gt;N_1$ 时 $a_n&gt;L-\varepsilon$；存在 $N_2$，当 $n&gt;N_2$ 时 $c_n&lt;L+\varepsilon$。取 $N=\max(N_1,N_2)$，当 $n&gt;N$ 时</p>
+    <script type="text/x-tex" data-display="1">L-\varepsilon<a_n\le b_n\le c_n<L+\varepsilon,</script>
+    <p>即 $|b_n-L|&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>夹逼的威力在于：你不需要知道 $b_n$ 的精确表达式，只需要知道它被两条<strong>同极限</strong>的曲线夹住。下面这个例子是它最著名的应用，也是整个微积分里第一个「非多项式」的极限。</p>
+
+<h3>$\sin x/x$：一个用面积做的夹逼</h3>
+
+<p>要算 $\displaystyle\lim_{x\to0}\frac{\sin x}{x}$，先看 $0&lt;x&lt;\frac\pi2$。在单位圆上，设圆心 $O=(0,0)$，$A=(1,0)$，$P=(\cos x,\sin x)$，过 $A$ 作圆的切线与射线 $OP$ 交于 $T=(1,\tan x)$。三个图形的面积满足</p>
+
+<script type="text/x-tex" data-display="1">\text{三角形 }OAP\ \subset\ \text{扇形 }OAP\ \subset\ \text{三角形 }OAT.</script>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.15,1.65], "y":[-0.2,1.75], "w":620, "h":430, "grid":0,
+  "xlabel":"x", "ylabel":"y", "title":"单位圆中的夹逼：三个面积同住一个扇形",
+  "alt":"单位圆、三角形OAP、扇形OAP与三角形OAT的面积比较",
+  "series":[
+    {"param":["cos(t)","sin(t)",0,3.14159265], "color":"muted", "width":1.2},
+    {"param":["cos(t)","sin(t)",0,0.9], "color":"teal", "width":3.2},
+    {"seg":[[0,0],[1,1.260158]], "color":"crimson", "width":1.4},
+    {"seg":[[0.621610,0.783327],[1,0]], "color":"teal", "width":1.2},
+    {"seg":[[0.621610,0.783327],[0.621610,0]], "color":"muted", "width":1.1, "dash":1},
+    {"seg":[[1,0],[1,1.260158]], "color":"gold", "width":2},
+    {"seg":[[0.94,0],[0.94,0.06]], "color":"muted", "width":1},
+    {"seg":[[0.94,0.06],[1,0.06]], "color":"muted", "width":1},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4},
+    {"points":[[1,0]], "mark":"dot", "color":"ink", "size":4},
+    {"points":[[0.621610,0.783327]], "mark":"dot", "color":"teal", "size":5},
+    {"points":[[1,1.260158]], "mark":"dot", "color":"gold", "size":5},
+    {"text":[-0.04,-0.07,"O"],"color":"muted","size":11,"anchor":"end"},
+    {"text":[1.02,-0.08,"A"],"color":"muted","size":11,"anchor":"start"},
+    {"text":[0.58,0.86,"P"],"color":"teal","size":12,"anchor":"middle"},
+    {"text":[1.05,1.29,"T"],"color":"gold","size":12,"anchor":"start"},
+    {"text":[0.53,0.40,"sin x"],"color":"muted","size":11,"anchor":"end"},
+    {"text":[1.06,0.70,"tan x"],"color":"gold","size":11,"anchor":"start"},
+    {"text":[0.78,0.28,"x"],"color":"teal","size":12,"italic":1},
+    {"text":[0.36,1.55,"面积：△OAP < 扇形 OAP < △OAT"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[0.02,-0.15,"sin x < x < tan x"],"color":"muted","size":10.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读这张图：</strong>三个图形共用同一个圆心角 $x$。三角形 $OAP$ 的底是 $OA=1$，高是 $\sin x$；扇形 $OAP$ 的半径是 $1$，弧长是 $x$；三角形 $OAT$ 的底是 $OA=1$，高是 $\tan x$。</p>
+    <p>面积公式给出 $\frac12\sin x&lt;\frac12x&lt;\frac12\tan x$，约掉 $\frac12$ 就是 $\sin x&lt;x&lt;\tan x$。这里 $x$ 必须用<strong>弧度</strong>，否则扇形面积不是 $\frac12x$。</p>
+    <p>除以 $\sin x&gt;0$，再取倒数，就得到 $\cos x&lt;\frac{\sin x}{x}&lt;1$。左右两端都趋于 $1$，中间被夹住。</p>
+  </div>
+</div>
+
+<p>把面积写成公式：三角形 $OAP$ 的面积是 $\frac12\cdot1\cdot\sin x=\frac12\sin x$；扇形 $OAP$ 的面积是 $\frac12\cdot1^2\cdot x=\frac12x$；三角形 $OAT$ 的面积是 $\frac12\cdot1\cdot\tan x=\frac12\tan x$。于是</p>
+
+<script type="text/x-tex" data-display="1">\sin x<x<\tan x\qquad(0<x<\tfrac\pi2).</script>
+
+<p>除以 $\sin x&gt;0$：</p>
+
+<script type="text/x-tex" data-display="1">1<\frac{x}{\sin x}<\frac1{\cos x}
+\quad\Longleftrightarrow\quad
+\cos x<\frac{\sin x}{x}<1.</script>
+
+<p>现在让 $x\to0^+$。右边是常数 $1$；左边 $\cos x\to1$，因为</p>
+
+<script type="text/x-tex" data-display="1">0\le1-\cos x=2\sin^2\frac x2\le2\left(\frac x2\right)^2=\frac{x^2}{2}\to0,</script>
+
+<p>这里用了同一组面积不等式给出的 $\sin y&lt;y$（取 $y=x/2$）。由夹逼定理，</p>
+
+<script type="text/x-tex" data-display="1">\lim_{x\to0^+}\frac{\sin x}{x}=1.</script>
+
+<p>$x&lt;0$ 时，$\frac{\sin x}{x}=\frac{\sin(-x)}{-x}$，函数是偶的，所以左极限也是 $1$。$x=0$ 处函数没有定义，但极限存在且等于 $1$。数值上：$x=0.1$ 时 $\frac{\sin x}{x}\approx0.998334$，$x=0.01$ 时 $\approx0.999983$，确实被 $\cos x$（分别为 $0.995004$ 和 $0.999950$）从下面顶着。</p>
+
+<p>这个极限是后续所有三角函数的「杠杆」：</p>
+
+<script type="text/x-tex" data-display="1">\lim_{x\to0}\frac{\sin 3x}{x}=3,\qquad
+\lim_{x\to0}\frac{1-\cos x}{x^2}=\frac12,\qquad
+\lim_{x\to0}\frac{\tan x}{x}=1.</script>
+
+<p>第一个把 $\sin 3x$ 写成 $\frac{\sin 3x}{3x}\cdot3$；第二个用 $1-\cos x=2\sin^2\frac x2$；第三个用 $\tan x=\frac{\sin x}{\cos x}$。它们都不是新定理，只是把 $\sin x/x\to1$ 换个衣服。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>不能用洛必达先证这个极限</div>
+  <p>你可能会想：$\frac{\sin x}{x}$ 是 $\frac00$，直接用洛必达求导不就行了？不行。因为 $(\sin x)'=\cos x$ 的证明本身要用到 $\lim_{h\to0}\frac{\sin h}{h}=1$——先用洛必达证它，再用它证导数，是循环论证。u04 会把这个顺序讲清楚：<strong>先有 $\sin x/x\to1$，才有 $\sin$ 的导数。</strong></p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>函数极限与 $\varepsilon$-$\delta$</h2>
+
+<p>数列只关心「$n$ 越来越大」；函数关心「$x$ 从两边靠近 $a$」。定义几乎一模一样，只是把「$n&gt;N$」换成「$x$ 落在 $a$ 的某个去心邻域里」。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 函数极限 <em>LIMIT OF A FUNCTION</em></div>
+  <p>设 $f$ 在 $a$ 的某个去心邻域内有定义。若</p>
+  <script type="text/x-tex" data-display="1">\forall\varepsilon>0,\ \exists\delta>0,\ \forall x,\ \big(0<|x-a|<\delta\ \to\ |f(x)-L|<\varepsilon\big),</script>
+  <p>则称当 $x\to a$ 时 $f(x)$ 的极限为 $L$，记作 $\displaystyle\lim_{x\to a}f(x)=L$。</p>
+</div>
+
+<p>逐字读：<strong>「任给误差 $\varepsilon&gt;0$，我都能找到一个半径 $\delta&gt;0$，使得对所有的 $x$，只要 $x$ 在 $a$ 的 $\delta$-邻域内、且不等于 $a$，$f(x)$ 就落在 $L$ 的 $\varepsilon$-邻域内。」</strong></p>
+
+<p>这还是第 2 节那场博弈，只是把「从第 $N$ 项起」换成了「$a$ 的 $\delta$-邻域」，把 $N$ 换成了 $\delta$。挑战者仍然报 $\varepsilon$，你仍然负责报一个「范围」；函数极限存在，意思仍然是你永远能应战。</p>
+
+<p>和数列定义相比，有两个新东西。第一，$\delta$ 通常同时依赖 $\varepsilon$ 和 $a$——同样的 $\varepsilon$，在陡峭的地方要更小的 $\delta$。第二，也是最容易被忽略的：<strong>$0&lt;|x-a|$ 里的「$0&lt;$」。</strong>它把 $x=a$ 这一点排除在外。极限只关心 $a$ 附近，不关心 $a$ 本身；$f$ 在 $a$ 点可以没有定义，可以有定义但值不对，都不影响极限。</p>
+
+<div class="theorem">
+  <div class="head">例 · $\displaystyle\lim_{x\to3}(2x+1)=7$ <em>EXAMPLE 1</em></div>
+  <div class="proof">
+    <p>给定 $\varepsilon&gt;0$，算误差：</p>
+    <script type="text/x-tex" data-display="1">|(2x+1)-7|=|2x-6|=2|x-3|.</script>
+    <p>看到 $2|x-3|$ 了吗？只要令 $\delta=\frac\varepsilon2$，当 $0&lt;|x-3|&lt;\delta$ 时，</p>
+    <script type="text/x-tex" data-display="1">|(2x+1)-7|=2|x-3|<2\delta=\varepsilon.</script>
+    <p>由定义，极限为 $7$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个例子和 u01 结尾的预演是同一道题。当时我们说「$\varepsilon$-$\delta$ 只是一句量词」；现在你看到，证明的动作就是「把误差写成 $\delta$ 的倍数，再把 $\delta$ 取成 $\varepsilon$ 除以那个倍数」。</p>
+
+<div class="theorem">
+  <div class="head">例 · $\displaystyle\lim_{x\to2}x^2=4$ <em>EXAMPLE 2</em></div>
+  <div class="proof">
+    <p>误差是</p>
+    <script type="text/x-tex" data-display="1">|x^2-4|=|x-2||x+2|.</script>
+    <p>这里多了一个因子 $|x+2|$，它随 $x$ 变，不能直接令 $\delta=\varepsilon$。技巧是<strong>先把 $x$ 限制在一个固定范围内</strong>：若 $|x-2|&lt;1$，则</p>
+    <script type="text/x-tex" data-display="1">|x+2|=|(x-2)+4|\le|x-2|+4<5.</script>
+    <p>于是 $|x^2-4|&lt;5|x-2|$。取</p>
+    <script type="text/x-tex" data-display="1">\delta=\min\left(1,\frac\varepsilon5\right).</script>
+    <p>当 $0&lt;|x-2|&lt;\delta$ 时，既有 $|x-2|&lt;1$（所以 $|x+2|&lt;5$），又有 $|x-2|&lt;\frac\varepsilon5$，故 $|x^2-4|&lt;5\cdot\frac\varepsilon5=\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>「先限制在 $1$ 内，再换 $\varepsilon$」是函数极限证明的标准动作。为什么要先限制？因为 $|x+2|$ 在 $x=2$ 附近有界，但如果你不限制，它可以任意大。极限是<strong>局部</strong>性质：我们只关心 $a$ 附近的一小段，所以完全有权利先把 $x$ 关进一个方便的笼子，再处理剩下的误差。</p>
+
+<h3>左右极限</h3>
+
+<p>有些函数在 $a$ 的两侧行为不同。于是分别定义：</p>
+
+<script type="text/x-tex" data-display="1">\lim_{x\to a^+}f(x)=L
+\iff \forall\varepsilon>0\ \exists\delta>0\ \forall x,\ (a<x<a+\delta\to|f(x)-L|<\varepsilon),</script>
+
+<p>$\lim_{x\to a^-}$ 同理，把 $a&lt;x&lt;a+\delta$ 换成 $a-\delta&lt;x&lt;a$。右极限只看右边，左极限只看左边。</p>
+
+<p>例：$f(x)=\dfrac{|x|}{x}$。当 $x&gt;0$ 时 $f(x)=1$，当 $x&lt;0$ 时 $f(x)=-1$。所以</p>
+
+<script type="text/x-tex" data-display="1">\lim_{x\to0^+}f(x)=1,\qquad \lim_{x\to0^-}f(x)=-1.</script>
+
+<p>两个单侧极限都存在，但不相等，所以双侧极限不存在。这不是「算不出来」，而是「从不同方向来会得到不同的答案」——极限要求无论从哪边靠近，都指向同一个数。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 双侧极限与单侧极限 <em>TWO-SIDED VS ONE-SIDED</em></div>
+  <p>$\displaystyle\lim_{x\to a}f(x)=L$ 当且仅当 $\displaystyle\lim_{x\to a^+}f(x)=\lim_{x\to a^-}f(x)=L$。</p>
+  <div class="proof">
+    <p>（$\Rightarrow$）若双侧极限为 $L$，取定义里的 $\delta$，则对 $a&lt;x&lt;a+\delta$ 与 $a-\delta&lt;x&lt;a$ 都满足 $0&lt;|x-a|&lt;\delta$，故两侧极限都为 $L$。</p>
+    <p>（$\Leftarrow$）若两侧极限都为 $L$，给定 $\varepsilon&gt;0$，分别得到右极限的 $\delta_+$ 与左极限的 $\delta_-$。取 $\delta=\min(\delta_+,\delta_-)$。对任意 $0&lt;|x-a|&lt;\delta$，要么 $x&gt;a$，要么 $x&lt;a$；无论哪种，对应的单侧估计都给出 $|f(x)-L|&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<h3>$\sin(1/x)$：有界，但不收敛</h3>
+
+<p>现在看一个更微妙的例子。令 $f(x)=\sin\frac1x$（$x\ne0$）。它在 $0$ 附近有界：$|f(x)|\le1$。有界是不是就收敛？不是。它在 $-1$ 与 $1$ 之间无限次振荡，越靠近 $0$ 振荡得越快。</p>
+
+<p>要证明它没有极限，最干净的办法是找两条都趋于 $0$ 的序列，但函数值趋于不同的数。取</p>
+
+<script type="text/x-tex" data-display="1">x_k=\frac{1}{\frac\pi2+2k\pi},\qquad
+y_k=\frac{1}{\frac{3\pi}{2}+2k\pi}\qquad(k=0,1,2,\dots).</script>
+
+<p>显然 $x_k\to0^+$、$y_k\to0^+$。而</p>
+
+<script type="text/x-tex" data-display="1">f(x_k)=\sin\left(\frac\pi2+2k\pi\right)=1,\qquad
+f(y_k)=\sin\left(\frac{3\pi}{2}+2k\pi\right)=-1.</script>
+
+<p>如果 $f(x)\to L$，那么由「函数极限的序列刻画」，任何趋于 $0$ 的序列 $z_k$ 都应使 $f(z_k)\to L$。于是 $L=1$ 且 $L=-1$，矛盾。所以极限不存在。</p>
+
+<div class="theorem">
+  <div class="head">引理 · 用序列看函数极限 <em>SEQUENTIAL CRITERION</em></div>
+  <p>若 $\displaystyle\lim_{x\to a}f(x)=L$，且 $z_k\to a$、$z_k\ne a$，则 $f(z_k)\to L$。</p>
+  <div class="proof">
+    <p>给定 $\varepsilon&gt;0$，取定义里的 $\delta&gt;0$。因为 $z_k\to a$，存在 $K$，当 $k&gt;K$ 时 $0&lt;|z_k-a|&lt;\delta$，于是 $|f(z_k)-L|&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>反过来也成立（若对每条序列都有 $f(z_k)\to L$，则函数极限为 $L$），但证明要用反证与序列构造，这里不展开。这个引理把「函数极限」和「数列极限」缝在了一起，也解释了为什么 $\sin(1/x)$ 的两条子列足以杀死极限。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.55,0.55], "y":[-1.35,1.35], "w":640, "h":360, "grid":0,
+  "xlabel":"x", "ylabel":"y", "title":"sin(1/x) 在 0 附近：两条子列，两个极限",
+  "alt":"sin(1/x) 在 0 附近无限振荡，两条子列分别趋于 1 和 -1",
+  "series":[
+    {"fn":"sin(1/x)", "color":"indigo", "width":1.2, "steps":4000},
+    {"seg":[[-0.55,1],[0.55,1]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[-0.55,-1],[0.55,-1]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[0,-1.32],[0,1.32]], "color":"crimson", "dash":1, "width":1.2},
+    {"points":[[0.636620,1],[0.127324,1],[0.070736,1],[0.048971,1],[0.037448,1],[0.030315,1]], "mark":"dot", "color":"crimson", "size":4.2},
+    {"points":[[0.212207,-1],[0.090946,-1],[0.057875,-1],[0.042441,-1],[0.033506,-1],[0.027679,-1]], "mark":"dot", "color":"teal", "size":4.2},
+    {"text":[-0.52,1.22,"红色点：x_k → 0，f(x_k)=1"],"color":"crimson","size":10.2,"anchor":"start"},
+    {"text":[-0.52,-1.22,"青色点：y_k → 0，f(y_k)=−1"],"color":"teal","size":10.2,"anchor":"start"},
+    {"text":[0.03,0.35,"x=0：无极限"],"color":"crimson","size":10.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">越靠近 $0$，曲线在 $-1$ 与 $1$ 之间完成一次完整振荡所需的水平距离越短。所以任何以 $0$ 为中心的带子，不管多窄，里面都同时含有函数值接近 $1$ 的点和接近 $-1$ 的点。</p>
+    <p>红线是两条子列的「采样点」：它们都从右边趋于 $0$，但函数值分别恒为 $1$ 和 $-1$。这就是「极限不存在」的完整证据。</p>
+  </div>
+</div>
+
+<p>对比一下：$x\sin\frac1x$ 也振荡，但它的振幅被 $|x|$ 压住了：</p>
+
+<script type="text/x-tex" data-display="1">0\le\left|x\sin\frac1x\right|\le|x|\to0,</script>
+
+<p>由夹逼，$x\sin(1/x)\to0$。所以<strong>有界不等于收敛，但「有界 × 无穷小」一定还是无穷小</strong>。这个结论以后会反复用：</p>
+
+<div class="theorem">
+  <div class="head">引理 · 有界乘无穷小 <em>BOUNDED × VANISHING</em></div>
+  <p>若 $|g(x)|\le M$ 在 $a$ 附近成立，且 $f(x)\to0$，则 $f(x)g(x)\to0$。</p>
+  <div class="proof">
+    <p>给定 $\varepsilon&gt;0$，取 $\delta$ 使 $0&lt;|x-a|&lt;\delta$ 时 $|f(x)|&lt;\frac\varepsilon M$（若 $M=0$ 则 $g\equiv0$，结论显然）。则 $|f(x)g(x)|\le M|f(x)|&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>最后补一个定义：当 $x\to\infty$ 时，$\displaystyle\lim_{x\to\infty}f(x)=L$ 的意思是</p>
+
+<script type="text/x-tex" data-display="1">\forall\varepsilon>0\ \exists M\ \forall x>M,\ |f(x)-L|<\varepsilon.</script>
+
+<p>它和数列极限是同一个思想，只是把「$n&gt;N$」换成「$x&gt;M$」。例：$\frac1x\to0$（$x\to\infty$），证明与 $\frac1n\to0$ 逐字相同。下一节 $e$ 的定义会用到这个版本。</p>
+
+<h2 id="s7"><span class="num">7</span>连续性：三种说法，同一种东西</h2>
+
+<p>连续，直觉上是「图像一笔画不断」。但直觉不能拿来做证明。精确的说法是：<strong>函数在 $a$ 点的极限，恰好等于它在 $a$ 点的函数值。</strong>也就是「靠近 $a$ 时，$f(x)$ 靠近 $f(a)$」。这个意思有三种等价写法，每一种都从不同角度照亮它。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 连续的三副面孔 <em>THREE FACES OF CONTINUITY</em></div>
+  <p>设 $f$ 在 $a$ 的某邻域内有定义。下列三条等价：</p>
+  <ol style="margin:.4rem 0">
+    <li><strong>$\varepsilon$-$\delta$ 版：</strong>$\forall\varepsilon&gt;0\ \exists\delta&gt;0\ \forall x,\ (|x-a|&lt;\delta\to|f(x)-f(a)|&lt;\varepsilon)$。</li>
+    <li><strong>极限版：</strong>$\displaystyle\lim_{x\to a}f(x)=f(a)$。</li>
+    <li><strong>开集版：</strong>对每个包含 $f(a)$ 的开集 $V$，存在包含 $a$ 的开集 $U$，使 $f(U)\subseteq V$。等价地，$f$ 在 $\mathbb{R}$ 上处处连续，当且仅当每个开集 $V$ 的原像 $f^{-1}(V)$ 都是开集。</li>
+  </ol>
+  <div class="proof">
+    <p><strong>（1）$\Leftrightarrow$（2）：</strong>（2）的定义里是 $0&lt;|x-a|&lt;\delta$，比（1）少一个 $x=a$ 的情形。但 $x=a$ 时 $|f(x)-f(a)|=0&lt;\varepsilon$ 自动成立，所以两条定义只差一个永远为真的情形，等价。</p>
+    <p><strong>（1）$\Leftrightarrow$（3）：</strong>先证（1）$\Rightarrow$（3）。设 $V$ 是包含 $f(a)$ 的开集。由开集定义，存在 $\varepsilon&gt;0$ 使 $(f(a)-\varepsilon,f(a)+\varepsilon)\subseteq V$。取（1）中的 $\delta$，令 $U=(a-\delta,a+\delta)$，则对每个 $x\in U$，$f(x)\in V$，即 $f(U)\subseteq V$。</p>
+    <p>再证（3）$\Rightarrow$（1）。给定 $\varepsilon&gt;0$，取 $V=(f(a)-\varepsilon,f(a)+\varepsilon)$，它是开集。由（3）存在开集 $U\ni a$ 使 $f(U)\subseteq V$。由 $U$ 开，存在 $\delta&gt;0$ 使 $(a-\delta,a+\delta)\subseteq U$。于是 $|x-a|&lt;\delta$ 时 $f(x)\in V$，即 $|f(x)-f(a)|&lt;\varepsilon$。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>第三种写法值得多看一眼。前两种是<strong>局部</strong>的：它们逐点检查。第三种是<strong>全局</strong>的：它一句话说「开集的原像还是开集」，把整个函数的行为一次性编码进集合的运算里。这是拓扑学（topology）的入口：u07 之后你会发现，连续、收敛、紧致这些概念都可以只用「开集」来重写，而不再需要距离。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>连续是局部性质，但开集版是全局陈述</div>
+  <p>「$f$ 在每一点连续」是一个 $\forall a$ 的局部条件；「每个开集的原像是开集」是一个关于全体开集的全局条件。两者等价，这件事本身就是分析学里最美的「局部—整体」对偶之一。它和 u02 的「映射」视角合起来，就是拓扑空间之间「连续映射」的定义。</p>
+</div>
+
+<p>由极限的四则运算与复合，立刻得到：多项式、$\sin x$、$\cos x$、$e^x$ 在 $\mathbb{R}$ 上连续；有理函数在分母不为 $0$ 处连续；连续函数的和、积、商（分母非零）、复合仍连续。这些结论以后可以直接用，不必每次回到 $\varepsilon$-$\delta$。</p>
+
+<h3>间断点：四种断法</h3>
+
+<p>不连续的点叫<strong>间断点</strong>。按「极限怎么坏掉」分成四类，每一类都有一个标准例子。这张表值得记住，因为工程里遇到的信号异常，大多能归到其中一类。</p>
+
+<table>
+  <thead><tr><th style="width:15%">类型</th><th style="width:30%">特征</th><th style="width:26%">例子（在 $x=0$ 或指定点）</th><th>能否补定义修好</th></tr></thead>
+  <tbody>
+    <tr><td><strong>可去</strong></td><td>双侧极限存在，但 $f(a)$ 无定义，或 $f(a)\ne\lim$</td><td>$\dfrac{x^2-1}{x-1}$ 在 $x=1$：极限 $2$，函数值未定义</td><td>能：令 $f(1)=2$</td></tr>
+    <tr><td><strong>跳跃</strong></td><td>左右极限都存在，但不相等</td><td>$\operatorname{sgn}(x)$ 在 $x=0$：左 $-1$，右 $+1$</td><td>不能：两个值只能选一个</td></tr>
+    <tr><td><strong>无穷</strong></td><td>至少一侧极限为 $\pm\infty$</td><td>$\dfrac1x$ 在 $x=0$：右 $+\infty$，左 $-\infty$</td><td>不能：没有有限极限</td></tr>
+    <tr><td><strong>振荡</strong></td><td>至少一侧极限不存在，且不是无穷</td><td>$\sin\dfrac1x$ 在 $x=0$：在 $-1,1$ 间振荡</td><td>不能：没有唯一趋势</td></tr>
+  </tbody>
+</table>
+
+<p>可去间断点是最有意思的一类：函数在那一点「本来可以连续」，只是被挖掉了一个点，或者被赋了一个错误的值。工程上，很多「除以零」的异常其实是可去的——比如 $\frac{\sin x}{x}$ 在 $0$ 处，只要补上 $f(0)=1$，它就变成连续函数。这也是为什么数值库里 $\operatorname{sinc}(x)$ 要单独定义 $x=0$ 的值。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个关于连续性的误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「$0/0$ 就是没有极限。」</strong>错。$\frac{x^2-1}{x-1}$ 在 $x=1$ 是 $0/0$，但极限是 $2$。$0/0$ 只是「未定式」，不是判决书；先化简、再判断。</li>
+    <li><strong>「函数在 $a$ 无定义，所以极限不存在。」</strong>错。极限只看去心邻域，不看 $a$ 点本身。$\frac{\sin x}{x}$ 在 $0$ 无定义，极限却是 $1$。</li>
+    <li><strong>「连续一定可导。」</strong>错。$|x|$ 在 $0$ 连续，但左右导数分别是 $-1$ 和 $+1$，不可导。u04 会专门讲这件事；连续只是「不断」，可导还要求「不折」。</li>
+  </ol>
+</div>
+
+<h2 id="s8"><span class="num">8</span>闭区间上的三大定理与二分法</h2>
+
+<p>连续是局部性质：每一点附近都稳。但工程上我们常需要<strong>整体</strong>结论：整个区间上有没有最大值？能不能保证取遍中间值？能不能用同一个步长做数值计算？这一节的三个定理，就是闭区间 $[a,b]$ 上的连续函数给出的三份整体保证。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 最值定理 <em>EXTREME VALUE THEOREM</em></div>
+  <p>若 $f$ 在闭区间 $[a,b]$ 上连续，则 $f$ 在 $[a,b]$ 上取得最大值与最小值：存在 $c,d\in[a,b]$，使对一切 $x\in[a,b]$，</p>
+  <script type="text/x-tex" data-display="1">f(d)\le f(x)\le f(c).</script>
+  <div class="proof">
+    <p>先证 $f$ 有界。若不然，对每个 $n$ 可取 $x_n\in[a,b]$ 使 $|f(x_n)|&gt;n$。由「有界数列必有收敛子列」（Bolzano–Weierstrass 定理），存在子列 $x_{n_k}\to x^*\in[a,b]$。由连续性，$f(x_{n_k})\to f(x^*)$，这是一个有限的数；但 $|f(x_{n_k})|&gt;n_k\to\infty$，矛盾。所以 $f$ 有界。</p>
+    <p>再证最大值取到。令 $M=\sup\{f(x):x\in[a,b]\}$（有界非空集合必有上确界）。对每个 $n$，取 $y_n$ 使 $f(y_n)&gt;M-\frac1n$。取收敛子列 $y_{n_k}\to c\in[a,b]$。由连续性，$f(c)=\lim f(y_{n_k})=M$。最小值对 $-f$ 用同样论证。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>两个条件都不能省。开区间上，$f(x)=x$ 在 $(0,1)$ 没有最大值也没有最小值；无界区间上，$f(x)=x$ 在 $[1,\infty)$ 没有最大值。闭 + 有界，才保证「跑不出去、也漏不掉」。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 介值定理 <em>INTERMEDIATE VALUE THEOREM</em></div>
+  <p>若 $f$ 在 $[a,b]$ 上连续，且 $f(a)&lt;0&lt;f(b)$，则存在 $c\in(a,b)$ 使 $f(c)=0$。更一般地，$f$ 取遍 $f(a)$ 与 $f(b)$ 之间的每一个值。</p>
+  <div class="proof">
+    <p>设 $S=\{x\in[a,b]:f(x)\le0\}$。$S$ 非空（含 $a$），有上界 $b$，令 $c=\sup S$。</p>
+    <p>若 $f(c)&lt;0$：由连续性，存在 $\delta&gt;0$，当 $|x-c|&lt;\delta$ 时 $f(x)&lt;\frac{f(c)}2&lt;0$。因为 $f(b)&gt;0$，必有 $c&lt;b$；取 $x\in(c,\min(c+\delta,b))$，则 $x\in S$ 且 $x&gt;c$，与 $c$ 是上界矛盾。</p>
+    <p>若 $f(c)&gt;0$：由连续性，存在 $\delta&gt;0$，当 $|x-c|&lt;\delta$ 时 $f(x)&gt;\frac{f(c)}2&gt;0$。取 $\delta$ 足够小，使 $c-\delta\ge a$；于是 $(c-\delta,c]$ 内没有 $S$ 的点，$c-\delta$ 是 $S$ 的上界，与 $c$ 是最小上界矛盾。</p>
+    <p>所以只能 $f(c)=0$。一般情形对 $g(x)=f(x)-y$ 用上述结论。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明是「上确界」的经典用法：先造一个集合，取它的最小上界，再用连续性把「小于零」和「大于零」两种可能都排除。它不告诉你 $c$ 在哪，只告诉你存在——但这就足够推出大量结论。u04 的罗尔定理（Rolle）会直接调用这一节的<strong>最值定理</strong>：最大值点的导数必须为零。</p>
+
+<h3>介值定理的算法版：二分法</h3>
+
+<p>介值定理说根存在；二分法说根<strong>在哪</strong>。给定 $f(a)&lt;0&lt;f(b)$，重复下面的动作：</p>
+
+<ol>
+  <li>取中点 $m=\frac{a+b}{2}$，算 $f(m)$。</li>
+  <li>若 $f(m)=0$，找到根，停。</li>
+  <li>若 $f(m)&lt;0$，根在 $[m,b]$，令 $a=m$；否则根在 $[a,m]$，令 $b=m$。</li>
+  <li>直到区间长度 $b-a$ 小于容差 $\varepsilon$。</li>
+</ol>
+
+<p>每次区间长度减半。初始长度为 $b-a$，$n$ 次之后长度是 $\frac{b-a}{2^n}$。若根是 $c$，中点估计 $m_n$ 满足</p>
+
+<script type="text/x-tex" data-display="1">|m_n-c|\le\frac{b-a}{2^{n+1}}<\frac{b-a}{2^n}.</script>
+
+<p>要把误差压到 $10^{-6}$，只需</p>
+
+<script type="text/x-tex" data-display="1">\frac{b-a}{2^n}\le10^{-6}
+\quad\Longleftrightarrow\quad
+n\ge\log_2\frac{b-a}{10^{-6}}.</script>
+
+<p>若初始区间宽 $1$（比如粗查表已经把温漂零点锁定在 $1\ ^\circ\text{C}$ 内），则 $n\ge\log_2 10^6\approx19.93$，取 $n=20$：$2^{-20}\approx9.54\times10^{-7}$。这就是「精度 $10^{-6}$ 约需 20 次」的来历。若初始区间宽 $165$，则需要 $n\ge\log_2(1.65\times10^8)\approx27.3$，取 $28$ 次。<strong>区间每缩小一半，精度只多约 $0.301$ 位十进制；三次迭代才换来一位数字。</strong>这既是二分法的可靠，也是它的慢。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 二分法求 ECU 温漂补偿零点</div>
+  <p>某压力传感器的温漂补偿曲线为 $V(T)$，需要找到 $V(T)=0$ 的温度 $T^*$，写入补偿表。粗查表已经把 $T^*$ 锁定在 $[89,90]\ ^\circ\text{C}$，区间宽 $1\ ^\circ\text{C}$。</p>
+  <p>要求补偿温度误差不超过 $10^{-6}\ ^\circ\text{C}$。按上面的公式，$n=20$ 次二分后区间宽 $9.54\times10^{-7}\ ^\circ\text{C}$，满足要求。每次迭代只做一次加法、一次除法、一次函数求值——在 ECU 的 10 ms 任务里，$20$ 次迭代远小于 $1$ ms，完全可行。</p>
+  <p>如果一开始不做粗查表，直接在 $[-40,125]$（宽 $165\ ^\circ\text{C}$）上二分，则需要 $28$ 次。粗查表把区间从 $165$ 缩到 $1$，相当于省下 $8$ 次二分——<strong>好的初始区间和好的算法同样重要。</strong></p>
+</div>
+
+<h4>二分法的三个盲区</h4>
+
+<p>二分法只要求两件事：$f$ 在 $[a,b]$ 上连续，且 $f(a)$、$f(b)$ 异号。它不要求可导，也不要求单调——这是它比牛顿法更稳的地方。但它有三个盲区：端点同号时不能直接用（区间里可能有偶数个根）；有多个根时只收敛到其中一个；函数在区间内不连续时，介值定理不保证根存在。</p>
+
+<p>浮点实现还要加两个保险：设最大迭代次数（防止 $b-a$ 小于机器精度后死循环），并在退出时检查 $|f(m)|$ 是否足够小。因为「区间足够窄」不等于「$f$ 足够接近 $0$」——当函数在根附近很陡时，区间很窄，函数值却可能仍然不小。</p>
+
+<h3>一致连续：一个 $\delta$ 管整个区间</h3>
+
+<p>普通连续是逐点的：对每个 $a$ 和每个 $\varepsilon$，有一个 $\delta$，这个 $\delta$ 可以依赖 $a$。一致连续要求更强：<strong>同一个 $\delta$ 对整个区间都管用</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 一致连续 <em>UNIFORM CONTINUITY</em></div>
+  <p>$f$ 在区间 $I$ 上<strong>一致连续</strong>，若</p>
+  <script type="text/x-tex" data-display="1">\forall\varepsilon>0\ \exists\delta>0\ \forall x,y\in I,\ \big(|x-y|<\delta\to|f(x)-f(y)|<\varepsilon\big).</script>
+  <p>注意 $\delta$ 只依赖 $\varepsilon$，不依赖 $x,y$。普通连续则允许 $\delta$ 随点变化。</p>
+</div>
+
+<p>差别在哪里？看 $f(x)=\frac1x$ 在 $(0,1)$ 上。它每一点都连续，但不一致连续。证明：取 $\varepsilon=1$。对任意 $\delta&gt;0$，取 $n$ 足够大，令 $x=\frac1n$、$y=\frac1{n+1}$，则</p>
+
+<script type="text/x-tex" data-display="1">|x-y|=\frac1{n(n+1)}<\delta,</script>
+
+<p>但</p>
+
+<script type="text/x-tex" data-display="1">\left|\frac1x-\frac1y\right|=|n-(n+1)|=1\ge\varepsilon.</script>
+
+<p>所以不存在一个 $\delta$ 能同时对整段区间管用。直觉是：越靠近 $0$，函数越陡，同样的水平误差需要越来越小的水平步长；而一致连续要求你用一个固定的步长走遍全区间，当然做不到。</p>
+
+<div class="theorem">
+  <div class="head">定理 · Cantor 一致连续性定理 <em>HEINE–CANTOR</em></div>
+  <p>若 $f$ 在闭区间 $[a,b]$ 上连续，则 $f$ 在 $[a,b]$ 上一致连续。</p>
+  <div class="proof">
+    <p>反设不一致连续。则存在 $\varepsilon&gt;0$，使得对每个 $n$，都能找到 $x_n,y_n\in[a,b]$ 满足</p>
+    <script type="text/x-tex" data-display="1">|x_n-y_n|<\frac1n,\qquad |f(x_n)-f(y_n)|\ge\varepsilon.</script>
+    <p>由有界数列必有收敛子列，$x_{n_k}\to c\in[a,b]$。又 $|x_{n_k}-y_{n_k}|&lt;\frac1{n_k}\to0$，所以 $y_{n_k}\to c$。由 $f$ 在 $c$ 连续，$f(x_{n_k})\to f(c)$ 且 $f(y_{n_k})\to f(c)$，于是 $|f(x_{n_k})-f(y_{n_k})|\to0$，与它始终 $\ge\varepsilon$ 矛盾。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>一致连续为什么重要？因为数值方法里，你往往要选一个<strong>固定的步长</strong> $h$，然后假定「只要 $|x-y|&lt;h$，函数值就足够近」。普通连续只保证每个点有自己的 $\delta$，这些 $\delta$ 可能没有正的下界；一致连续才保证存在一个全区间通用的 $h$。u05 证明「连续函数可积」、u04 做误差估计，都要用到这份保证。</p>
+
+<h2 id="s9"><span class="num">9</span>$e$：被复利逼出来的数</h2>
+
+<p>假设银行年利率 $100\%$，你存 $1$ 元。一年后拿 $2$ 元，这是 $\left(1+\frac11\right)^1$。如果改成半年结一次息，每次利率 $50\%$，一年后是 $\left(1+\frac12\right)^2=2.25$ 元。如果每月结一次，是 $\left(1+\frac1{12}\right)^{12}\approx2.613$ 元。如果每天结一次，约 $2.7146$ 元。结算越频繁，钱越多——但会无限多下去吗？</p>
+
+<p>把「一年分 $n$ 次」写成数列：</p>
+
+<script type="text/x-tex" data-display="1">a_n=\left(1+\frac1n\right)^n.</script>
+
+<p>先算几项，感受它的走向：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num">$n$</th><th class="num">$1$</th><th class="num">$2$</th><th class="num">$10$</th><th class="num">$100$</th><th class="num">$1000$</th><th class="num">$10^6$</th></tr></thead>
+  <tbody>
+    <tr><td>$a_n$</td><td class="num">$2$</td><td class="num">$2.25$</td><td class="num">$2.5937$</td><td class="num">$2.7048$</td><td class="num">$2.7169$</td><td class="num">$2.71828$</td></tr>
+  </tbody>
+</table>
+
+<p>它显然在涨，但涨得越来越慢，似乎被什么数挡住了。要证明它收敛，需要本单元最后一个大工具：单调有界定理。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 单调有界 <em>MONOTONE CONVERGENCE</em></div>
+  <p>若 $\{a_n\}$ 单调递增且有上界，则它收敛，且 $\displaystyle\lim_{n\to\infty}a_n=\sup_n a_n$。单调递减且有下界时同理。</p>
+  <div class="proof">
+    <p>设 $L=\sup\{a_n\}$。给定 $\varepsilon&gt;0$。因为 $L-\varepsilon$ 不是上界，存在 $N$ 使 $a_N&gt;L-\varepsilon$。由单调递增，对一切 $n&gt;N$，</p>
+    <script type="text/x-tex" data-display="1">L-\varepsilon<a_N\le a_n\le L,</script>
+    <p>所以 $|a_n-L|&lt;\varepsilon$。故 $a_n\to L$。递减情形对 $-a_n$ 使用已证结论。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理把「收敛」这件难事，换成了两件容易验证的事：单调、有界。它的证明只用了实数的完备性（有上界的非空集合有上确界）——这是 $\mathbb{R}$ 与 $\mathbb{Q}$ 的分水岭，u06 讲实数完备性时会再回来。</p>
+
+<p>现在验证 $a_n$ 的两件事。用二项式定理展开：</p>
+
+<script type="text/x-tex" data-display="1">a_n=\sum_{k=0}^{n}\binom nk\frac1{n^k}
+=\sum_{k=0}^{n}\frac1{k!}\prod_{j=0}^{k-1}\left(1-\frac jn\right).</script>
+
+<p>对固定的 $k$，每个因子 $1-\frac jn$ 随 $n$ 增大而增大；而且 $a_{n+1}$ 比 $a_n$ 多出最后一项正数。所以 $a_n$ 单调递增。另一方面，每个乘积不超过 $1$，于是</p>
+
+<script type="text/x-tex" data-display="1">a_n\le\sum_{k=0}^{n}\frac1{k!}
+\le1+1+\sum_{k=2}^{n}\frac1{2^{k-1}}<3.</script>
+
+<p>这里用了 $k!\ge2^{k-1}$（$k\ge2$）。所以 $a_n$ 有上界 $3$。由单调有界定理，它收敛。我们给这个极限一个名字：</p>
+
+<div class="theorem">
+  <div class="head">定义 · $e$ <em>EULER'S NUMBER</em></div>
+  <script type="text/x-tex" data-display="1">\displaystyle e=\lim_{n\to\infty}\left(1+\frac1n\right)^n.</script>
+  <p>数值为 $e\approx2.718281828459045$。它是个无理数（证明属于数论，这里只陈述）。</p>
+</div>
+
+<p>还有一条更好用的夹逼。令</p>
+
+<script type="text/x-tex" data-display="1">b_n=\left(1+\frac1n\right)^{n+1}=a_n\left(1+\frac1n\right).</script>
+
+<p>可以证明 $b_n$ 单调递减：把比值写成</p>
+
+<script type="text/x-tex" data-display="1">\frac{b_n}{b_{n+1}}
+=\left(1+\frac1{n(n+2)}\right)^{n+1}\cdot\frac{n+1}{n+2},</script>
+
+<p>再用伯努利不等式，可推出它 $&gt;1$。具体地，伯努利给出</p>
+
+<script type="text/x-tex" data-display="1">\left(1+\frac1{n(n+2)}\right)^{n+1}>1+\frac{n+1}{n(n+2)};</script>
+
+<p>再乘 $\frac{n+1}{n+2}$，与 $1$ 比较，差值正好是 $\frac{1}{n(n+2)^2}&gt;0$。于是 $b_n$ 递减、有下界（$b_n&gt;a_n\ge2$），故收敛；又 $b_n/a_n=1+\frac1n\to1$，所以它和 $a_n$ 收敛到同一个数 $e$。因此对每个 $n$，</p>
+
+<script type="text/x-tex" data-display="1">a_n<e<b_n.</script>
+
+<p>两边的差是</p>
+
+<script type="text/x-tex" data-display="1">0<e-a_n<b_n-a_n=\frac{a_n}{n}<\frac3n.</script>
+
+<p>这就严格证明了：<strong>用 $(1+1/n)^n$ 逼近 $e$，误差是 $O(1/n)$ 量级。</strong>下一节的 LAB 会用数值验证这一点；理论上的常数 $3$ 比实际常数 $e/2\approx1.359$ 松，但阶是对的。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[1,30], "y":[1.9,4.1], "w":600, "h":340, "grid":0,
+  "xlabel":"n", "ylabel":"值", "title":"a_n 从下面递增，b_n 从上面递减，两边夹住 e",
+  "alt":"两个数列从两侧夹住 e 的图像",
+  "series":[
+    {"fn":"(1+1/x)^x", "color":"teal", "label":"a_n=(1+1/n)^n"},
+    {"fn":"(1+1/x)^(x+1)", "color":"crimson", "dash":1, "label":"b_n=(1+1/n)^(n+1)"},
+    {"seg":[[1,2.718281828],[30,2.718281828]], "color":"gold", "width":1.4},
+    {"text":[28,2.76,"e≈2.718"],"color":"gold","size":10.5,"anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">青色曲线是 $a_n$，从 $2$ 开始往上爬；红色虚线是 $b_n$，从 $4$ 开始往下掉。两条曲线都停在同一条金色水平线 $e$ 上。</p>
+    <p>这张图就是夹逼定理的图形版：$a_n&lt;e&lt;b_n$，而 $b_n-a_n=\frac{a_n}{n}\to0$。所以 $e$ 被两边同时挤住，逃不掉。</p>
+  </div>
+</div>
+
+<h3>连续复利、$\ln$ 与两个预告</h3>
+
+<p>把年利率换成 $r$、时间换成 $t$ 年、一年结 $n$ 次，则 $t$ 年后的本息是 $\left(1+\frac rn\right)^{nt}$。令 $m=\frac nr$（$m$ 不一定是整数；把实数 $m$ 夹在两个相邻整数之间，用夹逼可知实数版本同样趋于 $e$），则</p>
+
+<script type="text/x-tex" data-display="1">\left(1+\frac rn\right)^{nt}
+=\left[\left(1+\frac1m\right)^{m}\right]^{rt}\longrightarrow e^{rt}.</script>
+
+<p>这就是<strong>连续复利</strong>：结算频率趋于无穷时，增长因子是 $e^{rt}$。取 $r=5\%$、$t=1$：</p>
+
+<table style="max-width:44rem">
+  <thead><tr><th>结算方式</th><th class="num">每年 $1$ 次</th><th class="num">每月 $12$ 次</th><th class="num">每天 $365$ 次</th><th class="num">连续</th></tr></thead>
+  <tbody>
+    <tr><td>$1$ 元的年末值</td><td class="num">$1.05$</td><td class="num">$1.0511619$</td><td class="num">$1.0512675$</td><td class="num">$1.0512711$</td></tr>
+  </tbody>
+</table>
+
+<p>每月结算和连续复利只差 $0.0001092$，也就是 $10$ 万元一年差 $10.92$ 元。工程上是否要用连续模型，取决于这个差是否小于你的误差预算——这正是「极限」在建模里的实际作用：它告诉你<strong>离散模型在什么意义上、以多快的速度趋近连续模型</strong>。</p>
+
+<p>最后是 $e$ 与 $\ln$ 的关系。$\ln$ 是 $e^x$ 的反函数，所以</p>
+
+<script type="text/x-tex" data-display="1">\ln e=1,\qquad e^{\ln x}=x\quad(x>0).</script>
+
+<p>把 $a_n$ 取对数：</p>
+
+<script type="text/x-tex" data-display="1">\ln a_n=n\ln\left(1+\frac1n\right)\to1.</script>
+
+<p>这等价于说 $\ln(1+x)\sim x$（$x\to0$），下一节会把它列进等价无穷小表。再往前看两步：u04 会证明 $(e^x)'=e^x$——$e$ 是唯一一个「增长速度等于自身大小」的底；u06 会把 $\ln x$ 定义成 $\int_1^x\frac{\mathrm{d}t}{t}$，而 $e$ 正是使这块面积为 $1$ 的那个数。两条路，同一个 $e$。</p>
+
+<p>顺带说一句：$e$ 还有两个等价定义——$e=\sum_{k=0}^{\infty}\frac1{k!}$，以及「使 $\int_1^e\frac{\mathrm{d}t}{t}=1$ 的那个数」。三条定义在 u06 会被证明等价。现在你只需要记住：它们描述的是同一个常数，只是从数列、级数、面积三个方向看它。</p>
+
+<h2 id="s10"><span class="num">10</span>无穷小的阶：$o$、$O$ 与等价替换</h2>
+
+<p>极限最常用的工作方式，不是每次都算到底，而是<strong>比较谁更快趋于零</strong>。$x$、$x^2$、$\sin x$、$1-\cos x$ 都趋于 $0$，但它们「趋于 $0$ 的速度」不同。把这些速度关系写成符号，就是 $o$、$O$ 与 $\sim$。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>无穷小不是「很小的数」</div>
+  <p>「无穷小」不是指 $10^{-100}$ 这种很小的固定数，而是指<strong>一个趋于 $0$ 的变量</strong>。$0.000001$ 不是无穷小，它就是一个数；$x$ 当 $x\to0$ 时才是无穷小。说「$\sin x$ 是无穷小」时，必须同时说清楚「在 $x\to0$ 的过程中」。离开极限过程，这个词没有意义。</p>
+</div>
+
+<div class="theorem">
+  <div class="head">定义 · $o$、$O$、$\sim$ <em>ASYMPTOTIC NOTATION</em></div>
+  <p>设 $f,g$ 在 $a$ 附近有定义，且 $g$ 在去心邻域内不为 $0$。</p>
+  <ul style="margin:.4rem 0">
+    <li>$f(x)=o(g(x))$：$\displaystyle\lim_{x\to a}\frac{f(x)}{g(x)}=0$。读作「$f$ 是比 $g$ 高阶的无穷小」。</li>
+    <li>$f(x)=O(g(x))$：存在常数 $M&gt;0$ 与 $a$ 的去心邻域，使 $\left|\frac{f(x)}{g(x)}\right|\le M$。读作「$f$ 被 $g$ 的量级控制」。</li>
+    <li>$f(x)\sim g(x)$：$\displaystyle\lim_{x\to a}\frac{f(x)}{g(x)}=1$。读作「$f$ 与 $g$ 等价」。</li>
+  </ul>
+</div>
+
+<p>三个符号给出的信息不同，不是一条简单的强弱链。$f\sim g$ 给出最强的定量信息：比值趋于 $1$，所以 $f$ 与 $g$ 可以互相替换；$f=o(g)$ 说的是「$f$ 相对 $g$ 可以忽略」，即比值趋于 $0$；$f=O(g)$ 只给一个上界，比值有界即可。注意 $f\sim g$ 并不蕴含 $f=o(g)$（比值趋于 $1$，不是 $0$），$f=o(g)$ 也不蕴含 $f\sim g$；但两者都蕴含 $f=O(g)$。</p>
+
+<p>还要注意「$=$」是历史遗留的滥用：$f=o(g)$ 的意思不是「$f$ 等于某个叫 $o(g)$ 的东西」，而是「$f$ 属于 $o(g)$ 这个类」。所以不能把 $o(g)=f$ 倒过来写。</p>
+
+<p>$O$ 与 $o$ 还有一套合法的算术：$o(g)+o(g)=o(g)$，$o(g)\cdot O(h)=o(gh)$，$O(g)+O(g)=O(g)$；若 $f=O(g)$ 且 $g=O(h)$，则 $f=O(h)$。这些式子不是背出来的，而是把「比值有界 / 比值趋于 $0$」代进去直接验证。它们会在 u05 的误差估计与 u06 的级数比较里反复出现。</p>
+
+<p><strong>$O$ 必须说清楚极限点。</strong>$x=O(x^2)$ 在 $x\to0$ 时是假的（$\frac{x}{x^2}=\frac1x$ 无界），但在 $x\to\infty$ 时是真的（$\frac{x}{x^2}=\frac1x\to0$，甚至 $x=o(x^2)$）。同一个式子，极限过程不同，阶的关系可以反过来。这是使用 $O$ 时最常见的错误。</p>
+
+<h3>四个必须背下来的等价无穷小</h3>
+
+<p>以下都在 $x\to0$ 的意义下：</p>
+
+<table>
+  <thead><tr><th style="width:30%">等价关系</th><th style="width:36%">来源</th><th>一句话</th></tr></thead>
+  <tbody>
+    <tr><td>$\sin x\sim x$</td><td>本单元第 5 节的面积夹逼</td><td>小角度的正弦约等于角本身（弧度）</td></tr>
+    <tr><td>$1-\cos x\sim\dfrac{x^2}{2}$</td><td>$1-\cos x=2\sin^2\dfrac x2\sim2\left(\dfrac x2\right)^2$</td><td>余弦的偏差是<strong>二阶</strong>的</td></tr>
+    <tr><td>$\ln(1+x)\sim x$</td><td>$\dfrac{\ln(1+x)}{x}=\ln\left((1+x)^{1/x}\right)\to\ln e=1$</td><td>对数的局部斜率是 $1$</td></tr>
+    <tr><td>$e^x-1\sim x$</td><td>令 $t=e^x-1$，则 $x=\ln(1+t)$，$\dfrac{t}{\ln(1+t)}\to1$</td><td>指数的局部斜率是 $1$</td></tr>
+  </tbody>
+</table>
+
+<p>后两条用到了 $\ln$ 的连续性（$\ln$ 是 $e^x$ 的反函数，连续）。u04 会用导数一次性证明它们；这里先用极限与数值确认方向。取 $x=0.01$：</p>
+
+<script type="text/x-tex" data-display="1">\frac{\sin x}{x}\approx0.999983,\quad
+\frac{1-\cos x}{x^2/2}\approx0.999992,\quad
+\frac{\ln(1+x)}{x}\approx0.995033,\quad
+\frac{e^x-1}{x}\approx1.005017.</script>
+
+<p>四个比值都贴着 $1$。$x$ 越小，贴得越紧。</p>
+
+<h3>为什么说它们是「杠杆」</h3>
+
+<p>因为一旦知道 $f\sim g$，在<strong>乘除</strong>中就可以把 $f$ 换成 $g$，极限不变。这把很多看似要算半页的极限，变成一行：</p>
+
+<script type="text/x-tex" data-display="1">\lim_{x\to0}\frac{\sin 3x}{x}=3,\qquad
+\lim_{x\to0}\frac{1-\cos x}{x^2}=\frac12,\qquad
+\lim_{x\to0}\frac{\ln(1+2x)}{x}=2,\qquad
+\lim_{x\to0}\frac{e^{3x}-1}{x}=3.</script>
+
+<p>再看一个稍微绕一点的：</p>
+
+<script type="text/x-tex" data-display="1">\frac{\tan x-\sin x}{x^3}
+=\frac{\sin x}{x}\cdot\frac{1-\cos x}{x^2}\cdot\frac1{\cos x}
+\longrightarrow1\cdot\frac12\cdot1=\frac12.</script>
+
+<p>这里先把分子因式分解成 $\sin x\left(\frac1{\cos x}-1\right)=\frac{\sin x(1-\cos x)}{\cos x}$，于是每一项都是乘除，可以各自用等价替换。这是「杠杆」的正确用法：<strong>先变形，让等价因子以乘积的形式出现，再替换。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>等价替换只能在乘除里做，不能在加减里做</div>
+  <p>看 $\displaystyle\lim_{x\to0}\frac{x-\sin x}{x^3}$。如果你把 $\sin x$ 换成 $x$，分子变成 $0$，会得到极限 $0$。但正确答案是 $\frac16$，不是 $0$。为什么？因为 $\sin x$ 与 $x$ 的差虽然是高阶无穷小，却不是零；它大约是 $\frac{x^3}{6}$。一阶信息在相减时被抵消了，必须看更高阶。</p>
+  <p>这条教训会贯穿整个微积分：<strong>等价无穷小是一阶（或某一阶）的截断，不是恒等式。</strong>在乘积里，截断够用；在加减里，截断可能把主项消掉。u04 的泰勒公式就是专门处理「相减之后还剩什么」的工具。</p>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>等价无穷小 = 泰勒的一阶截断</div>
+  <p>$\sin x\sim x$ 其实是 $\sin x=x+o(x)$；$1-\cos x\sim\frac{x^2}{2}$ 是 $1-\cos x=\frac{x^2}{2}+o(x^2)$；$e^x-1\sim x$ 是 $e^x=1+x+o(x)$。u04 会把它们升级成带余项的泰勒公式，u06 再升级成幂级数。你现在看到的「杠杆」，只是那台大机器露出的一个手柄。</p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>工程现场：抖动、温漂与稳态误差</h2>
+
+<p>现在把这一单元的语言放回车上。下面三个场景，分别对应数列极限、函数极限和「进入容差带」的工程说法。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · CAN 报文抖动的稳态值</div>
+  <p>某 ECU 的 10 ms 周期报文，实测抖动（实际发送时刻与标称时刻之差）在启动后逐渐稳定。用一阶模型描述第 $k$ 个周期的抖动：</p>
+  <script type="text/x-tex" data-display="1">j_k=12+480\cdot(0.5)^k\quad(\mu\text{s}).</script>
+  <p>前几项是：$492,\ 252,\ 132,\ 72,\ 42,\ 27,\ 19.5,\ 15.75,\ 13.875,\ 12.9375,\ 12.46875\ \mu\text{s}$。它显然在往 $12\ \mu\text{s}$ 靠，但永远大于 $12$。</p>
+  <p>如果抖动规格是「稳态值 $\pm1\ \mu\text{s}$」，要求 $|j_k-12|&lt;1$，即 $480\cdot0.5^k&lt;1$，也就是 $2^k&gt;480$。$2^8=256$ 不够，$2^9=512$ 够，所以从 $k=9$ 起进入容差带。如果规格是 $\pm2\ \mu\text{s}$，$k=8$（误差 $1.875$）就够了。</p>
+  <p>注意这里的「稳态值」不是某一步测量到的值，而是极限 $12\ \mu\text{s}$。工程上说的「稳定了」，严格写出来就是：<strong>存在 $K$，对所有 $k&gt;K$，$|j_k-12|&lt;$ 容差。</strong>这正是 $\varepsilon$-$N$ 定义，只是把 $\varepsilon$ 换成了规格书上的数字。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 稳态误差「趋于零」是什么意思</div>
+  <p>一个闭环控制系统跟踪阶跃输入，误差按 $e(t)=e_0e^{-t/\tau}$ 衰减，时间常数 $\tau=0.8\ \text{s}$，初始误差 $e_0=10\ ^\circ\text{C}$。</p>
+  <p>「稳态误差为零」并不是说某个时刻误差真的等于 $0$——指数函数永远不等于 $0$。它的意思是</p>
+  <script type="text/x-tex" data-display="1">\lim_{t\to\infty}e(t)=0
+\quad\Longleftrightarrow\quad
+\forall\varepsilon>0\ \exists T\ \forall t>T,\ |e(t)|<\varepsilon.</script>
+  <p>取 $\varepsilon=1\%\cdot e_0=0.1\ ^\circ\text{C}$，解 $10e^{-t/0.8}&lt;0.1$，得 $t&gt;0.8\ln100\approx3.68\ \text{s}$。也就是说，$3.68\ \text{s}$ 后误差进入 $\pm1\%$ 带，并且<strong>再也不会出去</strong>。在 $t=4\ \text{s}$ 时，误差是 $10e^{-5}\approx0.0674\ ^\circ\text{C}$，即 $0.674\%$。</p>
+  <p>控制工程师说的「稳态误差 $0$」，翻译成分析语言就是「极限为 $0$」；而「进入 $\pm1\%$ 带的时间」就是那个 $T$。有了这个翻译，你才能把「调得快一点」变成「减小 $\tau$」，把「稳态精度」变成「$\varepsilon$ 和积分增益」。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 采样周期趋于零，离散和变成积分</div>
+  <p>车速 $v(t)=20+2t\ \text{m/s}$，从 $t=0$ 到 $t=1\ \text{s}$ 行驶的距离是 $\int_0^1v\,\mathrm{d}t=21\ \text{m}$。但 ECU 只能按采样周期 $T_s$ 读到离散值，用左端点矩形累加：</p>
+  <script type="text/x-tex" data-display="1">S(T_s)=T_s\sum_{i=0}^{N-1}v(iT_s),\qquad N=\frac1{T_s}.</script>
+  <p>因为 $v$ 递增，左端点和总是低估。$T_s=0.1\ \text{s}$（10 Hz）时 $S=20.9\ \text{m}$，误差 $0.1\ \text{m}$；$T_s=0.01\ \text{s}$（100 Hz）时 $S=20.99\ \text{m}$，误差 $0.01\ \text{m}$。误差正好是 $\frac12(v(1)-v(0))T_s=T_s$，随 $T_s\to0$ 线性趋于 $0$。</p>
+  <p>这就是「采样周期趋于 $0$ 时，离散和趋近连续积分」的最简单例子。u05 会把它写成黎曼和，并证明连续函数的黎曼和确实收敛到积分；u03 只负责说清楚「$T_s\to0$」这个极限是什么意思。</p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>LAB：用 numpy 看极限</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▣</span>LAB · 两个实验，十分钟</div>
+  <p>这个实验只用到 numpy，不需要 matplotlib。第一个实验验证 $(1+1/n)^n\to e$ 以及误差的阶；第二个用二分法把 $x^3-x-1=0$ 的根逼到 $10^{-6}$，并打印每一步的区间宽度。</p>
+  <pre><code>import numpy as np
+
+# 1) (1 + 1/n)^n -&gt; e，误差是不是 O(1/n)？
+e = np.e
+print("n        (1+1/n)^n        error        n*error")
+for n in [10, 100, 1000, 10**6]:
+    a = (1 + 1 / n) ** n
+    err = e - a
+    print(f"{n:&gt;7}  {a:.12f}  {err:.3e}  {n * err:.3f}")
+
+print()
+# 2) 二分法求 x^3 - x - 1 = 0 在 [1,2] 上的根
+
+
+def f(x):
+    return x**3 - x - 1
+
+
+a, b = 1.0, 2.0
+for k in range(1, 21):
+    m = (a + b) / 2
+    if f(m) == 0:
+        break
+    if f(a) * f(m) &lt; 0:
+        b = m
+    else:
+        a = m
+    r = (a + b) / 2
+    print(f"k={k:2d}  width={b-a:.3e}  root≈{r:.9f}")
+
+print("root ≈", (a + b) / 2, " residual ≈", f((a + b) / 2))</code></pre>
+  <p><strong>预期输出：</strong></p>
+  <pre><code>n        (1+1/n)^n        error        n*error
+     10  2.593742460100  1.245e-01  1.245
+    100  2.704813829422  1.347e-02  1.347
+   1000  2.716923932236  1.358e-03  1.358
+1000000  2.718280469096  1.359e-06  1.359
+
+k= 1  width=5.000e-01  root≈1.250000000
+k= 2  width=2.500e-01  root≈1.375000000
+k= 3  width=1.250e-01  root≈1.312500000
+k= 4  width=6.250e-02  root≈1.343750000
+k= 5  width=3.125e-02  root≈1.328125000
+k= 6  width=1.562e-02  root≈1.320312500
+k= 7  width=7.812e-03  root≈1.324218750
+k= 8  width=3.906e-03  root≈1.326171875
+k= 9  width=1.953e-03  root≈1.325195312
+k=10  width=9.766e-04  root≈1.324707031
+k=11  width=4.883e-04  root≈1.324951172
+k=12  width=2.441e-04  root≈1.324829102
+k=13  width=1.221e-04  root≈1.324768066
+k=14  width=6.104e-05  root≈1.324737549
+k=15  width=3.052e-05  root≈1.324722290
+k=16  width=1.526e-05  root≈1.324714661
+k=17  width=7.629e-06  root≈1.324718475
+k=18  width=3.815e-06  root≈1.324716568
+k=19  width=1.907e-06  root≈1.324717522
+k=20  width=9.537e-07  root≈1.324717999
+root ≈ 1.3247179985046387  residual ≈ 1.759583065918946e-07</code></pre>
+  <p><strong>怎么读第一个输出：</strong>最后一列 $n\cdot\text{error}$ 几乎不变（约 $1.36$），这正是误差为 $O(1/n)$ 的数值证据：$\text{error}\approx1.36/n$。理论上我们证过 $\text{error}&lt;3/n$，数值常数 $e/2\approx1.359$ 比 $3$ 更紧，但阶一致。$n=10^6$ 时误差约 $1.36\times10^{-6}$，仍由截断项 $e/(2n)$ 主导，而不是浮点舍入；继续增大 $n$，理论误差继续按 $1/n$ 下降，直到 $n\sim10^{15}$ 附近舍入误差开始盖过它。数值验证能看到趋势，但极限本身不依赖计算机。</p>
+  <p><strong>怎么读第二个输出：</strong>每一步区间宽度精确减半：$0.5,0.25,\ldots$，第 $20$ 步是 $9.537\times10^{-7}&lt;10^{-6}$。根的真实值是 $1.3247179572\ldots$（塑料常数），第 $20$ 步的中点 $1.324717999$ 与它相差约 $4.1\times10^{-8}$，比区间宽度还小。这不是巧合：根落在区间内，而中点到根的距离最多是区间宽度的一半。若把循环改成 <code>range(1, 60)</code>，你会看到宽度继续减半，直到浮点数无法再分辨 $a$ 与 $b$——那是二分法的机器精度极限。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 用 $\varepsilon$-$N$ 定义证明 $\displaystyle\lim_{n\to\infty}\frac1{n+1}=0$，并给出 $\varepsilon=10^{-3}$ 时的一个可用的 $N$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>任给 $\varepsilon&gt;0$。对 $n\ge1$，有 $\frac1{n+1}&lt;\frac1n$。取 $N=\left\lfloor\frac1\varepsilon\right\rfloor+1$，则 $N&gt;\frac1\varepsilon$，且当 $n&gt;N$ 时</p>
+      <script type="text/x-tex" data-display="1">\left|\frac1{n+1}-0\right|=\frac1{n+1}<\frac1n<\frac1N<\varepsilon.</script>
+      <p>故极限为 $0$。当 $\varepsilon=10^{-3}$ 时，$N=\lfloor1000\rfloor+1=1001$ 可用；其实 $N=1000$ 也可以，因为 $n&gt;1000$ 时 $\frac1{n+1}&lt;\frac1{1001}&lt;10^{-3}$。定义只要求存在，不要求最小。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 用四则运算与夹逼求下列极限：
+    <br>（1）$\displaystyle\lim_{n\to\infty}\frac{3n^2+2}{2n^2-1}$；
+    <br>（2）$\displaystyle\lim_{n\to\infty}\frac{\sin n}{n}$；
+    <br>（3）$\displaystyle\lim_{n\to\infty}\left(1+\frac1n\right)\left(2-\frac1n\right)$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）分子分母同除以 $n^2$：$\frac{3+2/n^2}{2-1/n^2}\to\frac{3+0}{2-0}=\frac32$。</p>
+      <p>（2）$0\le\left|\frac{\sin n}{n}\right|\le\frac1n\to0$，由夹逼极限为 $0$。</p>
+      <p>（3）两个因子分别收敛到 $1$ 与 $2$，由乘积法则极限为 $2$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用 $\varepsilon$-$N$ 定义证明 $\displaystyle\lim_{n\to\infty}\frac{n^2+1}{2n^2+n}=\frac12$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>先算误差：</p>
+      <script type="text/x-tex" data-display="1">\left|\frac{n^2+1}{2n^2+n}-\frac12\right|
+      =\frac{|2(n^2+1)-(2n^2+n)|}{2(2n^2+n)}
+      =\frac{|2-n|}{2(2n^2+n)}.</script>
+      <p>当 $n\ge2$ 时 $|2-n|=n-2&lt;n$，且 $2(2n^2+n)&gt;4n^2$，所以</p>
+      <script type="text/x-tex" data-display="1">\left|\frac{n^2+1}{2n^2+n}-\frac12\right|<\frac{n}{4n^2}=\frac1{4n}.</script>
+      <p>任给 $\varepsilon&gt;0$，取 $N=\max\left(2,\left\lfloor\frac1{4\varepsilon}\right\rfloor+1\right)$。当 $n&gt;N$ 时，$n&gt;\frac1{4\varepsilon}$，故 $\frac1{4n}&lt;\varepsilon$，误差 $&lt;\varepsilon$。得证。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用夹逼定理证明
+<script type="text/x-tex" data-display="1">\lim_{n\to\infty}\left(\frac1{\sqrt{n^2+1}}+\frac1{\sqrt{n^2+2}}+\cdots+\frac1{\sqrt{n^2+n}}\right)=1.</script>
+    <details><summary>提示与解答</summary><div class="body">
+      <p>记括号里的和为 $S_n$。它一共有 $n$ 项，每一项都介于 $\frac1{\sqrt{n^2+n}}$ 与 $\frac1{\sqrt{n^2+1}}$ 之间。因此</p>
+      <script type="text/x-tex" data-display="1">\frac{n}{\sqrt{n^2+n}}\le S_n\le\frac{n}{\sqrt{n^2+1}}.</script>
+      <p>两边同除以 $n$：</p>
+      <script type="text/x-tex" data-display="1">\frac1{\sqrt{1+1/n}}\le S_n\le\frac1{\sqrt{1+1/n^2}}.</script>
+      <p>左端趋于 $1$，右端也趋于 $1$。由夹逼，$S_n\to1$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $a_1=\sqrt2$，$a_{n+1}=\sqrt{2+a_n}$。证明 $\{a_n\}$ 单调递增且有上界，并求 $\displaystyle\lim_{n\to\infty}a_n$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>有界：</strong>$a_1=\sqrt2&lt;2$。若 $a_n&lt;2$，则 $a_{n+1}=\sqrt{2+a_n}&lt;\sqrt4=2$。由归纳法，$a_n&lt;2$ 对一切 $n$ 成立。</p>
+      <p><strong>递增：</strong>因为 $a_n&gt;0$，</p>
+      <script type="text/x-tex" data-display="1">a_{n+1}^2-a_n^2=(2+a_n)-a_n^2=(2-a_n)(1+a_n)>0,</script>
+      <p>所以 $a_{n+1}&gt;a_n$。由单调有界定理，$\{a_n\}$ 收敛，设极限为 $L$。</p>
+      <p>在递推式两边取极限：$L=\sqrt{2+L}$，故 $L^2=2+L$，即 $(L-2)(L+1)=0$。因为 $a_n&gt;0$，$L\ge0$，所以 $L=2$。</p>
+      <p>注意：这里用了「极限与连续函数可交换」——$\sqrt{\cdot}$ 连续，所以 $\lim\sqrt{2+a_n}=\sqrt{2+L}$。第 7 节的连续性正是为此准备的。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用 $\varepsilon$-$N$ 定义证明 $\displaystyle\lim_{n\to\infty}\left(\sqrt{n+1}-\sqrt n\right)=0$。<em>提示：先有理化。</em>
+    <details><summary>提示与解答</summary><div class="body">
+      <p>关键是把「差」变成「商」：</p>
+      <script type="text/x-tex" data-display="1">\sqrt{n+1}-\sqrt n
+      =\frac{(\sqrt{n+1}-\sqrt n)(\sqrt{n+1}+\sqrt n)}{\sqrt{n+1}+\sqrt n}
+      =\frac1{\sqrt{n+1}+\sqrt n}.</script>
+      <p>分母大于 $2\sqrt n$，所以</p>
+      <script type="text/x-tex" data-display="1">0<\sqrt{n+1}-\sqrt n<\frac1{2\sqrt n}.</script>
+      <p>任给 $\varepsilon&gt;0$，取 $N=\left\lfloor\frac1{4\varepsilon^2}\right\rfloor+1$。当 $n&gt;N$ 时，$n&gt;\frac1{4\varepsilon^2}$，于是 $\sqrt n&gt;\frac1{2\varepsilon}$，即 $\frac1{2\sqrt n}&lt;\varepsilon$。因此</p>
+      <script type="text/x-tex" data-display="1">\left|\sqrt{n+1}-\sqrt n-0\right|<\frac1{2\sqrt n}<\varepsilon.</script>
+      <p>得证。这个技巧叫「分子有理化」：把 $\infty-\infty$ 型的不定式，变成 $\frac1{\infty+\infty}$ 型，再放缩。它和 u04 的「乘以共轭」是同一个动作。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用夹逼定理证明 $\displaystyle\lim_{n\to\infty}n^{1/n}=1$。要求不使用对数与洛必达。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>令 $h_n=n^{1/n}-1\ge0$。对 $n\ge2$，由二项式定理</p>
+      <script type="text/x-tex" data-display="1">n=(1+h_n)^n
+      =1+nh_n+\frac{n(n-1)}2h_n^2+\cdots
+      \ge\frac{n(n-1)}2h_n^2.</script>
+      <p>于是</p>
+      <script type="text/x-tex" data-display="1">h_n^2\le\frac{2}{n-1},\qquad
+      0\le h_n\le\sqrt{\frac2{n-1}}.</script>
+      <p>所以</p>
+      <script type="text/x-tex" data-display="1">1\le n^{1/n}=1+h_n\le1+\sqrt{\frac2{n-1}}\longrightarrow1.</script>
+      <p>由夹逼，$n^{1/n}\to1$。$n=1$ 时 $1^{1/1}=1$，不影响极限。</p>
+      <p>这个证明只用二项式定理和夹逼，没有用 $\ln$ 或求导。它也是一个「用更高阶项控制低阶项」的典型：我们不需要知道 $h_n$ 的精确值，只需要知道它被 $\sqrt{2/(n-1)}$ 压住。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="A">
+  <div class="q">$\displaystyle\lim_{n\to\infty}a_n=L$ 的定义中，量词顺序应该是？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$\forall\varepsilon&gt;0\ \exists N\ \forall n&gt;N,\ |a_n-L|&lt;\varepsilon$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$\exists N\ \forall\varepsilon&gt;0\ \forall n&gt;N,\ |a_n-L|&lt;\varepsilon$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\forall\varepsilon&gt;0\ \forall N\ \exists n&gt;N,\ |a_n-L|&lt;\varepsilon$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\forall\varepsilon&gt;0\ \exists N\ \exists n&gt;N,\ |a_n-L|&lt;\varepsilon$</button>
+  <div class="fb">A 正确：先任给 $\varepsilon$，再找一个 $N$（可以依赖 $\varepsilon$），最后要求 $N$ 之后<strong>所有</strong> $n$ 都满足。B 把 $N$ 放到 $\varepsilon$ 前面，等于要求最终所有项都精确等于 $L$，太强；C 只要求尾巴上存在某一项合格，太弱（$1,0,1,0,\dots$ 也满足）；D 更弱，只要求某一项合格。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$f(x)=\dfrac{x^2-1}{x-1}$ 在 $x=1$ 处是什么情况？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>连续，因为约分后就是 $x+1$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>有可去间断点，极限为 $2$，补定义 $f(1)=2$ 后连续</button>
+  <button class="opt" data-k="C"><span class="key">C</span>有无穷间断点，因为分母为 $0$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>极限不存在，因为是 $0/0$</button>
+  <div class="fb">B 正确。对 $x\ne1$，$f(x)=x+1$，所以 $\lim_{x\to1}f(x)=2$；但原函数在 $x=1$ 没有定义，故不连续。补上 $f(1)=2$ 后，极限等于函数值，变成连续——这正是「可去」的含义。A 混淆了「化简后的表达式」与「原函数的定义域」；D 把 $0/0$ 当成了判决书，实际上它只是未定式。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">$f(x)=\sin\dfrac1x$ 在 $x=0$ 处为什么没有极限？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>因为 $|f(x)|\le1$，有界数列不可能有极限</button>
+  <button class="opt" data-k="B"><span class="key">B</span>因为 $\sin$ 在 $0$ 处不连续，所以复合函数没有极限</button>
+  <button class="opt" data-k="C"><span class="key">C</span>因为存在两条趋于 $0$ 的序列，函数值分别恒为 $1$ 和 $-1$，违反了极限唯一性</button>
+  <button class="opt" data-k="D"><span class="key">D</span>因为 $f$ 在 $x=0$ 没有定义，所以极限一定不存在</button>
+  <div class="fb">C 正确：$x_k=1/(\pi/2+2k\pi)\to0$ 时 $f(x_k)=1$；$y_k=1/(3\pi/2+2k\pi)\to0$ 时 $f(y_k)=-1$。若极限存在，两条子列必须收敛到同一个值，矛盾。A 错在有界不保证收敛（如 $(-1)^n$）；B 错在 $\sin$ 本身连续，问题出在 $1/x$ 在 $0$ 附近无界；D 错在「无定义」不排除极限存在（如 $\sin x/x$ 在 $0$ 处）。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:26%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>数列极限</td><td>$\forall\varepsilon&gt;0\ \exists N\ \forall n&gt;N,\ |a_n-L|&lt;\varepsilon$</td></tr>
+    <tr><td>极限的否定</td><td>$\exists\varepsilon&gt;0\ \forall N\ \exists n&gt;N,\ |a_n-L|\ge\varepsilon$</td></tr>
+    <tr><td>找 $N$ 四步</td><td>写误差 → 放大成 $g(n)$ → 解 $g(n)&lt;\varepsilon$ → 取整回代</td></tr>
+    <tr><td>唯一 / 有界 / 保号</td><td>极限唯一；收敛必有界；$L&gt;0$ 则最终 $a_n&gt;L/2$</td></tr>
+    <tr><td>四则运算</td><td>和、差、积、商（分母极限非零）可逐项取极限</td></tr>
+    <tr><td>夹逼</td><td>$a_n\le b_n\le c_n$ 且两端同极限 $\Rightarrow$ 中间同极限</td></tr>
+    <tr><td>重要极限</td><td>$\displaystyle\lim_{x\to0}\frac{\sin x}{x}=1$；$\displaystyle\lim_{n\to\infty}\left(1+\frac1n\right)^n=e$</td></tr>
+    <tr><td>函数极限</td><td>$\forall\varepsilon&gt;0\ \exists\delta&gt;0\ \forall x,\ (0&lt;|x-a|&lt;\delta\to|f(x)-L|&lt;\varepsilon)$</td></tr>
+    <tr><td>左右极限</td><td>双侧存在 $\iff$ 左右都存在且相等</td></tr>
+    <tr><td>连续三刻画</td><td>$\varepsilon$-$\delta$；$\lim f(x)=f(a)$；开集原像开</td></tr>
+    <tr><td>间断点</td><td>可去、跳跃、无穷、振荡</td></tr>
+    <tr><td>闭区间三定理</td><td>最值定理、介值定理、一致连续（Cantor）</td></tr>
+    <tr><td>二分法</td><td>$n$ 次后区间宽 $\frac{b-a}{2^n}$；精度 $10^{-6}$ 约需 $20$ 次（宽 $1$ 时）</td></tr>
+    <tr><td>等价无穷小</td><td>$\sin x\sim x$，$1-\cos x\sim\frac{x^2}{2}$，$\ln(1+x)\sim x$，$e^x-1\sim x$</td></tr>
+    <tr><td>$o$ / $O$</td><td>$f=o(g)$：比值 $\to0$；$f=O(g)$：比值有界；等价无穷小只在乘除中替换</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>极限是一场博弈，不是一句形容。</strong>挑战者报 $\varepsilon$，你报 $N$ 或 $\delta$；极限存在，就是你永远能应战。严格性不是繁琐，而是把直觉变成可复核的证书。</li>
+    <li><strong>证明极限的手艺是放缩。</strong>把 $|a_n-L|$ 放大成一个显式的 $g(n)$，解 $g(n)&lt;\varepsilon$ 得到 $N$。放缩只能朝「上界」的方向，且 $g(n)$ 必须仍然趋于 $0$。</li>
+    <li><strong>等价无穷小是乘除的杠杆，不是加减的遮羞布。</strong>$\sin x\sim x$ 可以替换 $\frac{\sin x}{x}$，但不能替换 $x-\sin x$；后者的一阶项被抵消了，需要更高阶的信息（u04 的泰勒）。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，我们把「趋近」从一句承诺变成一条<strong>斜率</strong>。差商 $\frac{f(a+h)-f(a)}{h}$ 本身就是一个关于 $h$ 的函数，而 $h\to0$ 时的极限就是导数。u03 的 $\varepsilon$-$\delta$ 会在那里第二次出场；而 u04 的罗尔定理，会回头用这一单元的<strong>最值定理</strong>。你在这辆车上学到的第一课——$t=3$ 时速度是 $6$——到那时才会真正被证明，而 $6$ 将不再是一个答案，而是一条切线的斜率。</p>
+
+
+
+<script type="application/json" class="objectives">
+[
+  "用 $\\varepsilon$-$N$ 定义证明一个数列收敛，并给出「找 $N$」的算法",
+  "用 $\\varepsilon$-$\\delta$ 定义证明一个函数极限，并解释这个定义为什么是「博弈」",
+  "用夹逼定理证明 $\\sin x/x\\to1$，并说清几何夹逼的构造",
+  "判断一个间断点的类型，并解释三种连续性的等价刻画",
+  "叙述并应用最值定理与介值定理，估计二分法的收敛速率",
+  "写出 $e$ 的两种定义，并说明它们为什么是同一个数"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

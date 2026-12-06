@@ -1,0 +1,1336 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>拉普拉斯变换与频率 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u13" data-root="../">
+
+<p class="kicker">第三阶段 · 变换、离散与综合 · 第 13 单元</p>
+<h1>拉普拉斯变换与频率</h1>
+<p class="lede">同一辆悬架，同一个路面台阶。一条路要写微分方程、判断冲激、待定系数、合并三角项，算满两页纸；另一条路只写一个分式，看它分母的两个根在复平面的位置，三行就说出"超调 45%、0.35 秒到峰、1.14 Hz 振荡、0.31 秒衰减一半"。这一单元要回答的不是"拉普拉斯变换怎么算"，而是：为什么换一套坐标之后，微分方程会变成除法，而系统的全部性格会缩成复平面上的几个点。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">两条路：解方程，还是看极点</a></li>
+    <li><a href="#s2">定义：把函数浸到指数里</a></li>
+    <li><a href="#s3">收敛域：同一个公式，两种命运</a></li>
+    <li><a href="#s4">五块积木：基本变换对</a></li>
+    <li><a href="#s5">六条性质：微分变乘法</a></li>
+    <li><a href="#s6">卷积定理：分析变成代数</a></li>
+    <li><a href="#s7">逆变换：部分分式与极点分类</a></li>
+    <li><a href="#s8">传递函数：从状态空间到 $G(s)$</a></li>
+    <li><a href="#s9">极点：一个复数，三件事</a></li>
+    <li><a href="#s10">频率响应：把 $s$ 换成 $j\omega$</a></li>
+    <li><a href="#s11">Bode 图：两把尺子上的形状</a></li>
+    <li><a href="#s12">带宽：速度、噪声与相位</a></li>
+    <li><a href="#s13">工程现场：悬架、巡航、滤波、裕度</a></li>
+    <li><a href="#s14">LAB：一阶低通的 $\alpha$ 到底选多少</a></li>
+    <li><a href="#s15">习题</a></li>
+    <li><a href="#s16">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>两条路：解方程，还是看极点</h2>
+
+<p>先把这台车具体化。取一个四分之一车模型（quarter-car）：簧上质量 $m=320\ \text{kg}$，悬架刚度 $k=18000\ \text{N/m}$，阻尼系数 $c=1440\ \text{N}\cdot\text{s/m}$。这三个数对应的静态挠度是 $mg/k=174\ \text{mm}$，固有频率 $1.19\ \text{Hz}$——一辆偏舒适的家用车。</p>
+
+<p>现在让车以 30 km/h 压过一个 10 mm 高的路肩。问题：车身会怎么动？会不会"颠一下"，还是"晃两下"？晃多久？</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 同一个问题，两条路</div>
+  <p><strong>路线 A（时域）。</strong>设路面高度为 $y(t)$、车身位移为 $x(t)$。弹簧力与阻尼力都只认<em>相对</em>位移与相对速度：</p>
+  <script type="text/x-tex" data-display="1">m\ddot x=-k(x-y)-c(\dot x-\dot y)
+  \quad\implies\quad
+  m\ddot x+c\dot x+kx=c\dot y+ky.</script>
+  <p>阶跃输入 $y(t)=0.01\,u(t)$ 时右端含一个冲激 $c\dot y=c\cdot0.01\,\delta(t)$。所以 $t=0$ 这一瞬间速度不连续：对等式两边在 $[0^-,0^+]$ 上积分，$m\big(\dot x(0^+)-\dot x(0^-)\big)=c\cdot0.01$，得 $\dot x(0^+)=4.5\times0.01=0.045\ \text{m/s}$，而 $x(0)=0$。</p>
+  <p>接着解特征方程 $s^2+4.5s+56.25=0$，得 $s=-2.25\pm7.1545i$；写通解加特解 $x=0.01+e^{-2.25t}(A\cos7.1545t+B\sin7.1545t)$，代入两个初值定出 $A=-0.01$、$B=0.003146$，最后合并成</p>
+  <script type="text/x-tex" data-display="1">x(t)=0.01\Big[1-e^{-2.25t}\big(\cos7.1545t-0.3145\sin7.1545t\big)\Big].</script>
+  <p>对 $t$ 求导、令其为零、解出峰值时刻，才得到"超调 45.1%、峰值在 0.354 s"。<strong>两页纸，而且中间那个冲激初值是最容易写错的一步</strong>——写错了，整条曲线都错。</p>
+  <p><strong>路线 B（$s$ 域）。</strong>零初值下把两边取拉普拉斯变换，微分变乘法：</p>
+  <script type="text/x-tex" data-display="1">(ms^2+cs+k)X(s)=(cs+k)Y(s)
+  \quad\implies\quad
+  G(s)=\frac{X(s)}{Y(s)}=\frac{cs+k}{ms^2+cs+k}
+  =\frac{4.5s+56.25}{s^2+4.5s+56.25}.</script>
+  <p>分母的两个根 $-2.25\pm7.1545i$ 直接给出衰减率 $2.25$、振荡频率 $7.1545\ \text{rad/s}$、阻尼比 $0.3$；再乘 $1/s$（阶跃）做部分分式，一步得到与路线 A 完全相同的式子。<strong>三行。</strong></p>
+</div>
+
+<p>请注意两件事。第一，两条路得到的<strong>是同一个式子</strong>——所以这不是两种近似，而是同一件事的两种算法。第二，路线 B 里根本没有出现"冲激初值"这个麻烦：初值信息被自动吸收进了变换的代数结构里（第 5 节的微分性质会说明它藏在哪一项）。</p>
+
+<p>如果只到这一步，拉普拉斯变换看起来只是一个"好用的记号"。但它真正的分量在于：变换之后，<strong>系统的全部行为被压缩到分母的根上</strong>。那几个根叫<strong>极点</strong>（pole），它们在复平面上的位置，同时决定了系统稳不稳定、振不振、振多快、衰减多快。这四件事本来要分别解方程、查表、做实验才能回答，现在只需要看一张图。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>拉普拉斯变换不是一种计算技巧，是<strong>换一套坐标</strong>。在时间坐标里，系统用微分方程描述，"变化率"和"当前值"纠缠在一起；换到 $s$ 坐标之后，微分变成乘 $s$，卷积变成相乘，微分方程变成代数方程。</p>
+  <p>而系统的性格——稳定性、阻尼、振荡频率、响应速度——全部落在分母的根（极点）上。<strong>分析一个线性系统，从此变成看几个复数。</strong></p>
+</div>
+
+<p>还有一个视角，是本单元真正的骨架：<strong>$e^{st}$ 是微分算子的特征函数</strong>。你把它求导，得到的还是它自己乘一个数：$\frac{d}{dt}e^{st}=s\,e^{st}$。这和 u08 里 $A\mathbf{v}=\lambda\mathbf{v}$ 是同一句话，只是"矩阵"换成了"求导算子"，"特征向量"换成了"函数"。整个 $s$ 域方法，就是在这组"特征函数"上做展开——就像 u08 把向量拆到特征方向上一样。</p>
+
+<h2 id="s2"><span class="num">2</span>定义：把函数浸到指数里</h2>
+
+<div class="theorem">
+  <div class="head">定义 · 单边拉普拉斯变换 <em>LAPLACE TRANSFORM</em></div>
+  <p>设 $f(t)$ 定义在 $t\ge0$ 上。对复数 $s=\sigma+j\omega$，定义</p>
+  <script type="text/x-tex" data-display="1">F(s)=\mathcal L\{f\}(s)=\int_{0}^{\infty}f(t)\,e^{-st}\,\mathrm{d}t,</script>
+  <p>称 $F(s)$ 为 $f$ 的<strong>拉普拉斯变换</strong>（Laplace transform），$f$ 为原函数，$F$ 为象函数。使这个积分（绝对）收敛的那些 $s$ 组成的集合，叫<strong>收敛域</strong>（region of convergence，ROC）。</p>
+</div>
+
+<p>定义只有一行，但里面藏了三个值得追问的地方。</p>
+
+<h3>为什么是指数，而不是别的什么</h3>
+
+<p>因为 $e^{-st}$ 同时解决两个互不相干的问题。</p>
+
+<p><strong>第一个问题：让积分收敛。</strong>很多工程信号的积分 $\int_0^\infty f(t)\,\mathrm{d}t$ 是发散的——常数、阶跃、正弦，全都发散。但乘上 $e^{-\sigma t}$（$\sigma&gt;0$）之后就收敛了。所以 $s$ 的实部 $\sigma$ 是一个<strong>可调的衰减旋钮</strong>：旋钮拧得够大，任何"指数阶"函数都能被压住。这就是为什么 $F(s)$ 是一个<strong>复变量的函数</strong>，而不只是频率的函数：$\sigma$ 负责收敛，$\omega$ 负责分辨频率。</p>
+
+<p><strong>第二个问题：让微分变成乘法。</strong>这是更深的那一层。对指数函数求导：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm d}{\mathrm dt}e^{st}=s\,e^{st}.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>求导算子作用在 $e^{st}$ 上，结果还是 $e^{st}$ 乘一个常数 $s$。用 u08 的语言：<strong>$e^{st}$ 是求导算子的特征函数，特征值是 $s$。</strong>而求导算子是线性的，所以只要能把一个函数拆成 $e^{st}$ 的叠加（连续叠加就是积分），求导就变成了"每一份乘上自己的 $s$"。</p>
+
+<p>这正是 u08 第 4 节对角化的翻版。那里我们把向量拆到特征方向上，让矩阵变成对角阵；这里我们把函数拆到 $e^{st}$ 上，让微分算子变成"乘以 $s$"。<strong>拉普拉斯变换就是求导算子的对角化。</strong>这句话如果你只记住本单元的一句，就记这句。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>它其实是一个内积</div>
+  <p>把 $F(s)=\int_0^\infty f(t)e^{-st}\mathrm dt$ 和 u06 第 10 节的傅里叶系数 $a_n=\frac1\pi\int f(t)\cos nt\,\mathrm dt$ 并排看，结构完全一样：都是"把 $f$ 和一族标准函数逐点相乘再积分"。</p>
+  <p>用 u07 的内积语言：$F(s)=\langle f,\,e^{-\bar s t}\rangle$（在复数内积下，第二项要取共轭）。所以拉普拉斯变换是<strong>把信号投影到一族指数函数上</strong>，$F(s)$ 就是投影的坐标。傅里叶级数是"可数多个坐标"，拉普拉斯变换是"不可数多个坐标"——从 $\mathbb{R}^n$ 到函数空间，坐标从有限变成连续，但"投影 = 求坐标"这件事没变。</p>
+</div>
+
+<h3>它能变换哪些函数</h3>
+
+<p>工程上够用的判据是<strong>指数阶</strong>：若存在常数 $M$ 与 $\sigma_0$，使</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|f(t)|\le M\,e^{\sigma_0 t}\qquad(t\ge0),</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>则对一切 $\operatorname{Re}s&gt;\sigma_0$ 积分绝对收敛。阶跃、多项式、指数、正弦、衰减振荡全都满足；$e^{t^2}$ 不满足，所以它没有拉普拉斯变换。工程信号里你几乎不会遇到后者——因为真实的信号不会在有限时间里长到无穷。</p>
+
+<p>这里有一个必须说清的约定：我们用的是<strong>单边</strong>变换，积分从 $0^-$ 开始（严格说下限取 $0^-$，好让 $t=0$ 处的冲激也被算进去）。单边变换的好处是"初值自动进入结果"，坏处是它只认 $t\ge0$ 的部分，$t&lt;0$ 的历史全部被折叠进初值里。物理系统是因果的，所以这个约定与工程完全吻合。</p>
+
+<h2 id="s3"><span class="num">3</span>收敛域：同一个公式，两种命运</h2>
+
+<p>先把最容易被跳过、却最不能跳过的东西讲清：<strong>变换的结果不是一个公式，而是"公式 + 收敛域"</strong>。缺了收敛域，变换就不是一一对应的，你会把两个完全不同的信号认成同一个。</p>
+
+<p>看两个信号：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f_1(t)=e^{-2t}u(t),\qquad f_2(t)=-e^{-2t}u(-t).</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>$f_1$ 是"从 $0$ 时刻起、按 $e^{-2t}$ 衰减"的因果信号；$f_2$ 是"在 $0$ 时刻之前、按 $e^{-2t}$ 向过去指数增长"的反因果信号。两个信号在 $t&gt;0$ 上的行为毫无关系。但算一下：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\{f_1\}=\int_0^\infty e^{-(s+2)t}\,\mathrm dt=\frac{1}{s+2}\quad(\operatorname{Re}s&gt;-2),</script>
+<span class="tag">(4)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\{f_2\}=\int_{-\infty}^{0}\big(-e^{-2t}\big)e^{-st}\,\mathrm dt
+=-\int_{-\infty}^{0}e^{(2-s)t}\,\mathrm dt=\frac{1}{s+2}\quad(\operatorname{Re}s&lt;-2).</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>同一个 $1/(s+2)$，两个不同的信号。区别只在收敛域：一个是 $\operatorname{Re}s&gt;-2$（极点右侧），一个是 $\operatorname{Re}s&lt;-2$（极点左侧）。所以严格的说法是：<strong>信号 $\leftrightarrow$ (象函数, 收敛域) 才是一一对应的</strong>。</p>
+
+<p>收敛域长什么样？对工程里绝大多数信号（右边信号，即 $t$ 足够大之后为零或指数阶），收敛域总是一个<strong>右半平面</strong> $\operatorname{Re}s&gt;\sigma_c$，其左边界由"最右边那个极点"决定。于是有一条极其好用的规则：</p>
+
+<div class="theorem">
+  <div class="head">命题 · 因果信号的收敛域 <em>ROC OF CAUSAL SIGNALS</em></div>
+  <p>设 $F(s)=B(s)/A(s)$ 是有理函数，$f$ 是右边信号且因果。则 $F$ 的收敛域是</p>
+  <script type="text/x-tex" data-display="1">\operatorname{Re}s&gt;\max_i\operatorname{Re}p_i,</script>
+  <p>其中 $p_i$ 是 $A(s)$ 的全部根（即 $F$ 的极点）。特别地：<strong>$F$ 的收敛域永远不包含任何极点</strong>——在极点处积分必然发散，这是分母为零的物理含义。</p>
+</div>
+
+<p>这条规则解释了工程上为什么大家"几乎不管收敛域"：我们处理的都是因果系统，只要系统稳定，极点就全在左半平面，最右极点有负实部，收敛域 $\operatorname{Re}s&gt;\sigma_c$ 自然包含整条虚轴 $\operatorname{Re}s=0$。而虚轴正是频率响应所在的地方（第 10 节）。所以：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{因果}\ \wedge\ \text{稳定}
+\iff \text{极点全在左半平面}
+\iff \text{收敛域包含虚轴}
+\iff G(j\omega)\ \text{存在}.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>这四句话是同一件事的四种说法。它们把"稳定性"这个动力学概念、"极点位置"这个复平面几何概念、"频率响应存在"这个频域概念焊在了一起。第 9 节会把这条链彻底展开。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个真实出现过的误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"$s$ 就是 $j\omega$。"</strong>不是。$s=\sigma+j\omega$ 是复平面上的一个点，$j\omega$ 只是它的虚轴那一列。在虚轴上取值得到频率响应，但变换本身定义在整个复平面上。把 $s$ 当 $j\omega$ 会让"为什么极点实部决定衰减"这句话无法解释——虚轴上根本没有实部。</li>
+    <li><strong>"$F(s)$ 唯一决定 $f(t)$。"</strong>只在给定收敛域时成立。$1/(s+2)$ 可以是衰减的因果信号，也可以是"向过去增长"的反因果信号。工程上默认因果，所以这句话碰巧成立，但它成立的原因是约定，不是定理。</li>
+    <li><strong>"收敛域不重要，反正公式一样。"</strong>公式一样、信号不同，这是最危险的一类错误。它会在"系统是不是稳定"这个问题上直接骗你：同一个 $1/(s-1)$，配上 $\operatorname{Re}s&gt;1$ 是不稳定因果系统，配上 $\operatorname{Re}s&lt;1$ 是稳定反因果系统。</li>
+  </ol>
+</div>
+
+<h2 id="s4"><span class="num">4</span>五块积木：基本变换对</h2>
+
+<p>实际计算中，99% 的变换不是靠积分算出来的，而是靠"积木 + 性质"。所以先把积木备齐，并且至少亲手把最关键的几块从定义算一遍——不亲手算一次，你不会相信那个 $1/s$ 是怎么从无穷积分里冒出来的。</p>
+
+<div class="theorem">
+  <div class="head">表 · 基本变换对 <em>BASIC PAIRS</em></div>
+  <table>
+    <thead><tr><th style="width:26%">$f(t)$（$t\ge0$）</th><th style="width:34%">$F(s)$</th><th>收敛域</th></tr></thead>
+    <tbody>
+      <tr><td>$\delta(t)$（单位冲激）</td><td>$1$</td><td>整个 $s$ 平面</td></tr>
+      <tr><td>$u(t)$（单位阶跃）</td><td>$\dfrac{1}{s}$</td><td>$\operatorname{Re}s&gt;0$</td></tr>
+      <tr><td>$t$</td><td>$\dfrac{1}{s^2}$</td><td>$\operatorname{Re}s&gt;0$</td></tr>
+      <tr><td>$t^n$（$n=0,1,2,\dots$）</td><td>$\dfrac{n!}{s^{n+1}}$</td><td>$\operatorname{Re}s&gt;0$</td></tr>
+      <tr><td>$e^{at}$</td><td>$\dfrac{1}{s-a}$</td><td>$\operatorname{Re}s&gt;a$</td></tr>
+      <tr><td>$t\,e^{at}$</td><td>$\dfrac{1}{(s-a)^2}$</td><td>$\operatorname{Re}s&gt;a$</td></tr>
+      <tr><td>$\sin\omega t$</td><td>$\dfrac{\omega}{s^2+\omega^2}$</td><td>$\operatorname{Re}s&gt;0$</td></tr>
+      <tr><td>$\cos\omega t$</td><td>$\dfrac{s}{s^2+\omega^2}$</td><td>$\operatorname{Re}s&gt;0$</td></tr>
+      <tr><td>$e^{at}\cos\omega t$</td><td>$\dfrac{s-a}{(s-a)^2+\omega^2}$</td><td>$\operatorname{Re}s&gt;a$</td></tr>
+    </tbody>
+  </table>
+</div>
+
+<h3>第一块：$1/s$，以及那个"上限为零"的秘密</h3>
+
+<p>取 $f(t)=1$（$t\ge0$）。按定义</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(s)=\int_0^\infty e^{-st}\,\mathrm dt
+=\left[-\frac{e^{-st}}{s}\right]_{0}^{\infty}
+=\lim_{R\to\infty}\frac{1-e^{-sR}}{s}=\frac{1}{s}.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>最后一步是整个变换理论的技术支点：<strong>只要 $\operatorname{Re}s&gt;0$，就有 $e^{-sR}\to0$</strong>。因为 $e^{-sR}=e^{-\sigma R}e^{-j\omega R}$，后面那个是模为 $1$ 的旋转，前面那个是指数衰减。所以"收敛"这件事完全由 $\sigma=\operatorname{Re}s$ 负责，与 $\omega$ 无关。这也解释了为什么收敛域总是一条竖直边界右边的半平面：边界由 $\sigma$ 决定，$\omega$ 随便取。</p>
+
+<p>顺便得到一个自洽性检验。冲激是阶跃的导数：$\delta=u'$。若微分性质成立，则 $\mathcal L\{\delta\}=s\cdot(1/s)-u(0^-)=1$。而从定义直接算 $\int_0^{\infty}\delta(t)e^{-st}\mathrm dt=e^{0}=1$。两条路都得到 $1$。一致。</p>
+
+<h3>第二块：$1/(s-a)$，指数函数</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\{e^{at}\}=\int_0^\infty e^{-(s-a)t}\,\mathrm dt
+=\frac{1}{s-a}\qquad(\operatorname{Re}s&gt;a).</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>收敛条件是 $\operatorname{Re}(s-a)&gt;0$，即 $\operatorname{Re}s&gt;\operatorname{Re}a$。所以<strong>指数信号的增长率变成了极点的位置</strong>：$a$ 越靠右，衰减越慢（或增长越快）。$a=-2$ 给出极点 $s=-2$，$a=+3$ 给出极点 $s=3$。这一条会在第 9 节变成"实部管消长"的严格来源。</p>
+
+<h3>第三块：$n!/s^{n+1}$，幂函数</h3>
+
+<p>分部积分一次，就得到一个递推。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_0^\infty t^n e^{-st}\mathrm dt
+=\left[-\frac{t^n e^{-st}}{s}\right]_0^\infty
++\frac{n}{s}\int_0^\infty t^{n-1}e^{-st}\mathrm dt
+=0+\frac{n}{s}\cdot\frac{(n-1)!}{s^{n}}=\frac{n!}{s^{n+1}}.</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>边界项为零，理由和上面一样：$t^n$ 是多项式，$e^{-\sigma t}$ 是指数，指数赢。<strong>指数衰减永远压过多项式增长</strong>——这句话在工程上等价于"极点实部为负时系统一定收敛"。</p>
+
+<h3>第四、五块：$\sin$ 与 $\cos$，用欧拉公式一次搞定</h3>
+
+<p>不必对 $\sin\omega t$ 做两次分部积分。用 u06 的欧拉公式把它拆成两个指数，再用频移性质（第 5 节）或直接积分：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sin\omega t=\frac{e^{j\omega t}-e^{-j\omega t}}{2j}
+\quad\implies\quad
+\mathcal L\{\sin\omega t\}=\frac{1}{2j}\left(\frac{1}{s-j\omega}-\frac{1}{s+j\omega}\right)
+=\frac{\omega}{s^2+\omega^2}.</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>同理 $\cos\omega t=\frac12(e^{j\omega t}+e^{-j\omega t})$ 给出 $s/(s^2+\omega^2)$。分母 $s^2+\omega^2$ 的根是 $\pm j\omega$：<strong>一对纯虚极点，就是"等幅振荡"的代数指纹</strong>。$\omega$ 是振荡频率，位置在虚轴上，实部为零，所以永远不衰减——这正是第 3 节那条等价链的中间那一项。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>积木之间不是独立的</div>
+  <p>九行表里其实只有两个"原生的"：$1/s$ 与 $1/(s-a)$。其余全部由性质生成：$t$ 是 $1/s^2$（积分性质或幂函数公式），$t e^{at}$ 是频移把 $1/s^2$ 平移到 $1/(s-a)^2$，$\sin$ 与 $\cos$ 是频移把 $1/s$ 的极点搬到虚轴上并取虚部。</p>
+  <p>所以"背表"是低效的，<strong>真正要背的是两个原生的加六条性质</strong>。考试与工程里遇到没见过的组合，用性质拆，比查表快而且不会记错。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>六条性质：微分变乘法</h2>
+
+<p>现在到了本单元的核心机制。下面每一条都要能自己推一遍——不是因为推导难，而是因为每条性质都在回答"某个时域操作，在 $s$ 域里长什么样"。这张对照表就是整个频域方法的地图。</p>
+
+<h3>性质 1：线性</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\{a f+b g\}=aF(s)+bG(s).</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>积分的线性。没有它，后面的一切都不成立——因为它保证了"把信号拆成几块分别变换再拼回去"是合法的。</p>
+
+<h3>性质 2：微分——本单元的主角</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 微分性质 <em>DERIVATIVE</em></div>
+  <script type="text/x-tex" data-display="1">\mathcal L\{f'\}=sF(s)-f(0^-),\qquad
+  \mathcal L\{f''\}=s^2F(s)-s\,f(0^-)-f'(0^-).</script>
+  <div class="proof">
+    <p>对 $\int_0^\infty f'(t)e^{-st}\mathrm dt$ 分部积分，取 $u=e^{-st}$、$\mathrm dv=f'\mathrm dt$：</p>
+    <script type="text/x-tex" data-display="1">\int_0^\infty f'(t)e^{-st}\mathrm dt
+    =\Big[f(t)e^{-st}\Big]_0^\infty+s\int_0^\infty f(t)e^{-st}\mathrm dt
+    =-f(0^-)+sF(s).</script>
+    <p>边界项在无穷远为零（指数阶假设），在 $0$ 处给出 $-f(0^-)$。二阶再套一次：$\mathcal L\{f''\}=s\big(sF-f(0)\big)-f'(0)$，即得。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个式子里有两件事值得盯住。</p>
+
+<p><strong>第一，微分确实变成了乘法。</strong>$n$ 阶导数对应乘 $s^n$。一个微分方程 $a_n y^{(n)}+\cdots+a_0y=b_mu^{(m)}+\cdots$ 取变换后，左边变成 $(a_ns^n+\cdots+a_0)Y(s)$，右边变成 $(b_ms^m+\cdots+b_0)U(s)$ 再减掉初值项。<strong>微分方程变成了两个多项式相除</strong>，这就是路线 B 只有三行的原因。</p>
+
+<p><strong>第二，初值没消失，它被搬到了括号外面的减项里。</strong>路线 A 里那个"冲激导致速度跳变"的麻烦，在这里变成了一个 $f(0^-)$ 的减法。初值不为零时不能漏掉它——这是手算最常见的错误，而且后果很严重：漏掉 $f(0^-)$ 等于假设系统从静止开始，对阶跃响应这种"从静止开始"的问题碰巧不出错，对"带初始状态的自由响应"就完全错了。</p>
+
+<h3>性质 3：积分</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\left\{\int_0^t f(\tau)\,\mathrm d\tau\right\}=\frac{F(s)}{s}.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>证明一行：令 $g(t)=\int_0^tf$，则 $g'=f$ 且 $g(0)=0$，代入微分性质得 $sG=F$。所以<strong>积分就是除以 $s$</strong>，与微分互为逆运算。这条性质在控制里有直接用处：PI 控制器的"积分作用"在 $s$ 域里就是乘 $1/s$，于是开环传递函数多了一个位于原点的极点（第 13 节的相位裕度会用到这一点）。</p>
+
+<h3>性质 4：时移（延迟）</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\{f(t-a)\,u(t-a)\}=e^{-as}F(s)\qquad(a&gt;0).</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>证明：令 $\tau=t-a$，则积分变成 $\int_0^\infty f(\tau)e^{-s(\tau+a)}\mathrm d\tau=e^{-as}F(s)$。</p>
+
+<p>这条性质在汽车上无处不在：CAN 报文有传输延迟，传感器有采样延迟，执行器有响应延迟。<strong>延迟在 $s$ 域里是乘一个 $e^{-as}$，而它的模恒为 $1$、相位是 $-a\omega$</strong>——也就是说，延迟不改变幅值，只按频率线性地"扣相位"。高频扣得多、低频扣得少。这就是为什么纯延迟会吃掉相位裕度、把闭环推向振荡（第 13 节）。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>时移性质最常见的错法</div>
+  <p>必须带 $u(t-a)$。正确的写法是 $\mathcal L\{f(t-a)u(t-a)\}=e^{-as}F(s)$；如果写成 $\mathcal L\{f(t-a)\}=e^{-as}F(s)$，等于假设了 $f$ 在 $t&lt;a$ 时为零——而 $f(t-a)$ 在 $t&lt;a$ 时其实等于 $f$ 的<strong>负时间部分</strong>，一般不为零。</p>
+  <p>反例：$f(t)=1$（对所有 $t$）。$\mathcal L\{1\}=1/s$，而 $\mathcal L\{1\cdot u(t-a)\}=e^{-as}/s$。两者不同，差的部分正是"$t&lt;a$ 时函数值从 $1$ 变成 $0$"这个跳变。工程上写"延迟 $\tau$ 秒"时，默认信号在延迟之前是零，所以用 $f(t-\tau)u(t-\tau)$ 是对的；但如果你在推导中把某个信号平移了却忘了乘 $u$，结论会在低频处错得很离谱。</p>
+</div>
+
+<h3>性质 5：频移（乘指数）</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathcal L\{e^{at}f(t)\}=F(s-a).</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>证明一行：$\int f e^{at}e^{-st}=\int f e^{-(s-a)t}=F(s-a)$。</p>
+
+<p>这条性质的几何含义极漂亮：<strong>在时域乘一个 $e^{at}$，等于在 $s$ 域把整个极点图向右平移 $a$。</strong>乘 $e^{-2t}$（衰减）就是把所有极点向左推 $2$；乘 $e^{+2t}$（发散）就是向右推 $2$。反过来说，一个极点 $p=\sigma+j\omega$ 对应时域里的 $e^{\sigma t}\cos\omega t$——$\sigma$ 是包络，$\omega$ 是振荡，两者由同一个复数的实部与虚部给出。</p>
+
+<p>有了频移，$\sin$ 与 $\cos$ 的变换就不用再积分了：$\cos\omega t=\operatorname{Re}(e^{j\omega t})$，而 $\mathcal L\{1\}=1/s$，所以 $e^{j\omega t}$ 的象是 $1/(s-j\omega)$，取实部就得到 $s/(s^2+\omega^2)$。第 4 节的式 (10) 与这里是同一条路。</p>
+
+<h3>性质 6：终值与初值（两个"看一眼"的定理）</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(0^+)=\lim_{s\to\infty}sF(s),\qquad
+f(\infty)=\lim_{s\to0}sF(s)\quad(\text{极点全在左半平面时}).</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>终值定理在控制里天天用：闭环的稳态误差就是 $\lim_{s\to0}sE(s)$。它的适用条件必须记住——<strong>极点必须全在左半平面</strong>。若 $sF(s)$ 在虚轴或右半平面有极点，那个极限根本不存在，此时"稳态"这个词没有意义（系统不发散就是在振荡）。工程上误用终值定理去算一个不稳定环路的"稳态误差"，是真实发生过的错误。</p>
+
+<h3>六条性质合成一张地图</h3>
+
+<table>
+  <thead><tr><th style="width:30%">时域操作</th><th style="width:32%">$s$ 域效果</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td>相加 $af+bg$</td><td>$aF+bG$</td><td>叠加原理</td></tr>
+    <tr><td>求导 $f'$</td><td>$sF-f(0)$</td><td>微分方程 $\to$ 代数方程</td></tr>
+    <tr><td>积分 $\int_0^t f$</td><td>$F/s$</td><td>积分器 = 原点极点</td></tr>
+    <tr><td>延迟 $f(t-a)u(t-a)$</td><td>$e^{-as}F$</td><td>模不变，相位 $-a\omega$</td></tr>
+    <tr><td>乘 $e^{at}$</td><td>$F(s-a)$</td><td>极点整体平移，改阻尼</td></tr>
+    <tr><td>卷积 $f*g$</td><td>$F\cdot G$</td><td>串联系统相乘（下一节）</td></tr>
+  </tbody>
+</table>
+
+<p>这张表就是"为什么工程师爱用 $s$ 域"的全部答案：<strong>时域里越难的操作（求导、卷积），在 $s$ 域里越简单（乘 $s$、乘 $F$）；而时域里最简单的操作（相乘、开方），在 $s$ 域里最难（变卷积、多值）。变换不是让一切都变简单，是让你把力气花在重要的地方。</strong></p>
+
+<h2 id="s6"><span class="num">6</span>卷积定理：分析变成代数</h2>
+
+<p>这一节是整单元的转折点。前面把"微分"变成了"乘 $s$"，但微分只描述系统自己；要描述系统<strong>对输入的响应</strong>，还需要一个把输入和系统接起来的运算。这个运算在时域里叫卷积，在 $s$ 域里叫乘法。</p>
+
+<h3>为什么是卷积</h3>
+
+<p>任何一个输入都可以切成一串窄脉冲。设 $u(t)$ 在 $\tau$ 时刻、宽度 $\mathrm d\tau$、高度 $u(\tau)$，那么这一小片对系统的影响是"冲激响应 $h$ 延迟到 $\tau$、按 $u(\tau)\mathrm d\tau$ 缩放"。所有小片叠加，并利用线性与时不变性：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y(t)=\int_0^t h(t-\tau)\,u(\tau)\,\mathrm d\tau
+=:(h*u)(t).</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>这就是<strong>卷积</strong>（convolution）。注意它的三个动作：<strong>翻转</strong>（$h(t-\tau)$ 关于 $\tau=t/2$ 翻转）、<strong>平移</strong>（把翻转后的 $h$ 推到 $t$）、<strong>相乘再积分</strong>（求重叠部分的加权面积）。它不像乘法那样"逐个对应相乘"，而是"每个时刻的输入都对之后所有时刻产生影响"——这正是动力学系统的本质。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 卷积定理 <em>CONVOLUTION THEOREM</em></div>
+  <p>设 $f,g$ 在 $t\ge0$ 上指数阶，则</p>
+  <script type="text/x-tex" data-display="1">\mathcal L\{f*g\}=F(s)\,G(s).</script>
+  <div class="proof">
+    <p>按定义展开，把积分写成二重积分：</p>
+    <script type="text/x-tex" data-display="1">\mathcal L\{f*g\}=\int_0^\infty e^{-st}\left(\int_0^t f(\tau)g(t-\tau)\,\mathrm d\tau\right)\mathrm dt.</script>
+    <p>积分区域是 $0\le\tau\le t&lt;\infty$，在 $(\tau,t)$ 平面上是一个三角形。现在换元：令 $v=t-\tau$，则 $t=\tau+v$，区域变成 $\tau\ge0$、$v\ge0$，雅可比行列式为 $1$（$\mathrm dt\,\mathrm d\tau=\mathrm dv\,\mathrm d\tau$）：</p>
+    <script type="text/x-tex" data-display="1">\int_0^\infty\!\!\int_0^\infty e^{-s(\tau+v)}f(\tau)g(v)\,\mathrm d\tau\,\mathrm dv
+    =\left(\int_0^\infty f(\tau)e^{-s\tau}\mathrm d\tau\right)\left(\int_0^\infty g(v)e^{-sv}\mathrm dv\right)
+    =F(s)G(s).</script>
+    <p>关键的一步是换序与换元：<strong>把"先卷再变换"变成"先各自变换再乘"</strong>。这一步之所以合法，是因为绝对收敛（指数阶），所以二重积分可以按任意顺序累次积分。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理的分量，怎么强调都不过分。它说：<strong>时域里最麻烦的运算（卷积），在 $s$ 域里是小学乘法。</strong>而卷积正是 LTI 系统的全部内容——所以"求系统的响应"这件事，从"解微分方程"或"做卷积积分"，变成了"两个分式相乘"。</p>
+
+<h3>三个立刻可用的推论</h3>
+
+<ul>
+  <li><strong>串联系统相乘。</strong>两个系统 $G_1$、$G_2$ 串联（前者的输出是后者的输入），总传递函数是 $G_1G_2$。证明一行：$Y=G_2(G_1U)$。这条推论是 Bode 图存在的根本原因——相乘在对数坐标里变相加，所以两个环节的 Bode 图可以<strong>逐点相加</strong>得到总的（第 11 节）。</li>
+  <li><strong>冲激响应就是传递函数。</strong>$u=\delta$ 时 $U=1$，于是 $Y=G(s)$，即 $h(t)=\mathcal L^{-1}\{G\}$。传递函数与冲激响应是同一件事的两副面孔：一个是 $s$ 域的像，一个是时域的原像。</li>
+  <li><strong>阶跃响应 = $G(s)/s$。</strong>因为阶跃的象是 $1/s$。这是工程上"看阶跃响应"最常用的那条式子——第 1 节的路线 B 用它，第 12 节的带宽也用它。</li>
+</ul>
+
+<p>再看一个具体例子，把"卷积 = 三角形"画出来。取 $u(t)$ 与 $h(t)$ 都是宽度 $1$、高度 $1$ 的方波。卷积在 $t$ 处的值是两个方波<strong>重叠部分的面积</strong>：$t\in[0,1]$ 时重叠宽度是 $t$，所以卷积 $=t$，线性上升；$t\in[1,2]$ 时重叠宽度是 $2-t$，线性下降；$t&gt;2$ 时完全不重叠，卷积 $=0$。于是两个方波卷出一个三角形，底宽 $2$、高 $1$、面积 $1$（等于两个方波面积之积）。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.15,3.0], "y":[-0.08,1.2], "w":560, "h":330, "grid":1, "legend":0,
+  "xlabel":"t",
+  "title":"卷积 (u*h)(t)：两个宽 1 高 1 的方波 → 底 2 高 1 的三角形",
+  "series":[
+    {"seg":[[0,0],[0,1]], "color":"gold", "width":2.4},
+    {"seg":[[0,1],[1,1]], "color":"gold", "width":2.4},
+    {"seg":[[1,1],[1,0]], "color":"gold", "width":2.4},
+    {"seg":[[0,0],[1,1]], "color":"indigo", "width":2.6},
+    {"seg":[[1,1],[2,0]], "color":"indigo", "width":2.6},
+    {"seg":[[2,0],[3,0]], "color":"indigo", "width":2.6},
+    {"seg":[[0,1],[2,1]], "color":"muted", "dash":1},
+    {"seg":[[1,0],[1,1]], "color":"muted", "dash":1},
+    {"text":[0.52,0.62,"斜率 1：重叠宽度 = t"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[1.55,0.55,"斜率 −1：重叠 = 2 − t"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[0.5,1.1,"u(t)：输入方波"], "color":"gold", "size":11, "anchor":"start"},
+    {"text":[2.05,0.12,"t > 2：无重叠"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[1.72,0.86,"三角形面积 = 1 × 1 = 1"], "color":"indigo", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">金色是输入方波 $u$（宽 $1$、高 $1$），靛色是卷积结果。$t=1$ 时两个方波完全重合，面积达到峰值 $1$；之后重叠部分开始减少。</p>
+    <p>在 $s$ 域里做同一件事：方波的象是 $(1-e^{-s})/s$（用积分性质或时移性质），两个方波相乘得</p>
+    <script type="text/x-tex" data-display="1">U(s)H(s)=\frac{(1-e^{-s})^2}{s^2},</script>
+    <p>它的逆变换正是这个三角形。<strong>一次卷积积分，在 $s$ 域里只是把两个分式乘起来。</strong>这就是第 6 节标题的意思：分析（积分）变成了代数（乘法）。</p>
+  </div>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：同一个对角化，做了三次</div>
+  <p>第 5 节的微分性质与第 6 节的卷积定理，表面上是一条积分公式和一个二重积分换序，但它们说的是同一件事：<strong>$e^{st}$ 是所有线性时不变算子的共同特征函数。</strong></p>
+  <p>验证一下。对求导算子：$\frac{\mathrm d}{\mathrm dt}e^{st}=s\,e^{st}$，特征值 $s$。对卷积算子（以 $h$ 为核）：</p>
+  <script type="text/x-tex" data-display="1">(h*e^{s\cdot})(t)=\int_0^t h(t-\tau)e^{s\tau}\mathrm d\tau
+  =e^{st}\int_0^t h(t-\tau)e^{-s(t-\tau)}\mathrm d\tau
+  =H(s)\,e^{st},</script>
+  <p>特征值正是 $H(s)$。所以在这组"基"上，求导是乘 $s$、卷积是乘 $H(s)$——两个算子同时变成了标量乘法，因此它们可交换、可以当成普通数来移项、约分。这就是为什么 $s$ 域里可以像解代数方程一样解微分方程：<strong>你不是在"解"它，你是在一个让它变成代数的坐标系里看它。</strong></p>
+  <p>而这件事你已经见过两次。第一次在 u08：把向量拆到特征方向上，$A$ 变成对角阵，$A^k$ 变成 $\lambda^k$。第二次在 u06：把周期函数拆到 $\sin nt$、$\cos nt$ 上，微分方程变成对每个 $n$ 独立的代数方程。现在第三次：把函数拆到不可数无穷多个 $e^{st}$ 上，微分算子变成"乘以 $s$"，卷积算子变成"乘以 $H(s)$"。</p>
+  <p><strong>三次是同一招。</strong>数学里叫"谱分解"，工程里叫"变换"，本质都是：选一组让算子只做伸缩的基，然后一切按坐标算。而"选基"这件事之所以总能成功，是因为线性算子在这些特殊方向上没有别的选择——它只能伸缩。这就是为什么一个看起来只能靠技巧的积分公式，背后站着的是一条统一的原理。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>逆变换：部分分式与极点分类</h2>
+
+<p>正变换把微分方程变成代数方程，解出 $Y(s)$ 之后，还要回到时域。理论上逆变换有公式（Bromwich 积分，沿一条竖直线做复积分，u14 会讲它的原理）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(t)=\frac{1}{2\pi j}\int_{\sigma-j\infty}^{\sigma+j\infty}F(s)e^{st}\,\mathrm ds\qquad(\sigma&gt;\sigma_c).</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>但工程上几乎不用它。因为绝大多数 $F(s)$ 是有理函数（两个多项式相除），而有理函数的逆变换可以<strong>纯代数</strong>地做完：把它拆成若干个"$1/(s-p)$ 型"的项，再查表。</p>
+
+<h3>部分分式：三种极点，三种项</h3>
+
+<p>设 $F(s)=B(s)/A(s)$，$\deg B&lt;\deg A$（否则先做多项式除法，那部分给出冲激及其导数）。把 $A$ 在复数范围内因式分解，然后按极点的类型拆项。回指 u05 的部分分式积分——这里是同一套代数，只是拆完之后不去积分，而是查表。</p>
+
+<table>
+  <thead><tr><th style="width:22%">极点类型</th><th style="width:34%">拆成的项</th><th>逆变换（时域）</th></tr></thead>
+  <tbody>
+    <tr><td>单实极点 $p$</td><td>$\dfrac{K}{s-p}$</td><td>$K e^{pt}$</td></tr>
+    <tr><td>$r$ 重实极点 $p$</td><td>$\dfrac{K_1}{s-p}+\dfrac{K_2}{(s-p)^2}+\cdots$</td><td>$\big(K_1+K_2t+\cdots\big)e^{pt}$</td></tr>
+    <tr><td>共轭对 $\sigma\pm j\omega$</td><td>$\dfrac{As+B}{(s-\sigma)^2+\omega^2}$</td><td>$e^{\sigma t}\big(A\cos\omega t+\tfrac{B+A\sigma}{\omega}\sin\omega t\big)$</td></tr>
+  </tbody>
+</table>
+
+<p>表中每一行的含义都一样：<strong>一个极点贡献一个时域模式</strong>：$e^{pt}$。极点的实部决定这个模式衰减还是增长，虚部决定它振荡的频率，重数决定它是否带 $t$ 的幂（多项式乘指数，比纯指数"慢半拍"地衰减）。所以"部分分式"不是计算技巧，是<strong>把一个系统分解成若干个互不干扰的基本运动</strong>——和 u08 的对角化是同一件事。</p>
+
+<h3>例 1：两个单实极点</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(s)=\frac{s+3}{(s+1)(s+2)}=\frac{K_1}{s+1}+\frac{K_2}{s+2}.</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>求 $K_1$ 的快捷办法是"<strong>盖住法</strong>"：两边乘 $(s+1)$ 后令 $s=-1$，右边只剩 $K_1$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">K_1=\left.\frac{s+3}{s+2}\right|_{s=-1}=\frac{2}{1}=2,\qquad
+K_2=\left.\frac{s+3}{s+1}\right|_{s=-2}=\frac{1}{-1}=-1.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>于是 $f(t)=2e^{-t}-e^{-2t}$。验算 $t=0$：$2-1=1$，而 $F(s)\to1$（$s\to\infty$）意味着 $f(0^+)=1$，一致（初值定理）。再看 $t=1$：$2e^{-1}-e^{-2}=0.7358-0.1353=0.6004$，与直接数值积分的结果一致。</p>
+
+<h3>例 2：共轭复极点，也是最有用的一个</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(s)=\frac{1}{s^2+2s+5}=\frac{1}{(s+1)^2+2^2}.</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>分母的根是 $-1\pm2j$。把表里 $\sin$ 那一行的式子反过来用：$\mathcal L\{e^{-t}\sin2t\}=2/\big((s+1)^2+4\big)$，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(t)=\tfrac12 e^{-t}\sin 2t.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>三个读数一次得到：衰减率 $1$（$\operatorname{Re}p$）、振荡角频率 $2$（$\operatorname{Im}p$）、"半衰期" $\ln2/1=0.693\ \text{s}$。如果这是某个闭环的冲激响应，你现在已经知道它<strong>会振、振 0.318 Hz、0.69 秒幅度减半</strong>——不用解任何微分方程。</p>
+
+<h3>例 3：阶跃响应，工程上最常做的一次</h3>
+
+<p>对第 1 节的悬架，$Y(s)=G(s)\cdot\frac{0.01}{s}$。做部分分式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{4.5s+56.25}{s\big(s^2+4.5s+56.25\big)}
+=\frac{1}{s}-\frac{s}{s^2+4.5s+56.25}.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>右边第二项配成 $(s+2.25)^2+7.1545^2$ 的形状，用 $\cos$ 与 $\sin$ 两行查表，合并后正是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y(t)=1-e^{-2.25t}\Big(\cos7.1545t-\frac{2.25}{7.1545}\sin7.1545t\Big).</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>和第 1 节路线 A 完全一样，但这里<strong>没有解初值、没有判断冲激</strong>。$0.3145=2.25/7.1545$ 这个系数不是凑出来的，它就是 $\sigma/\omega_d$，也就是阻尼比与虚部的商 $\zeta/\sqrt{1-\zeta^2}=0.3/0.9539$。这个比值会在第 9 节再次出现，它是"极点几何"的一部分。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>这个系数 $K$ 就是"留数"</div>
+  <p>盖住法算出的 $K_1=\lim_{s\to-1}(s+1)F(s)$，在复分析里叫 $F$ 在极点 $s=-1$ 处的<strong>留数</strong>（residue）。u14 会证明：逆变换可以写成"绕所有极点走一圈再求和"，而每一项的系数正是留数。</p>
+  <p>所以"部分分式"和"留数定理"是同一件事的初等版本与高级版本。现在你只需要记住：<strong>极点是位置，留数是振幅</strong>。位置决定"以什么方式动"，振幅决定"动多大"——后者由输入的进入方式（分子）决定。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>传递函数：从状态空间到 $G(s)$</h2>
+
+<p>现在把"系统"本身装进 $s$ 域。做法极简单：把所有初值设为零，输出与输入的象函数之比。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 传递函数 <em>TRANSFER FUNCTION</em></div>
+  <p>对线性时不变系统，在零初值下定义</p>
+  <script type="text/x-tex" data-display="1">G(s)=\frac{Y(s)}{U(s)}.</script>
+  <p>若系统由微分方程 $a_ny^{(n)}+\cdots+a_0y=b_mu^{(m)}+\cdots+b_0u$ 描述，两边取变换（零初值）得</p>
+  <script type="text/x-tex" data-display="1">G(s)=\frac{b_ms^m+\cdots+b_1s+b_0}{a_ns^n+\cdots+a_1s+a_0}=\frac{B(s)}{A(s)}.</script>
+  <p>$A(s)=0$ 的根叫<strong>极点</strong>，$B(s)=0$ 的根叫<strong>零点</strong>。$G$ 是一个有理函数，完全由这两组数决定（差一个常数增益）。</p>
+</div>
+
+<p>注意"零初值"这个前提不是偷懒：传递函数描述的是<strong>系统本身</strong>，不是某一次具体的运行。初值属于"这一次运行的状态"，极点与零点属于"这台系统的结构"。把两者分开，才有可能比较两台不同的车。</p>
+
+<h3>从状态空间算：$C(sI-A)^{-1}B+D$</h3>
+
+<p>车辆控制里的模型大多写成状态空间（u12）：$\dot{\mathbf x}=A\mathbf x+Bu$，$y=C\mathbf x+Du$。取拉普拉斯变换，用微分性质（初值为零）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">sX=AX+BU\ \implies\ (sI-A)X=BU\ \implies\ X=(sI-A)^{-1}BU,</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>再代入输出方程：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G(s)=C(sI-A)^{-1}B+D.</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>这个公式值得逐项读一遍。$(sI-A)^{-1}$ 是矩阵求逆（u08 第 7 节），而</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(sI-A)^{-1}=\frac{\operatorname{adj}(sI-A)}{\det(sI-A)},</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>分母 $\det(sI-A)$ <strong>正是 $A$ 的特征多项式</strong>（u08 第 3 节的 $p(\lambda)=\det(A-\lambda I)$，只差一个符号约定）。于是得到一个改变视角的结论：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>极点就是特征值</div>
+  <p>传递函数的极点 $=$ 状态矩阵 $A$ 的特征值。u08 里"看特征值判断稳定性"与这一单元"看极点判断稳定性"，是同一件事的两种说法。</p>
+  <p>区别只在<strong>看得到多少</strong>：$\det(sI-A)$ 给出全部 $n$ 个特征值，而 $G(s)$ 可能因为零极点相消而"看不见"其中某些（这叫不可控或不可观测模态）。所以严格地说，极点只是特征值的一部分；极点全在左半平面是稳定的必要线索，而特征值全在左半平面才是充要条件。这个区别在工程上会咬人（见本节末尾的警告）。</p>
+</div>
+
+<h3>把悬架算一遍</h3>
+
+<p>取状态 $\mathbf x=(x_1,x_2)$，其中 $x_1=x-y$ 是<strong>悬架行程</strong>（车身相对车轮的位移），$x_2=\dot x$ 是车身速度。输入取路面速度 $u=\dot y$。由第 1 节的方程：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot x_1=x_2-u,\qquad
+\dot x_2=-\frac{k}{m}x_1-\frac{c}{m}x_2+\frac{c}{m}u,</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>写成矩阵，$m=320$、$k=18000$、$c=1440$，故 $k/m=56.25$、$c/m=4.5$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\begin{bmatrix}0 & 1\\ -56.25 & -4.5\end{bmatrix},\quad
+B=\begin{bmatrix}-1\\ 4.5\end{bmatrix},\quad
+C=\begin{bmatrix}0 & 1\end{bmatrix},\quad D=0.</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>输出取 $x_2=\dot x$（车身速度），输入取 $\dot y$（路面速度）。现在算 $(sI-A)^{-1}$。对 $2\times2$ 矩阵，用 u08 的公式：交换对角元、非对角元变号、除以行列式。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">sI-A=\begin{bmatrix}s & -1\\ 56.25 & s+4.5\end{bmatrix},\qquad
+\det(sI-A)=s(s+4.5)+56.25=s^2+4.5s+56.25,</script>
+<span class="tag">(29)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(sI-A)^{-1}=\frac{1}{s^2+4.5s+56.25}
+\begin{bmatrix}s+4.5 & 1\\ -56.25 & s\end{bmatrix}.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>先算 $(sI-A)^{-1}B$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(sI-A)^{-1}B=\frac{1}{\det}\begin{bmatrix}(s+4.5)(-1)+1\cdot4.5\\ -56.25(-1)+s\cdot4.5\end{bmatrix}
+=\frac{1}{\det}\begin{bmatrix}-s\\ 4.5s+56.25\end{bmatrix}.</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>再用 $C=[0\ \ 1]$ 取出第二行：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G(s)=\frac{4.5s+56.25}{s^2+4.5s+56.25}.</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>与第 1 节直接相除得到的完全一致。这不是巧合：两条路算的是同一个 $G$，一条走"消去中间变量"，一条走"矩阵求逆"。用 Python 抽查四个频率，两条路的差在 $10^{-17}$ 量级（浮点误差），完全吻合。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>一个我自己踩过的坑，值得你也踩一次</div>
+  <p>写 $\dot x_2$ 那一行时，很容易顺手写成 $\dot x_2=-\frac{k}{m}x_1-\frac{c}{m}x_2$，把阻尼项里的 $\dot y$ 漏掉。这样得到的 $B=(-1,0)^\top$，算出来的传递函数是</p>
+  <script type="text/x-tex" data-display="1">G_{\text{错}}(s)=\frac{56.25}{s^2+4.5s+56.25},</script>
+  <p>它看起来"也对"——同样二阶、同样极点、同样的固有频率与阻尼比；连低频增益都是 $56.25/56.25=1$，也对。真正露馅的地方在<strong>高频</strong>：正确的高频衰减是 $4.5/\omega$（$-20\ \text{dB/dec}$，因为分子分母同阶），而错误版本的衰减是 $56.25/\omega^2$（$-40\ \text{dB/dec}$）。物理上，$G$ 描述的是"路面速度到车身速度"，高频时车身应该跟不上路面（几乎不动），但<b>通过阻尼器仍然直接感受到路面速度</b>，所以是 $-20\ \text{dB/dec}$ 而不是 $-40$。</p>
+  <p><strong>教训：极点只由 $A$ 决定，零点与增益由 $B$、$C$、$D$ 决定。</strong>极点对了不代表传递函数对了。检查一个 $G(s)$ 的正确性，至少要验三个地方：低频增益、高频衰减阶数、直流极点/零点位置。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>零极点相消：看不见不等于不存在</div>
+  <p>$G(s)$ 是"从输入 $u$ 到输出 $y$"的传递函数。如果 $G$ 的分子分母有公因式 $(s-p)$，约分之后 $p$ 就不再是极点——但这只说明<strong>$p$ 这个模态在"$u$ 到 $y$"这条路上看不见</strong>，不说明它在系统内部不存在。它可能仍然被别的输入激励，在别的状态变量上发散。</p>
+  <p>工程上典型的错误是"用一个控制器零点去抵消对象的不稳定极点"，然后根据约分后的 $G$ 判断稳定。正确做法是检查<strong>内部稳定性</strong>：从输入到<em>每一个</em>状态变量都要稳定，而不只是到 $y$。u08 里"特征值才是稳定性判据"这句话，在 $G(s)$ 的极点与 $A$ 的特征值不一致时，就是那个更严格的判据——<strong>极点全在左半平面是必要线索，全部特征值在左半平面才是充要条件</strong>。</p>
+  <p>还有一类更隐蔽：数字实现里两个几乎相等的极点与零点会因舍入而"抵消不干净"，留下一个极靠近虚轴的慢模态。它在仿真里看不出来，到实车上变成常驻的缓慢摆动。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>极点：一个复数，三件事</h2>
+
+<p>现在到本单元最核心的一张图。先把它说清楚，再证明它。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-8,4], "y":[-8,8], "w":540, "h":500, "grid":1, "legend":0,
+  "xlabel":"Re s", "ylabel":"Im s",
+  "title":"极点地图：左半平面稳定，右半平面发散",
+  "series":[
+    {"rect":[-8,-8,0,8], "color":"green", "opacity":0.09},
+    {"seg":[[0,-8],[0,8]], "color":"ink", "width":1.5, "dash":1},
+    {"seg":[[-8,0],[4,0]], "color":"muted", "width":1.2},
+    {"seg":[[0,0],[-4,6.93]], "color":"muted", "dash":1},
+    {"seg":[[-2.25,7.1545],[0,7.1545]], "color":"crimson", "dash":1, "width":1},
+    {"seg":[[-2.25,0],[-2.25,7.1545]], "color":"crimson", "dash":1, "width":1},
+    {"points":[[-2.25,7.1545],[-2.25,-7.1545]], "mark":"x", "color":"crimson", "size":6},
+    {"points":[[-5,0]], "mark":"x", "color":"indigo", "size":6},
+    {"points":[[0,3],[0,-3]], "mark":"x", "color":"gold", "size":6},
+    {"points":[[1.2,3],[1.2,-3]], "mark":"x", "color":"violet", "size":6},
+    {"text":[-1.15,7.6,"2.25"], "color":"crimson", "size":10},
+    {"text":[-2.55,3.6,"7.15"], "color":"crimson", "size":10, "anchor":"end"},
+    {"text":[1.35,4.4,"右半平面：发散"], "color":"violet", "size":10.5, "anchor":"start"},
+    {"text":[0.28,2.25,"虚轴：等幅振荡"], "color":"gold", "size":10.5, "anchor":"start"},
+    {"text":[-4.0,-5.5,"悬架：−2.25 ± 7.15j（ζ = 0.3）"], "color":"crimson", "size":10.5, "anchor":"middle"},
+    {"text":[-5.0,-0.55,"两个负实极点：过阻尼"], "color":"indigo", "size":10.5, "anchor":"middle"},
+    {"text":[-6.6,6.2,"左半平面 = 稳定"], "color":"green", "size":11, "anchor":"start"},
+    {"text":[-3.3,5.2,"ζ = 0.5 等阻尼线"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-7.7,-7.4,"横轴：衰减率　纵轴：振荡频率"], "color":"muted", "size":10, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">每一个叉是一个极点。绿色区域是左半平面（稳定）；虚轴上的极点给出等幅振荡；右边那个给出指数发散。</p>
+    <p>红色的两个叉是第 1 节的悬架：$-2.25\pm7.1545j$。它到虚轴的距离是 $2.25$（衰减快慢），到实轴的距离是 $7.1545$（振荡快慢），到原点的距离是 $7.5$（固有频率）。</p>
+    <p>灰色虚线是从原点出发的一条射线，射线上所有极点的阻尼比都相同（这里 $\cos$ 夹角 $=0.5$，即 $\zeta=0.5$）。<strong>阻尼比不是"一个坐标"，是"一个方向"</strong>——沿同一条射线移动，$\zeta$ 不变，只有固有频率变。</p>
+  </div>
+</div>
+
+<h3>为什么一个复数能说清三件事</h3>
+
+<p>取一个极点 $p=\sigma+j\omega_d$。它对应的时域模式是 $e^{pt}$，而由欧拉公式（u06）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">e^{pt}=e^{(\sigma+j\omega_d)t}=e^{\sigma t}\big(\cos\omega_dt+j\sin\omega_dt\big).</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>取实部就是物理响应：<strong>$e^{\sigma t}$ 是包络，$\cos\omega_d t$ 是振荡</strong>。所以立刻有：</p>
+
+<ul>
+  <li>$\sigma&lt;0$：包络衰减，稳定；$\sigma&gt;0$：包络增长，发散；$\sigma=0$：包络恒定，等幅振荡。<strong>实部的符号就是稳定性。</strong></li>
+  <li>$|\omega_d|$ 是衰减振荡的角频率（弧度每秒）。<strong>虚部的大小就是振荡快慢。</strong></li>
+  <li>$\sigma$ 的绝对值是衰减速率，时间常数 $\tau=1/|\sigma|$，半衰期 $\ln2/|\sigma|$。</li>
+</ul>
+
+<p>而"固有频率"与"阻尼比"这两个工程参数，是从同一个点<strong>换一种量法</strong>得到的。标准二阶系统的分母是 $s^2+2\zeta\omega_ns+\omega_n^2$，求根公式给出</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p_{1,2}=-\zeta\omega_n\pm j\,\omega_n\sqrt{1-\zeta^2}
+\quad\implies\quad
+\omega_n=|p|=\sqrt{\sigma^2+\omega_d^2},\qquad
+\zeta=\frac{-\sigma}{|p|}=\cos\theta,</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>其中 $\theta$ 是极点到原点的连线与<strong>负实轴</strong>的夹角。把这四个读数画在同一张图上，就是刚才那张图的读法：</p>
+
+<table>
+  <thead><tr><th style="width:28%">几何量</th><th style="width:28%">代数表达</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td>到虚轴的距离</td><td>$|\sigma|$</td><td>衰减速率 $1/\tau$；决定"多久停"</td></tr>
+    <tr><td>到实轴的距离</td><td>$|\omega_d|$</td><td>阻尼振荡频率；决定"振多快"</td></tr>
+    <tr><td>到原点的距离</td><td>$\sqrt{\sigma^2+\omega_d^2}$</td><td>固有频率 $\omega_n$；决定"转折频率"</td></tr>
+    <tr><td>与负实轴的夹角</td><td>$\arccos\zeta$</td><td>阻尼比；决定"超调多少"</td></tr>
+  </tbody>
+</table>
+
+<p>第 1 节的悬架：$\sigma=-2.25$，$\omega_d=7.1545$，于是 $\omega_n=\sqrt{2.25^2+7.1545^2}=7.5$，$\zeta=2.25/7.5=0.3$。三个数字一次读出，且与 $k,m,c$ 算出来的完全一致（这是必然的，因为极点就是特征方程的根）。</p>
+
+<h3>同样的极点，不同的命运</h3>
+
+<p>下面这张图把"极点位置"和"时域长相"直接对上。三条稳定曲线（$\zeta=0.2$、$0.45$、$1.0$）都对应 $\omega_n=2$，另加一条虚轴上的临界情形（$\zeta=0$）作对照。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,10.7], "y":[-0.3,2.2], "w":600, "h":350, "grid":1,
+  "xlabel":"t（秒）",
+  "title":"同样 ωn = 2，四种极点位置 → 四种命运",
+  "series":[
+    {"fn":"1-exp(-0.4x)*(cos(1.9596x)+0.2041*sin(1.9596x))", "color":"gold", "label":"ζ=0.2"},
+    {"fn":"1-exp(-0.9x)*(cos(1.7866x)+0.5038*sin(1.7866x))", "color":"teal", "label":"ζ=0.45"},
+    {"fn":"1-exp(-2x)*(1+2x)", "color":"indigo", "label":"ζ=1 临界"},
+    {"fn":"1-cos(2x)", "color":"crimson", "dash":1, "label":"ζ=0 虚轴"},
+    {"seg":[[0,1],[10,1]], "color":"muted", "dash":1, "width":1},
+    {"text":[7.9,1.12,"稳态 1"], "color":"muted", "size":10.5, "anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">金色（$\zeta=0.2$）超调约 $53\%$，振五下才停；青色（$\zeta=0.45$）超调约 $17\%$，振两三下；靛色（$\zeta=1$）不振荡，慢慢爬上去；红色（虚轴）永远不以 $1$ 为极限，一直在 $0$ 与 $2$ 之间来回。</p>
+    <p>四个系统的 $\omega_n$ 完全相同，所以它们"爬升的总速度"看起来相近；但<strong>极点越靠近虚轴，振得越凶、停得越慢</strong>。这正是"稳定裕度"这个词的几何来源：极点到虚轴的距离，就是"离不稳定还有多远"。</p>
+    <p>注意靛色那条（临界阻尼）其实是<strong>最快的不振荡响应</strong>：$\zeta$ 再大（过阻尼）反而更慢。工程上常取 $\zeta\approx0.7$ 作为"快且几乎不过冲"的折中。</p>
+  </div>
+</div>
+
+<h3>零点的作用：它不决定命运，但决定"怎么走"</h3>
+
+<p>极点决定系统<strong>能不能停、怎么振</strong>，零点不改变这些。零点改变的是<strong>各模式的分量比例</strong>——也就是"每一步走得多急"。同一个极点集，零点放得不同，阶跃响应的形状可以完全不同：零点靠近极点会削弱那个模式的幅值（部分分式里的留数变小），零点在右半平面会让响应<strong>先朝反方向动一下</strong>再回头（非最小相位）。</p>
+
+<p>悬架的零点在 $s=-k/c=-12.5$。它离极点（模 $7.5$）不算太远，所以它对响应的形状影响明显：它让高频段只以 $-20\ \text{dB/dec}$ 下降，也让车身位移的阶跃响应在 $t=0^+$ 处的斜率不为零（$\dot x(0^+)=\frac{c}{m}\Delta y=4.5\times0.01=0.045\ \text{m/s}$）。这两个现象在物理上是同一件事：阻尼器把路面的<strong>速度</strong>直接"抓"到了车身上。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：一个点，四种量法，四个工程指标</div>
+  <p>同一个复数 $p=-2.25+7.1545j$。量它到虚轴的距离，得到衰减时间常数 $0.444\ \text{s}$；量它到实轴的距离，得到振荡频率 $1.139\ \text{Hz}$；量它到原点的距离，得到固有频率 $1.194\ \text{Hz}$；量它与负实轴的夹角余弦，得到阻尼比 $0.3$，进而得到超调 $45\%$。</p>
+  <p>四个问题——"稳不稳""多久停""振多快""超多少"——本来是四个不同的工程问题，各自要写方程、查表、做实验才能回答。现在它们是<strong>同一个点的四种量法</strong>。这不是比喻：距离、角度、模长都是初等的几何操作，而四个工程指标就是它们。数学把四个问题压成了一个点。</p>
+  <p>更深的一层：这个点同时出现在三张完全不同的图里。在 $s$ 平面上它是极点；在 Bode 图上它是转折频率与相位下降的陡度（$|p|$ 定转折位置，$\zeta$ 定峰高与陡度）；在时域里它是 $e^{\sigma t}\cos\omega_dt$ 的两个参数。三张图、三种语言，说的是同一个复数。而 u08 里它叫特征值——那时你还不知道它会长成一条曲线。</p>
+  <p>最后还有一层"为什么必须是这样"。极点是分母的根，分母来自 $\det(sI-A)$，而 $\det(sI-A)=0$ 的意思是"$sI-A$ 不可逆"。所以极点就是那些让系统<strong>在没有任何输入时也能有非零解</strong>的 $s$——那是系统的"自由振动"频率，是它自己想怎么动。一个系统只能按自己的自由振动方式动；输入能做的只是选择激发哪些、激发多少。这就是为什么"系统的全部性格在极点里"，而零点只决定"激发的方式"。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>频率响应：把 $s$ 换成 $j\omega$</h2>
+
+<p>现在把 $s$ 限制在虚轴上：$s=j\omega$。这一步有物理含义，也有数学前提。</p>
+
+<p><strong>物理含义：</strong>输入一个正弦，系统稳定后输出还是同频正弦，只是幅值被乘了一个数、相位被加了一个角。这两个数就是 $G(j\omega)$ 的模与辐角。</p>
+
+<p><strong>数学前提：</strong>$G(j\omega)$ 必须在 $\omega$ 处有定义，即 $j\omega$ 不能在极点处，而且要在收敛域内。由第 3 节，这等价于"系统稳定"。<strong>不稳定系统没有频率响应</strong>——你给它一个正弦，输出会发散，根本不存在"稳态"。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 正弦稳态 <em>SINUSOIDAL STEADY STATE</em></div>
+  <p>设 $G$ 的极点全在左半平面，输入 $u(t)=A\sin\omega t$（$t$ 从 $-\infty$ 开始），则稳态输出</p>
+  <script type="text/x-tex" data-display="1">y_{ss}(t)=A\,|G(j\omega)|\,\sin\big(\omega t+\angle G(j\omega)\big).</script>
+  <div class="proof">
+    <p>把正弦写成复指数的虚部：$u(t)=\operatorname{Im}\big(Ae^{j\omega t}\big)$。而 $e^{j\omega t}$ 是 LTI 算子的特征函数（第 6 节），特征值是 $G(j\omega)$：</p>
+    <script type="text/x-tex" data-display="1">(h*e^{j\omega\cdot})(t)=\int_0^\infty h(\tau)e^{j\omega(t-\tau)}\mathrm d\tau
+    =e^{j\omega t}\int_0^\infty h(\tau)e^{-j\omega\tau}\mathrm d\tau
+    =G(j\omega)\,e^{j\omega t}.</script>
+    <p>由线性，对 $Ae^{j\omega t}$ 的响应是 $A\,G(j\omega)e^{j\omega t}$。把 $G(j\omega)$ 写成极坐标 $G=|G|e^{j\phi}$，则响应为 $A|G|e^{j(\omega t+\phi)}$，取虚部得 $A|G|\sin(\omega t+\phi)$。$\blacksquare$</p>
+    <p>请盯住最后一步：<strong>相位是加在角度上的，幅值是乘在系数上的</strong>。所以"相位滞后"这件事，在时域里的意思就是"这条正弦被往后推了一段时间"。$\phi=-45^\circ$ 在 $1\ \text{Hz}$ 上等于延迟 $0.125\ \text{s}$，在 $10\ \text{Hz}$ 上等于延迟 $0.0125\ \text{s}$——<em>同一个相位角，延迟量随频率变化</em>。这是第 13 节"延迟吃掉相位裕度"那句话的算术基础。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理是"频域方法"的合法性来源：<strong>只要系统稳定，它对正弦的响应就完全由 $G(j\omega)$ 描述</strong>。于是"扫频"（给一系列频率的正弦，记录幅值比与相位差）就能测出 $G(j\omega)$，进而反推极点。工程上的频率响应测试、阻抗分析仪、振动台扫频，做的都是这件事。</p>
+
+<h3>一阶系统：一个数就能说完</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G(s)=\frac{1}{1+\tau s}
+\quad\implies\quad
+|G(j\omega)|=\frac{1}{\sqrt{1+(\omega\tau)^2}},\qquad
+\angle G(j\omega)=-\arctan(\omega\tau).</script>
+<span class="tag">(35)</span>
+</div>
+
+<p>三个频段，三种行为：</p>
+
+<ul>
+  <li>$\omega\ll1/\tau$：$|G|\approx1$（$0\ \text{dB}$），相位 $\approx0$。输入被原样通过。</li>
+  <li>$\omega=1/\tau$：$|G|=1/\sqrt2$（$-3.01\ \text{dB}$），相位 $=-45^\circ$。这个频率叫<strong>转折频率</strong>或<strong>截止频率</strong>，记作 $\omega_c=1/\tau$。</li>
+  <li>$\omega\gg1/\tau$：$|G|\approx1/(\omega\tau)$，每十倍频下降 $20\ \text{dB}$（$-20\ \text{dB/dec}$）；相位趋于 $-90^\circ$。</li>
+</ul>
+
+<p>注意相位永远不到 $-90^\circ$：一阶系统最多滞后四分之一周期。这个"最多 $90^\circ$"的限制，会在第 13 节变成"一阶环节不可能自己把闭环搞不稳定"的理由——要振荡，至少得有两个储能元件。</p>
+
+<h3>二阶系统：两个数，一个峰</h3>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G(s)=\frac{\omega_n^2}{s^2+2\zeta\omega_ns+\omega_n^2},
+\qquad
+|G(j\omega)|=\frac{1}{\sqrt{(1-r^2)^2+(2\zeta r)^2}},\quad r=\frac{\omega}{\omega_n}.</script>
+<span class="tag">(36)</span>
+</div>
+
+<p>相位是 $-\arctan\dfrac{2\zeta r}{1-r^2}$（要用四象限的 $\operatorname{atan2}$，否则在 $r&gt;1$ 时会差 $180^\circ$）。$r=1$ 处相位恰好 $-90^\circ$，与 $\zeta$ 无关——这是二阶系统的一个漂亮性质：<strong>不管阻尼多大，固有频率处的相位永远是 $-90^\circ$</strong>。</p>
+
+<p>幅频在 $\zeta&lt;1/\sqrt2\approx0.707$ 时会出现<strong>谐振峰</strong>。对 $r$ 求导令其为零，得 $r^2=1-2\zeta^2$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_r=\omega_n\sqrt{1-2\zeta^2},\qquad
+M_r=|G(j\omega_r)|=\frac{1}{2\zeta\sqrt{1-\zeta^2}}.</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>$\zeta=0.3$ 时 $M_r=1.747$，即 $+4.85\ \text{dB}$，出现在 $0.9055\,\omega_n$ 处。而 $\zeta=0.707$ 时 $M_r=1$（$0\ \text{dB}$），峰刚好消失——这就是为什么"巴特沃斯"（Butterworth）滤波器取 $\zeta=1/\sqrt2$：它在通带内最平。</p>
+
+<p>带宽也有闭式解。令 $|G|=1/\sqrt2$ 解 $r$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_b=\omega_n\sqrt{(1-2\zeta^2)+\sqrt{(1-2\zeta^2)^2+1}}.</script>
+<span class="tag">(38)</span>
+</div>
+
+<p>$\zeta=0.3$ 时 $\omega_b=1.454\,\omega_n$；$\zeta=0.707$ 时 $\omega_b=\omega_n$；$\zeta=1$ 时 $\omega_b=0.644\,\omega_n$。注意最后一行：<strong>过阻尼系统的带宽比固有频率还低</strong>——它"慢"，所以能通过的频率范围更窄。这是一条容易被忽略的对应关系：阻尼不只影响超调，也影响速度。</p>
+
+<h2 id="s11"><span class="num">11</span>Bode 图：两把尺子上的形状</h2>
+
+<p>把 $G(j\omega)$ 画出来，有两种画法：极坐标（Nyquist 图）和直角坐标（Bode 图）。工程上九成时间看的是 Bode 图，原因只有两条。</p>
+
+<p><strong>第一，它把乘法变成加法。</strong>由卷积定理，串联系统相乘：$G=G_1G_2$。取对数：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">20\log_{10}|G|=20\log_{10}|G_1|+20\log_{10}|G_2|,
+\qquad
+\angle G=\angle G_1+\angle G_2.</script>
+<span class="tag">(39)</span>
+</div>
+
+<p>于是"两个环节串联"在 Bode 图上就是<strong>两条曲线逐点相加</strong>。这条性质让手算成为可能：一个十阶系统可以拆成十个一阶/二阶环节，每个环节的曲线都是标准形状，加起来就是总的。分贝（decibel）之所以统治了频域，就是因为它是"乘法变加法"的那个对数。</p>
+
+<p><strong>第二，它把宽频段压进一张纸。</strong>横轴取 $\log_{10}\omega$，于是 "每十倍频" 变成等长的区间。而线性系统的一个极点在幅频上恰好贡献一个固定的斜率 $-20\ \text{dB/dec}$——在对数横轴上，这是一条<strong>直线</strong>。整个 Bode 图因此变成一张"折线图"：每遇到一个极点，折线向下折一次 $-20\ \text{dB/dec}$；每遇到一个零点，向上折一次。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.12,2.06], "y":[-64,16], "w":600, "h":380, "grid":0, "axis":0,
+  "pad":{"l":46,"r":16,"t":28,"b":40},
+  "title":"幅频：一阶 −20 dB/dec；二阶 ζ=0.3 带 +4.85 dB 谐振峰（横轴 log10 ω）",
+  "series":[
+    {"seg":[[-1,-64],[-1,16]], "color":"#e0d8c8", "width":1},
+    {"seg":[[0,-64],[0,16]], "color":"#e0d8c8", "width":1},
+    {"seg":[[1,-64],[1,16]], "color":"#e0d8c8", "width":1},
+    {"seg":[[2,-64],[2,16]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,-20],[2.06,-20]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,-40],[2.06,-40]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,-60],[2.06,-60]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,0],[2.06,0]], "color":"#b9b0a0", "width":1.2},
+    {"seg":[[-1,0],[0,0]], "color":"muted", "dash":1, "width":1.2},
+    {"seg":[[0,0],[2,-40]], "color":"muted", "dash":1, "width":1.2},
+    {"fn":"-10*ln(1+10^(2x))/ln(10)", "color":"indigo", "width":2.4},
+    {"fn":"-10*ln((1-10^(2x))^2+(0.6*10^x)^2)/ln(10)", "color":"crimson", "width":2.4},
+    {"text":[-1,-61.5,"0.1"], "color":"muted", "size":10.5},
+    {"text":[0,-61.5,"1"], "color":"muted", "size":10.5},
+    {"text":[1,-61.5,"10"], "color":"muted", "size":10.5},
+    {"text":[1.92,-61.5,"100 rad/s"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-1.1,2.5,"0"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-1.1,-17.5,"−20"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-1.1,-37.5,"−40"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-1.1,-57.5,"−60"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-0.95,-3.2,"一阶 1/(1+s)"], "color":"indigo", "size":10.5, "anchor":"start"},
+    {"text":[-0.95,-13,"二阶 ζ=0.3"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"points":[[0,-3.01]], "mark":"dot", "color":"indigo", "size":3.6},
+    {"points":[[-0.043,4.85]], "mark":"dot", "color":"crimson", "size":3.6},
+    {"text":[-0.08,-5,"−3 dB @ ω=1"], "color":"indigo", "size":10, "anchor":"end"},
+    {"text":[0.26,11.5,"谐振峰 +4.85 dB"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[1.02,-8,"−20 dB/dec"], "color":"muted", "size":10, "anchor":"start"},
+    {"text":[1.18,-47,"−40 dB/dec"], "color":"crimson", "size":10, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是 $\log_{10}\omega$，所以"每十倍频"在图上等长。靛色一阶曲线在 $\omega=1$ 处经过 $-3\ \text{dB}$，之后以 $-20\ \text{dB/dec}$ 下降；红色二阶曲线在 $\omega=1$ 附近隆起一个 $+4.85\ \text{dB}$ 的峰，之后以 $-40\ \text{dB/dec}$ 下降。</p>
+    <p>灰度虚线是渐近线：工程上先画渐近线（折线），再在转折频率附近修正。一阶在转折点比渐近线低 $3\ \text{dB}$；二阶在 $\omega_n$ 处是 $1/(2\zeta)=1.667$（$+4.44\ \text{dB}$），而峰值略高一点（$+4.85\ \text{dB}$），出现在稍低于 $\omega_n$ 的地方。</p>
+    <p><strong>一眼能看出的三件事：</strong>转折频率在哪（$|p|$）、过了转折掉多快（极点数）、有没有峰（$\zeta$）。这三件事正好是第 9 节那张表的三个读数。</p>
+  </div>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.12,2.06], "y":[-200,12], "w":600, "h":340, "grid":0, "axis":0,
+  "pad":{"l":46,"r":16,"t":28,"b":40},
+  "title":"相频：一阶最多 −90°；二阶 ζ=0.3 最多 −180°（横轴 log10 ω）",
+  "series":[
+    {"seg":[[-1,-200],[-1,12]], "color":"#e0d8c8", "width":1},
+    {"seg":[[0,-200],[0,12]], "color":"#e0d8c8", "width":1},
+    {"seg":[[1,-200],[1,12]], "color":"#e0d8c8", "width":1},
+    {"seg":[[2,-200],[2,12]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,-45],[2.06,-45]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,-135],[2.06,-135]], "color":"#e0d8c8", "width":1},
+    {"seg":[[-1.12,-90],[2.06,-90]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[-1.12,-180],[2.06,-180]], "color":"muted", "dash":1, "width":1},
+    {"fn":"-atan(10^x)*180/pi", "color":"indigo", "width":2.4},
+    {"fn":"-atan2(0.6*10^x,1-10^(2x))*180/pi", "color":"crimson", "width":2.4},
+    {"text":[-1,-193,"0.1"], "color":"muted", "size":10.5},
+    {"text":[0,-193,"1"], "color":"muted", "size":10.5},
+    {"text":[1,-193,"10"], "color":"muted", "size":10.5},
+    {"text":[1.92,-193,"100 rad/s"], "color":"muted", "size":10.5, "anchor":"end"},
+    {"text":[-1.06,-41,"−45°"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-1.06,-86,"−90°"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-1.06,-176,"−180°"], "color":"muted", "size":10, "anchor":"end"},
+    {"text":[-0.95,-20,"一阶"], "color":"indigo", "size":10.5, "anchor":"start"},
+    {"text":[-0.95,-104,"二阶 ζ=0.3"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[0.1,-38,"−45° @ ω=1"], "color":"indigo", "size":10, "anchor":"start"},
+    {"text":[0.12,-104,"−90° @ ω=1"], "color":"crimson", "size":10, "anchor":"start"},
+    {"text":[1.1,-166,"ζ 越小，过渡越陡"], "color":"muted", "size":10, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">两条曲线在 $\omega=1$（各自的转折/固有频率）处分别经过 $-45^\circ$ 与 $-90^\circ$，这是可以死记的两个点。</p>
+    <p>注意二阶那条在 $\omega=1$ 附近<strong>掉得非常陡</strong>：$\zeta$ 越小，从 $0^\circ$ 到 $-180^\circ$ 的过渡越集中在 $\omega_n$ 附近。工程上这很危险——相位快速下降意味着"再高一点频率就 $-180^\circ$ 了"，闭环很容易在那里失去稳定裕度。</p>
+    <p>一阶那条则是"温和"的：从 $0$ 到 $-90^\circ$ 铺开了两个十倍频，永远不给 $-180^\circ$。所以单个一阶环节永远不会把负反馈变成正反馈。</p>
+  </div>
+</div>
+
+<p>下面是这张图的"读法表"。它把常见环节的幅频斜率与相位极限列在一起，遇到复杂系统就拆成这些块、逐块相加：</p>
+
+<table>
+  <thead><tr><th style="width:26%">环节</th><th style="width:24%">幅频斜率</th><th>相位</th></tr></thead>
+  <tbody>
+    <tr><td>极点 $\dfrac{1}{1+s/\omega_c}$</td><td>高频 $-20\ \text{dB/dec}$</td><td>$0\to-90^\circ$，$\omega_c$ 处 $-45^\circ$</td></tr>
+    <tr><td>零点 $1+s/\omega_c$</td><td>高频 $+20\ \text{dB/dec}$</td><td>$0\to+90^\circ$，$\omega_c$ 处 $+45^\circ$</td></tr>
+    <tr><td>原点极点 $\dfrac1s$（积分器）</td><td>全程 $-20\ \text{dB/dec}$</td><td>恒 $-90^\circ$</td></tr>
+    <tr><td>二阶极点（$\zeta&lt;0.707$）</td><td>高频 $-40\ \text{dB/dec}$，带峰</td><td>$0\to-180^\circ$，$\omega_n$ 处 $-90^\circ$</td></tr>
+    <tr><td>纯延迟 $e^{-a s}$</td><td>$0\ \text{dB}$（不改变幅值）</td><td>$-a\omega$，随频率无界下降</td></tr>
+  </tbody>
+</table>
+
+<p>最后一行值得单独说一句。延迟的相位是 $-a\omega$，<strong>线性下降、没有下限</strong>。所以只要频率足够高，任何延迟都能把相位推到 $-180^\circ$ 以下。这就是"延迟是控制的天敌"的严格原因：它不像极点那样"最多贡献 $-90^\circ$"，它可以贡献任意多的滞后。</p>
+
+<h2 id="s12"><span class="num">12</span>带宽：速度、噪声与相位</h2>
+
+<p>现在谈一个工程上天天用、却很少被精确定义的词：<strong>带宽</strong>（bandwidth）。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 带宽 <em>BANDWIDTH</em></div>
+  <p>系统（通常是闭环）的<strong>带宽</strong> $\omega_b$ 是幅频 $|G(j\omega)|$ 从低频增益下降到 $1/\sqrt2$（即 $-3\ \text{dB}$）的那个频率。对一阶系统 $G=1/(1+\tau s)$，$\omega_b=1/\tau$。</p>
+  <p>它的物理含义：<strong>带宽以内的信号能"跟得上"，带宽以外的信号被压小、被推后。</strong>所以带宽是"这套系统能对多快的变化作出反应"的度量。</p>
+</div>
+
+<p>带宽与时间响应的关系，在一阶系统上最简单：$\omega_b=1/\tau$，而阶跃响应的 $63\%$ 时间恰好是 $\tau$，$10\%\to90\%$ 上升时间是 $2.197\tau$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_b=\frac1\tau,\quad t_r=2.197\tau
+\quad\implies\quad
+\omega_b\,t_r=2.197\approx2.2.</script>
+<span class="tag">(40)</span>
+</div>
+
+<p>这条式子说的是：<strong>带宽与上升时间的乘积是一个常数</strong>。想要快一倍，带宽必须宽一倍。没有免费的速度。把它反过来用，就是工程上最常用的估算式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">t_r\ (\text{10\%→90\%})\ \approx\ \frac{2.2}{\omega_b}.</script>
+<span class="tag">(41)</span>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,3.25], "y":[-0.06,1.35], "w":580, "h":320, "grid":1,
+  "xlabel":"t（秒）",
+  "title":"带宽 = 5 / 2 / 1 rad/s 的一阶系统：快到什么程度",
+  "series":[
+    {"fn":"1-exp(-x/0.2)", "color":"crimson", "width":2.4, "label":"τ=0.2"},
+    {"fn":"1-exp(-x/0.5)", "color":"gold", "width":2.4, "label":"τ=0.5"},
+    {"fn":"1-exp(-x/1.0)", "color":"indigo", "width":2.4, "label":"τ=1.0"},
+    {"seg":[[0,0.632],[3,0.632]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[0.2,0],[0.2,0.632]], "color":"crimson", "dash":1, "width":1},
+    {"text":[2.05,0.68,"63.2%"], "color":"muted", "size":10, "anchor":"start"},
+    {"text":[0.26,0.15,"τ=0.2"], "color":"crimson", "size":10, "anchor":"start"},
+    {"text":[1.05,0.5,"10–90% 用 2.2τ"], "color":"indigo", "size":10, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">三条曲线的形状完全一样，只是横轴被缩放。<strong>一阶系统的"快慢"只有一个自由度</strong>：时间常数 $\tau$，等价地说是带宽 $1/\tau$。</p>
+    <p>红色那条在 $0.2\ \text{s}$ 到 $63\%$、$0.44\ \text{s}$ 到 $90\%$；靛色那条要 $1.0\ \text{s}$ 与 $2.2\ \text{s}$。带宽差 $5$ 倍，上升时间也差 $5$ 倍——式 (41) 的常数 $2.2$ 就在这张图上。</p>
+  </div>
+</div>
+
+<h3>带宽的三个代价</h3>
+
+<p>既然带宽 = 速度，为什么不把它开到无限大？因为带宽同时是<strong>三件事的分母</strong>。</p>
+
+<p><strong>代价一：噪声。</strong>白噪声通过一个带宽为 $\omega_b$ 的一阶低通，输出方差正比于带宽：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sigma_{\text{out}}^2=\frac{\pi}{2}\,f_c\,S_0,\qquad
+\sigma_{\text{out}}\propto\sqrt{f_c},</script>
+<span class="tag">(42)</span>
+</div>
+
+<p>其中 $S_0$ 是输入的单边功率谱密度（$\text{单位}^2/\text{Hz}$），$f_c=\omega_b/2\pi$。积分 $\int_0^\infty\frac{S_0\,\mathrm df}{1+(f/f_c)^2}=S_0\cdot\frac{\pi}{2}f_c$ 是标准结果。带宽翻倍，噪声<strong>功率</strong>翻倍（标准差涨 $\sqrt2$，即 $+3\ \text{dB}$）。第 14 节会给出离散版本，数值更干净：$\sigma_{\text{out}}/\sigma_{\text{in}}=\sqrt{(1-\alpha)/(1+\alpha)}$。</p>
+
+<p><strong>代价二：相位。</strong>一阶环节在 $\omega_b$ 处已经滞后 $45^\circ$，在 $3\omega_b$ 处滞后 $72^\circ$，在 $10\omega_b$ 处滞后 $84^\circ$。如果这是一个反馈环，环路增益在穿越频率处的相位决定了稳定裕度（第 13 节），<strong>带宽越高，穿越频率处的相位滞后越大，裕度越小</strong>。这就是"响应快"与"不振荡"之间的根本矛盾。</p>
+
+<p><strong>代价三：执行器与结构。</strong>带宽越高，控制器越会去激励高频模态。车速环带宽开到 $5\ \text{rad/s}$ 时，它会开始"看见"传动的扭振（$8\ \text{Hz}\approx50\ \text{rad/s}$）；再高一点，就会和它打架。这一条不是数学限制，是物理限制，但它决定了数学上的带宽上限在哪里。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>带宽是一份预算，不是越大越好</div>
+  <p>工程上正确的问法不是"带宽能开多大"，而是"<strong>我需要的响应速度对应多少带宽，剩下的裕度够不够付噪声与相位的账</strong>"。</p>
+  <p>算法：① 由上升时间要求定 $\omega_b\approx2.2/t_r$；② 由噪声指标定 $\omega_b$ 的上限；③ 由相位裕度定 $\omega_b$ 的上限；④ 取三者最小值，剩下的差值就是你必须改结构（换执行器、加前馈、加速度反馈）才能拿到的性能。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>工程现场：悬架、巡航、滤波、裕度</h2>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>应用一 · 悬架传递函数与路面频谱</div>
+  <p>第 1 节那台车的传递率 $G(s)=\dfrac{4.5s+56.25}{s^2+4.5s+56.25}$，极点 $-2.25\pm7.1545j$，零点 $-12.5$。代 $s=j\omega$ 算幅值：</p>
+  <table>
+    <thead><tr><th>$f$ (Hz)</th><th class="num">0.1</th><th class="num">0.6</th><th class="num">1.0</th><th class="num">1.11</th><th class="num">1.19</th><th class="num">2.0</th><th class="num">5.0</th><th class="num">10</th></tr></thead>
+    <tbody>
+      <tr><td>$|G|$</td><td class="num">1.007</td><td class="num">1.296</td><td class="num">1.915</td><td class="num">1.995</td><td class="num">1.948</td><td class="num">0.686</td><td class="num">0.162</td><td class="num">0.074</td></tr>
+      <tr><td>dB</td><td class="num">+0.1</td><td class="num">+2.3</td><td class="num">+5.6</td><td class="num">+6.0</td><td class="num">+5.8</td><td class="num">−3.3</td><td class="num">−15.8</td><td class="num">−22.6</td></tr>
+    </tbody>
+  </table>
+  <p>两个读数：<strong>峰值 $1.995$（$+6.0\ \text{dB}$）出现在 $1.11\ \text{Hz}$</strong>，略低于固有频率 $1.19\ \text{Hz}$（第 10 节的 $\omega_r=\omega_n\sqrt{1-2\zeta^2}$ 给出 $1.08\ \text{Hz}$，传递率的分子多一个 $cs$ 项，所以略有偏移）；<strong>隔振的分界在 $1.69\ \text{Hz}$</strong>——令 $|T|=1$ 等价于 $(k-m\omega^2)^2=k^2$，解得 $\omega=\sqrt{2k/m}=\sqrt2\,\omega_n$，即 $1.688\ \text{Hz}$。高于这个频率，悬架才开始"挡"路面；$10\ \text{Hz}$ 时只剩 $7\%$。</p>
+  <p>现在接上路面。路面不平度用位移功率谱描述（ISO 8608），空间频率 $n$（$\text{cycles/m}$）下 $S(n)\propto n^{-2}$；车速 $v$ 把空间频率换成时间频率 $f=nv$。$90\ \text{km/h}=25\ \text{m/s}$ 时，车身共振 $1.19\ \text{Hz}$ 对应 $n=0.048\ \text{cycles/m}$，即<strong>波长 $21\ \text{m}$ 的长波路面</strong>——几乎每条高速公路都有。这就是为什么"车身共振"是悬架调校的主战场，而不是一个罕见的工况。</p>
+  <p>再往下一步：车身<strong>加速度</strong>的谱。加速度是位移的二阶导数，多乘 $(2\pi f)^2$；而位移谱按 $1/f^2$ 下降。两者相乘，加速度幅值谱正比于 $f\cdot|G(f)|$：</p>
+  <script type="text/x-tex" data-display="1">|\ddot X(f)|\ \propto\ f\,|G(f)|.</script>
+  <p>算一下：$1.19\ \text{Hz}$ 处 $1.19\times1.948=2.32$；$5\ \text{Hz}$ 处 $5\times0.162=0.81$；$10\ \text{Hz}$ 处 $0.74$。也就是说，<strong>加速度被 $1.2\ \text{Hz}$ 的共振主导，之后随频率缓慢下降并趋于常数</strong>——不是因为高频路面"没有"，而是因为悬架在高频把它们挡住了（$-20\ \text{dB/dec}$ 的滚降刚好抵消了路面的 $1/f$ 与微分的 $f^2$ 中的一部分）。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>应用二 · 巡航闭环带宽：快与稳的账</div>
+  <p>纵向车速对驱动扭矩的响应可以近似成一阶：$G(s)=\dfrac{1}{1+0.8s}$（时间常数 $0.8\ \text{s}$，来自整车质量与传动惯量）。闭环带宽 $1/0.8=1.25\ \text{rad/s}=0.2\ \text{Hz}$，阶跃响应 $63\%$ 用 $0.8\ \text{s}$，$10\%\to90\%$ 用 $1.76\ \text{s}$。</p>
+  <p>现在需求来了：跟车时要求 $0.2\ \text{s}$ 内跟上目标车速的变化。按式 (41)，需要 $\omega_b\approx2.2/0.2=11\ \text{rad/s}$——是原来的 $9$ 倍。这不是"把增益调大"就能做到的：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>噪声</strong>：轮速传感器的量化噪声与路面引起的滑移波动会被同步放大——带宽宽 $9$ 倍，噪声<strong>功率</strong>就宽 $9$ 倍（标准差 $3$ 倍），车会"抖"。</li>
+    <li><strong>相位</strong>：在 $11\ \text{rad/s}$ 处，对象本身已经滞后 $\arctan(0.8\times11)=83.5^\circ$。加上执行器与总线的延迟（比如 $30\ \text{ms}$，在 $11\ \text{rad/s}$ 处再扣 $19^\circ$），环路几乎没有裕度。</li>
+    <li><strong>物理</strong>：$11\ \text{rad/s}=1.75\ \text{Hz}$，已经进入传动扭振与轮胎滑移的频段，闭环会去激励它们。</li>
+  </ul>
+  <p>所以工程上的解法不是"提高带宽"，而是<strong>换一个被控量</strong>：用加速度前馈（不需要反馈就能"预判"）、用轮速与加速度融合（提高信噪比）、或者把跟车目标做成"加速度指令"而不是"速度指令"。<strong>带宽不够时，正确动作是改结构，不是硬调增益。</strong></p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>应用三 · 一阶低通：截止频率怎么选</div>
+  <p>某传感器输出叠加了白噪声，标准差 $0.3\ \text{m/s}$；采样率 $100\ \text{Hz}$；有用信号的带宽约 $2\ \text{Hz}$。用一个一阶低通（离散形式见第 14 节）：</p>
+  <script type="text/x-tex" data-display="1">\alpha=e^{-2\pi f_c/f_s},\qquad
+  \frac{\sigma_{\text{out}}}{\sigma_{\text{in}}}=\sqrt{\frac{1-\alpha}{1+\alpha}},\qquad
+  \tau=\frac{1}{2\pi f_c}.</script>
+  <p>取 $f_c=3\ \text{Hz}$：$\alpha=e^{-2\pi\cdot3/100}=e^{-0.1885}=0.8282$，噪声比 $=\sqrt{0.1718/1.8282}=0.3066$，即噪声标准从 $0.3$ 降到 $0.092\ \text{m/s}$（$-10.3\ \text{dB}$）；代价是 $53\ \text{ms}$ 的等效延迟（$\tau=1/(2\pi\cdot3)$）。</p>
+  <p>取 $f_c=1\ \text{Hz}$：$\alpha=0.9391$，噪声比 $0.1772$（$-15.0\ \text{dB}$，噪声降到 $0.053\ \text{m/s}$），但延迟变成 $159\ \text{ms}$。<strong>带宽降 $3$ 倍，噪声降 $5\ \text{dB}$，延迟涨 $3$ 倍</strong>——三个数字，就是第 12 节那份预算的一个具体账本。</p>
+  <p>判据很清楚：<strong>$f_c$ 必须高于信号带宽（否则信号本身被衰减、相位被拖），又要低于噪声主要分布的频段</strong>。如果两者重叠（信号 $2\ \text{Hz}$、噪声也是宽带），一阶低通就无能为力了，只能用二阶、或者用"信号模型"（卡尔曼滤波）而不是"频率分割"。</p>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>应用四 · 相位裕度决定超调</div>
+  <p>取一个两级滞后的对象：$P(s)=\dfrac{1}{(1+0.8s)(1+0.2s)}$（$0.8\ \text{s}$ 的传动滞后，$0.2\ \text{s}$ 的传感器滤波），纯比例控制 $C=K_p$。闭环分母是 $0.16s^2+s+(1+K_p)$，可以直接读出 $\omega_n$ 与 $\zeta$，再算超调 $M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}$。</p>
+  <table>
+    <thead><tr><th>$K_p$</th><th class="num">穿越频率 $\omega_c$</th><th class="num">相位裕度</th><th class="num">闭环 $\zeta$</th><th class="num">超调</th></tr></thead>
+    <tbody>
+      <tr><td>3</td><td class="num">2.97 rad/s</td><td class="num">82.1°</td><td class="num">0.625</td><td class="num">8.1%</td></tr>
+      <tr><td>8</td><td class="num">6.17 rad/s</td><td class="num">50.5°</td><td class="num">0.417</td><td class="num">23.7%</td></tr>
+      <tr><td>15</td><td class="num">9.01 rad/s</td><td class="num">36.9°</td><td class="num">0.313</td><td class="num">35.6%</td></tr>
+    </tbody>
+  </table>
+  <p>三行数据讲清了那句工程口诀"<strong>相位裕度决定超调</strong>"。$K_p$ 从 $3$ 提到 $15$，带宽从 $3$ 提到 $9$（快 $3$ 倍），代价是裕度从 $82^\circ$ 掉到 $37^\circ$、超调从 $8\%$ 涨到 $36\%$。</p>
+  <p>口诀的定量版本来自一个可以手推的关系。对"标准二阶环" $L=\omega_n^2/\big(s(s+2\zeta\omega_n)\big)$，令 $|L(j\omega_c)|=1$ 解出 $\omega_c$，再算相位裕度：</p>
+  <script type="text/x-tex" data-display="1">\frac{\omega_c}{\omega_n}=\sqrt{\sqrt{1+4\zeta^4}-2\zeta^2},
+  \qquad
+  \text{PM}=\arctan\frac{2\zeta\,\omega_n}{\omega_c}.</script>
+  <p>代入：$\zeta=0.3$ 得 $33.3^\circ$，$\zeta=0.5$ 得 $51.8^\circ$，$\zeta=0.7$ 得 $65.2^\circ$，$\zeta=1$ 得 $76.3^\circ$。确实是"度数约等于百分数"——$\zeta$ 在 $0.3\sim0.7$ 之间时误差只有几度，$\zeta$ 接近 $1$ 时才开始偏（$76^\circ$ 对应 $\zeta=0.76$ 而不是 $1$）。所以工程口诀可以用，但要记得它是一条近似。</p>
+  <p>换到 Bode 图上看这件事：相位裕度就是"在 $|L|=1$ 那个频率上，相频曲线离 $-180^\circ$ 还有多远"。增益调大 $\Rightarrow$ 穿越点右移 $\Rightarrow$ 沿相频曲线往下走 $\Rightarrow$ 裕度变小。这是第 11 节那张相频图最实用的读法。</p>
+</div>
+
+<h2 id="s14"><span class="num">14</span>LAB：一阶低通的 $\alpha$ 到底选多少</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 扫 $\alpha$，看阶跃、看噪声、用 FFT 量截止频率</div>
+  <p>离散一阶低通是工程里最常用的一行代码：</p>
+  <script type="text/x-tex" data-display="1">y_k=\alpha\,y_{k-1}+(1-\alpha)\,x_k,\qquad 0&lt;\alpha&lt;1.</script>
+  <p>三个目标：① 扫 $\alpha$ 看阶跃响应有多快；② 看它对白噪声压了多少；③ 用 FFT 量出真实的 $-3\ \text{dB}$ 截止频率，与解析公式对上。$f_s=100\ \text{Hz}$。</p>
+
+<pre><code>import numpy as np
+
+fs = 100.0
+
+
+def lowpass(x, alpha):
+    """ y[k] = alpha*y[k-1] + (1-alpha)*x[k] """
+    y = np.empty_like(x)
+    acc = 0.0
+    for k in range(len(x)):
+        acc = alpha * acc + (1.0 - alpha) * x[k]
+        y[k] = acc
+    return y
+
+
+def cutoff_fft(alpha, fs=100.0, N=65536):
+    """ 冲激响应 h[k]=(1-a)a^k，做 FFT 得频率响应，找 -3 dB 点 """
+    h = (1.0 - alpha) * alpha ** np.arange(N)
+    H = np.fft.rfft(h)
+    f = np.fft.rfftfreq(N, 1.0 / fs)
+    mag = 20 * np.log10(np.abs(H))
+    return f[np.argmax(mag &lt;= -3.0)]
+
+
+N, k0 = 400, 20
+t = np.arange(N) / fs
+x = (t &gt;= 0.2).astype(float)          # 0.2 s 处的单位阶跃
+rng = np.random.default_rng(0)
+
+print("alpha   fc[Hz]   t63[samp]  t63[ms]   t90[samp]  t90[ms]   noise_ratio")
+for a in (0.9, 0.5, 0.2):
+    y = lowpass(x, a)
+    k63 = np.argmax(y &gt;= 0.632) - k0
+    k90 = np.argmax(y &gt;= 0.900) - k0
+    n = rng.standard_normal(200000)
+    yn = lowpass(n, a)
+    print("%.2f    %6.2f   %6d    %6.1f    %6d    %6.1f     %.4f"
+          % (a, cutoff_fft(a), k63, k63 / fs * 1000,
+             k90, k90 / fs * 1000, yn[1000:].std() / n[1000:].std()))
+</code></pre>
+
+  <p><strong>预期输出：</strong></p>
+
+<pre><code>alpha   fc[Hz]   t63[samp]  t63[ms]   t90[samp]  t90[ms]   noise_ratio
+0.90      1.68        9      90.0        21     210.0     0.2290
+0.50     11.47        1      10.0         3      30.0     0.5771
+0.20     35.09        0       0.0         1      10.0     0.8164
+</code></pre>
+
+  <p><strong>第一，截止频率。</strong>$\alpha=0.9$ 给出 $1.68\ \text{Hz}$，$\alpha=0.5$ 给出 $11.47\ \text{Hz}$，$\alpha=0.2$ 给出 $35.09\ \text{Hz}$。三个值都可以用解析式验算：令 $|H(e^{j\omega})|=1/\sqrt2$，解出</p>
+  <script type="text/x-tex" data-display="1">\cos\omega_c=\frac{4\alpha-1-\alpha^2}{2\alpha},
+  \qquad f_c=\frac{\omega_c}{2\pi}f_s.</script>
+  <p>代入得 $1.68$、$11.50$、$35.24\ \text{Hz}$，与 FFT 量到的差在 $0.2\%$ 以内（残差来自 FFT 的频率栅格与"第一个低于 $-3\ \text{dB}$ 的格子"这个取法）。顺便注意：这条公式只在 $\alpha&gt;3-2\sqrt2\approx0.1716$ 时才有解——$\alpha$ 更小的话，曲线在整个 $[0,f_s/2]$ 里都不掉到 $-3\ \text{dB}$，"截止频率"就不存在了。$\alpha=0.2$ 的 $35\ \text{Hz}$ 已经贴着 $f_s/2=50\ \text{Hz}$，正是在这个边界附近。</p>
+  <p><strong>第二，阶跃速度。</strong>$\alpha=0.9$ 要 $9$ 个采样（$90\ \text{ms}$）到 $63\%$，$\alpha=0.5$ 只要 $1$ 个采样。注意 $\alpha=0.2$ 那一行是 $0$ 个采样——因为 $1-\alpha=0.8$，第一步就已经跳到 $80\%$，这个"滤波器"几乎没在滤。极点（在 $z$ 平面上）越接近 $1$，时间常数 $\tau=-1/\ln\alpha$ 越大（$\alpha=0.9$ 时 $9.49$ 个采样 $\approx95\ \text{ms}$），滤波越重、延迟越大。</p>
+  <p><strong>第三，噪声。</strong>$\alpha=0.9$ 把白噪声标准差压到 $0.229$ 倍（$-12.8\ \text{dB}$），$\alpha=0.5$ 只压到 $0.577$（$-4.8\ \text{dB}$），$\alpha=0.2$ 几乎不压（$-1.8\ \text{dB}$）。理论值是</p>
+  <script type="text/x-tex" data-display="1">\frac{\sigma_{\text{out}}}{\sigma_{\text{in}}}=\sqrt{\frac{1-\alpha}{1+\alpha}},</script>
+  <p>与实测的差在 $0.1\%$ 量级。<strong>这条式子值得记住：它是"滤波强度"的精确度量。</strong>推导只需一步：白噪声的功率谱是常数，输出方差等于 $\sigma^2$ 乘以冲激响应的能量 $\sum h_k^2=(1-\alpha)^2/(1-\alpha^2)=(1-\alpha)/(1+\alpha)$。</p>
+  <p><strong>三个可以自己改的地方：</strong>① 把 $\alpha$ 改成 $0.99$，看截止频率掉到多少（用公式算 $0.16\ \text{Hz}$），想想这个滤波器还能跟得上什么；② 把输入改成"$2\ \text{Hz}$ 正弦 + 白噪声"，用 FFT 看输出频谱，验证 $2\ \text{Hz}$ 的信号几乎不衰减而 $40\ \text{Hz}$ 的噪声被压了 $20\ \text{dB}$ 以上；③ 把"一阶"换成"两级串联"（连续两次 `lowpass`），再量一次 $-3\ \text{dB}$ 点——你会发现它不再是 $\alpha$ 的简单函数，因为两个一阶串联的带宽不等于任何一个的带宽。</p>
+</div>
+
+<h2 id="s15"><span class="num">15</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 用定义或基本变换对求下列函数的拉普拉斯变换，并写出收敛域：
+    <br>(a) $f(t)=3e^{-2t}$；(b) $f(t)=t^2$；(c) $f(t)=5-2e^{-3t}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>(a)</strong> 由 $\mathcal L\{e^{at}\}=1/(s-a)$，取 $a=-2$：$F(s)=\dfrac{3}{s+2}$，收敛域 $\operatorname{Re}s&gt;-2$。</p>
+      <p><strong>(b)</strong> 由 $n!/s^{n+1}$，取 $n=2$：$F(s)=\dfrac{2}{s^3}$，收敛域 $\operatorname{Re}s&gt;0$。</p>
+      <p><strong>(c)</strong> 线性：$F(s)=\dfrac{5}{s}-\dfrac{2}{s+3}$。分母的两个极点 $0$ 与 $-3$ 中，最右的是 $0$，所以收敛域是 $\operatorname{Re}s&gt;0$。<strong>注意不是 $\operatorname{Re}s&gt;-3$</strong>：收敛域是所有极点右侧的交集，$1/s$ 要求 $\operatorname{Re}s&gt;0$，这一条更严。</p>
+      <p>验算 (c)：$s\to\infty$ 时 $sF(s)\to5-2=3$，而 $f(0^+)=5-2=3$ ✓（初值定理）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 求 $F(s)=\dfrac{2s+5}{(s+1)(s+3)}$ 的部分分式展开与逆变换，并验算初值与终值。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>设 $F=\dfrac{K_1}{s+1}+\dfrac{K_2}{s+3}$。盖住法：</p>
+      <script type="text/x-tex" data-display="1">K_1=\left.\frac{2s+5}{s+3}\right|_{s=-1}=\frac{3}{2}=1.5,\qquad
+      K_2=\left.\frac{2s+5}{s+1}\right|_{s=-3}=\frac{-1}{-2}=0.5.</script>
+      <p>于是 $f(t)=1.5e^{-t}+0.5e^{-3t}$（$t\ge0$）。</p>
+      <p>验算：$f(0^+)=1.5+0.5=2$，而 $\lim_{s\to\infty}sF(s)=2$ ✓。终值：两个极点都在左半平面，$f(\infty)=\lim_{s\to0}sF(s)=0$ ✓（两条指数都衰减到零）。</p>
+      <p>顺便看一眼符号：两个留数都为正，所以是"两条正的衰减指数相加"，曲线单调下降、不会过零。如果某个留数为负，那就会出现"先冲出去再回来"的形状——这就是零点在起作用。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用微分性质求解初值问题 $y'+2y=e^{-t}$，$y(0)=0$，并求出峰值时刻与峰值。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>两边取变换，用 $\mathcal L\{y'\}=sY-y(0)=sY$：</p>
+      <script type="text/x-tex" data-display="1">sY+2Y=\frac{1}{s+1}
+      \quad\implies\quad
+      Y=\frac{1}{(s+1)(s+2)}=\frac{1}{s+1}-\frac{1}{s+2}.</script>
+      <p>所以 $y(t)=e^{-t}-e^{-2t}$。求峰：$y'=e^{-t}\big(2e^{-t}-1\big)$，令其为零得 $e^{-t}=1/2$，即 $t=\ln2=0.693\ \text{s}$。峰值 $y=1/2-1/4=0.25$。</p>
+      <p>这个例子的意义：<strong>一次微分方程的求解，被压缩成了"两个分式相减"</strong>。如果初值不是零，比如 $y(0)=1$，则 $sY-1+2Y=1/(s+1)$，$Y=\big(1+1/(s+1)\big)/(s+2)$，多出来的那一项就是初值的影响——它正是第 5 节强调的"不能漏掉 $f(0)$"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $A=\begin{bmatrix}0 & 1\\ -4 & -3\end{bmatrix}$，$B=\begin{bmatrix}0\\ 1\end{bmatrix}$，$C=\begin{bmatrix}1 & 0\end{bmatrix}$，$D=0$。用 $G(s)=C(sI-A)^{-1}B+D$ 求传递函数，指出极点、$\omega_n$、$\zeta$ 与超调。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$sI-A=\begin{bmatrix}s & -1\\ 4 & s+3\end{bmatrix}$，$\det=s(s+3)+4=s^2+3s+4$。</p>
+      <script type="text/x-tex" data-display="1">(sI-A)^{-1}=\frac{1}{s^2+3s+4}\begin{bmatrix}s+3 & 1\\ -4 & s\end{bmatrix},
+      \quad
+      (sI-A)^{-1}B=\frac{1}{s^2+3s+4}\begin{bmatrix}1\\ s\end{bmatrix}.</script>
+      <p>$C$ 取出第一行：$G(s)=\dfrac{1}{s^2+3s+4}$。极点 $s=-1.5\pm j1.3229$，$\omega_n=2$，$\zeta=3/(2\cdot2)=0.75$。</p>
+      <p>超调 $M_p=e^{-\pi\cdot0.75/\sqrt{1-0.75^2}}=e^{-3.562}=2.84\%$。带宽 $\omega_b=2\sqrt{(1-2\cdot0.5625)+\sqrt{(1-1.125)^2+1}}=2\sqrt{0.8828}=1.879\ \text{rad/s}$，比 $\omega_n$ 小——$\zeta&gt;0.707$ 时带宽总是小于固有频率。</p>
+      <p>检查：两个极点实部为负，稳定；$\zeta&gt;1/\sqrt2$，所以幅频没有谐振峰。这两条从数字就能看出来，不必画图。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 某闭环的极点是 $-1\pm2j$。求 $\omega_n$、$\zeta$、超调、峰值时间、$2\%$ 调节时间，并说明它在 Bode 图上的两个特征频率。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$\omega_n=|p|=\sqrt{1+4}=\sqrt5=2.236\ \text{rad/s}$；$\zeta=1/\sqrt5=0.4472$。</p>
+      <p>超调 $M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}=e^{-\pi\cdot0.5/0.8944}=e^{-1.5708}=20.8\%$。峰值时间 $t_p=\pi/\omega_d=\pi/2=1.571\ \text{s}$。$2\%$ 调节时间约 $4/(\zeta\omega_n)=4/1=4\ \text{s}$（数值算得 $3.73\ \text{s}$，因为 $2\%$ 带比 $e^{-4}$ 略宽）。</p>
+      <p>Bode 图上两个特征频率：<strong>转折频率</strong>是 $\omega_n=2.236\ \text{rad/s}$，那里相位正好 $-90^\circ$；<strong>谐振频率</strong></p>
+      <script type="text/x-tex" data-display="1">\omega_r=\omega_n\sqrt{1-2\zeta^2}=2.236\sqrt{0.6}=1.732\ \text{rad/s},
+      \qquad M_r=\frac{1}{2\zeta\sqrt{1-\zeta^2}}=\frac{1}{2(0.4472)(0.8944)}=1.25.</script>
+      <p>即峰值 $+1.94\ \text{dB}$，出现在 $1.732\ \text{rad/s}$。注意 $\omega_r=1.732&lt;\omega_d=2&lt;\omega_n=2.236$：<strong>谐振频率、阻尼振荡频率、固有频率三者总按这个顺序排列</strong>（$\zeta\to0$ 时三者趋于相等）。记法：$\omega_r$ 是幅频曲线的最高点，$\omega_d$ 是时域振荡的实际频率，$\omega_n$ 是极点到原点的距离。三个数分别对应"Bode 图上看到什么""示波器上看到什么""纸上算出来什么"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 设计要求：采样率 $100\ \text{Hz}$，$5\ \text{Hz}$ 处的信号衰减不超过 $1\ \text{dB}$，$50\ \text{Hz}$ 处的噪声至少要衰减 $20\ \text{dB}$。
+    <br>(1) 证明一个一阶低通<strong>不可能</strong>同时满足这两条；
+    <br>(2) 给出一个二阶（两个一阶串联）方案，算出它的截止频率，并验证两条指标。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>(1)</strong> 一阶低通的幅频 $|H|^2=1/\big(1+(f/f_c)^2\big)$。两条指标分别给出对 $f/f_c$ 的要求：</p>
+      <script type="text/x-tex" data-display="1">-1\ \text{dB}:\ (f/f_c)^2=10^{0.1}-1=0.2589
+      \Rightarrow f/f_c=0.5089;</script>
+      <script type="text/x-tex" data-display="1">-20\ \text{dB}:\ (f/f_c)^2=100-1=99
+      \Rightarrow f/f_c=9.9499.</script>
+      <p>也就是说，$50\ \text{Hz}$ 处的归一化频率必须是 $5\ \text{Hz}$ 处的 $9.95/0.509=19.55$ 倍。但两个频率的实际比值是 $50/5=10$ 倍，无论 $f_c$ 取什么，这个比值都固定是 $10$。<strong>$10&lt;19.55$，矛盾，故无解。</strong></p>
+      <p>这个论证值得记住：<strong>它不依赖 $f_c$ 的具体取值，而是用"两条指标要求归一化频率的比值大于实际频率比"来否定。</strong>一阶系统的滚降只有 $-20\ \text{dB/dec}$，一个十倍频程最多带来 $20\ \text{dB}$ 的落差，而这里需要 $19\ \text{dB}$ 的落差同时只允许 $1\ \text{dB}$ 的损失——刚好差一点点。</p>
+      <p><strong>(2)</strong> 二阶低通取巴特沃斯型（$\zeta=1/\sqrt2$，两个一阶串起来后幅频最平），此时 $|H|^2=1/\big(1+(f/f_c)^4\big)$。第一条指标：</p>
+      <script type="text/x-tex" data-display="1">\left(\frac{5}{f_c}\right)^4=10^{0.1}-1=0.2589
+      \Rightarrow \frac{5}{f_c}=0.7133
+      \Rightarrow f_c=7.01\ \text{Hz}.</script>
+      <p>第二条指标验证：$\big(50/7.01\big)^4=2596$，$|H|^2=1/2597$，即 $20\log_{10}|H|=-34.1\ \text{dB}\ge20\ \text{dB}$ ✓。所以 $f_c\approx7\ \text{Hz}$ 的二阶巴特沃斯低通满足要求，而且还有 $14\ \text{dB}$ 的余量。</p>
+      <p>工程上的下一步：$7\ \text{Hz}$ 的截止频率在 $100\ \text{Hz}$ 采样下离散实现，会因双线性变换的频率畸变而略偏，必须用预畸变（prewarping）修正——这属于数字滤波器实现的内容。这里只需建立一个直觉：<strong>指标决定阶数，阶数决定结构，结构决定实现误差。</strong></p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 两个一阶环节串联：$G(s)=\dfrac{1}{(1+\tau_1 s)(1+\tau_2 s)}$，$\tau_1,\tau_2&gt;0$。
+    <br>(1) 用卷积定理与时移/频移性质，写出单位阶跃响应的闭式；
+    <br>(2) 证明它的极点都是实数，因而开环阶跃响应不会振荡；
+    <br>(3) 解释为什么这个对象一旦接上负反馈就可能振荡，并指出这与"相位滞后累积到 $-180^\circ$"的关系。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>(1)</strong> 阶跃响应 $Y(s)=\dfrac{1}{s(1+\tau_1s)(1+\tau_2s)}$。部分分式（$\tau_1\ne\tau_2$）：</p>
+      <script type="text/x-tex" data-display="1">Y(s)=\frac{1}{s}-\frac{\tau_1^2}{\tau_1-\tau_2}\cdot\frac{1}{1+\tau_1s}
+      +\frac{\tau_2^2}{\tau_1-\tau_2}\cdot\frac{1}{1+\tau_2s},</script>
+      <p>逆变换（每项都是 $1/(1+\tau s)\leftrightarrow\frac1\tau e^{-t/\tau}$）：</p>
+      <script type="text/x-tex" data-display="1">y(t)=1-\frac{\tau_1e^{-t/\tau_1}-\tau_2e^{-t/\tau_2}}{\tau_1-\tau_2}.</script>
+      <p>用卷积定理看同一件事：$y=h_1*h_2$（两个指数卷积），结果是两个指数之差，系数正是 $\tau_1,\tau_2$。$t=0$ 时 $y=1-1=0$，且 $\dot y(0)=0$——两个一阶串联的阶跃响应<strong>初始斜率为零</strong>，这是"二阶"的痕迹（单个一阶的初始斜率是 $1/\tau\ne0$）。</p>
+      <p><strong>(2)</strong> 分母 $(1+\tau_1s)(1+\tau_2s)=0$ 的根是 $-1/\tau_1$ 与 $-1/\tau_2$，两个负实数。实极点意味着时域里只有 $e^{-t/\tau}$ 这样的项，没有 $\sin$，所以不会振荡。上面 (1) 的闭式也只有两个指数，确实不过零。</p>
+      <p><strong>(3)</strong> 接上负反馈 $K$，闭环分母变成 $D(s)+K N(s)$，其中 $D$ 是开环分母（二次）、$N=1$。于是闭环特征方程是</p>
+      <script type="text/x-tex" data-display="1">\tau_1\tau_2s^2+(\tau_1+\tau_2)s+(1+K)=0.</script>
+      <p>判别式 $\Delta=(\tau_1+\tau_2)^2-4\tau_1\tau_2(1+K)$：$\tau_1=\tau_2=\tau$ 时 $\Delta=4\tau^2-4\tau^2(1+K)=-4\tau^2K&lt;0$，<strong>只要 $K&gt;0$ 就出一对共轭复根</strong>——闭环立刻变成欠阻尼振荡。开环不过冲，闭环却会过冲，这就是"反馈改变了极点的位置"最干净的例证。</p>
+      <p>与 $-180^\circ$ 的关系：开环每个极点贡献最多 $-90^\circ$，两个就是 $-180^\circ$。若环路增益在某频率处仍大于 $1$，而相位已到 $-180^\circ$，负反馈就变成了正反馈，闭环极点在右半平面。对 $\tau_1=\tau_2=\tau$，$L=K/(1+\tau s)^2$，相位 $-180^\circ$ 出现在 $\omega=\infty$，而那里 $|L|\to0$，所以<strong>这个最简单的二阶环永远不会真正失稳</strong>（相位裕度恒为正），但会越来越欠阻尼。要真正失稳，需要三个极点或一个延迟——这就是"两个一阶串联不会振，但会晃"与"三个一阶串联会炸"的区别。</p>
+      <p>顺带一句：这也解释了为什么控制器设计里"加一个低通滤波"是危险的——它增加了一个极点，把相位裕度往下推，可能把本来稳定的环推过 $-180^\circ$。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s16"><span class="num">16</span>自测与速查</h2>
+
+<div class="quiz" data-answer="A">
+  <div class="q">某系统的极点是 $-3\pm4j$。它的固有频率 $\omega_n$ 与阻尼比 $\zeta$ 是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$\omega_n=5$，$\zeta=0.6$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$\omega_n=7$，$\zeta=0.43$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\omega_n=5$，$\zeta=0.8$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\omega_n=4$，$\zeta=0.75$</button>
+  <div class="fb">A 正确。$\omega_n=|p|=\sqrt{3^2+4^2}=5$，$\zeta=-\sigma/|p|=3/5=0.6$。B 是把两个坐标直接相加（$3+4=7$）；C 是拿 $\omega_d/\omega_n=4/5$ 当阻尼比——那其实是 $\sqrt{1-\zeta^2}$；D 是拿虚部当固有频率。记法：<strong>到原点的距离是 $\omega_n$，实部占模长的比例是 $\zeta$</strong>。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">一阶系统 $G(s)=\dfrac{1}{0.1s+1}$ 的带宽、以及它在 $\omega=10\ \text{rad/s}$ 处的相位是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>带宽 $0.1\ \text{rad/s}$，相位 $-45^\circ$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>带宽 $10\ \text{rad/s}$，相位 $-90^\circ$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>带宽 $10\ \text{rad/s}$，相位 $-45^\circ$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>带宽 $0.1\ \text{rad/s}$，相位 $-90^\circ$</button>
+  <div class="fb">C 正确。$G=1/(1+\tau s)$ 的转折频率是 $1/\tau=1/0.1=10\ \text{rad/s}$，在那里 $|G|=-3.01\ \text{dB}$、相位 $-45^\circ$。A 与 D 把 $0.1$ 直接当成了带宽——$0.1$ 是时间常数（单位是秒），带宽是它的倒数 $10\ \text{rad/s}$；B 的 $-90^\circ$ 是 $\omega\to\infty$ 的极限，不是转折点。附带一句：这个系统在 $10\ \text{rad/s}$ 处幅值正好 $-3\ \text{dB}$，所以带宽就是 $10\ \text{rad/s}$——带宽的定义与转折频率在这里是同一个数。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">把两个一阶环节 $1/(1+\tau s)$ 串联，高频段（$\omega\gg1/\tau$）的幅频斜率与相位极限是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$-20\ \text{dB/dec}$，$-90^\circ$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$-40\ \text{dB/dec}$，$-180^\circ$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$-40\ \text{dB/dec}$，$-90^\circ$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$-20\ \text{dB/dec}$，$-180^\circ$</button>
+  <div class="fb">B 正确。由卷积定理（或直接相乘），$G=1/(1+\tau s)^2$，Bode 图逐点相加：斜率 $-20+(-20)=-40\ \text{dB/dec}$，相位 $-90+(-90)=-180^\circ$。A 是单个一阶的答案；C 与 D 把两个量中的一个记成了单个环节的。<strong>这条性质是"极点数决定高频滚降"的来源</strong>：$n$ 个极点就是 $-20n\ \text{dB/dec}$、最终 $-90n$ 度。也正因为两个一阶能凑出 $-180^\circ$，二阶以上的闭环才有失稳的可能。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:30%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>定义</td><td>$F(s)=\int_0^\infty f(t)e^{-st}\mathrm dt$，$s=\sigma+j\omega$；结果是"公式 + 收敛域"</td></tr>
+    <tr><td>收敛域</td><td>因果信号：$\operatorname{Re}s&gt;$ 最右极点的实部；极点永不在收敛域内</td></tr>
+    <tr><td>因果 + 稳定</td><td>$\iff$ 极点全在左半平面 $\iff$ 收敛域含虚轴 $\iff G(j\omega)$ 存在</td></tr>
+    <tr><td>基本对</td><td>$1\leftrightarrow\delta$；$1/s\leftrightarrow u$；$1/(s-a)\leftrightarrow e^{at}$；$n!/s^{n+1}\leftrightarrow t^n$；$\omega/(s^2+\omega^2)\leftrightarrow\sin\omega t$；$s/(s^2+\omega^2)\leftrightarrow\cos\omega t$</td></tr>
+    <tr><td>四性质</td><td>$f'\to sF-f(0)$；$\int f\to F/s$；$f(t-a)u(t-a)\to e^{-as}F$；$e^{at}f\to F(s-a)$</td></tr>
+    <tr><td>卷积</td><td>$\mathcal L\{f*g\}=FG$；串联 $G=G_1G_2$；冲激响应 $\leftrightarrow G$；阶跃响应 $\leftrightarrow G/s$</td></tr>
+    <tr><td>传递函数</td><td>$G=C(sI-A)^{-1}B+D=\dfrac{B(s)}{A(s)}$；$\det(sI-A)$ 是特征多项式，<strong>极点 = 特征值</strong></td></tr>
+    <tr><td>极点读数</td><td>$p=\sigma+j\omega_d$：$|\sigma|$ 衰减率，$|\omega_d|$ 振荡频率，$|p|=\omega_n$，$\zeta=-\sigma/|p|$</td></tr>
+    <tr><td>二阶指标</td><td>$M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}$；$t_p=\pi/\omega_d$；$\omega_r=\omega_n\sqrt{1-2\zeta^2}$；$M_r=1/(2\zeta\sqrt{1-\zeta^2})$</td></tr>
+    <tr><td>带宽</td><td>$\omega_b=\omega_n\sqrt{(1-2\zeta^2)+\sqrt{(1-2\zeta^2)^2+1}}$；一阶 $\omega_b=1/\tau$；$\omega_bt_r\approx2.2$</td></tr>
+    <tr><td>Bode 斜率</td><td>每个极点 $-20\ \text{dB/dec}$、$-90^\circ$；每个零点 $+20\ \text{dB/dec}$、$+90^\circ$；延迟 $0\ \text{dB}$、$-a\omega$</td></tr>
+    <tr><td>低频/高频</td><td>$|G(0)|=b_0/a_0$（直流增益）；高频斜率由"极点数 $-$ 零点数"决定</td></tr>
+    <tr><td>相位裕度</td><td>$\text{PM}=180^\circ+\angle L(j\omega_c)$，$|L(j\omega_c)|=1$；标准二阶环 $\zeta\approx\text{PM}/100$</td></tr>
+    <tr><td>延迟</td><td>$e^{-as}$：幅值不变，相位 $-a\omega$ 无下限——它能把任何环推到 $-180^\circ$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>变换是换坐标，不是技巧。</strong>$e^{st}$ 是微分算子与卷积算子的共同特征函数，所以在这组基上微分变乘法、卷积变乘积、微分方程变代数方程。这和 u08 的对角化是同一招。</li>
+    <li><strong>极点是一个复数，四件事。</strong>到虚轴的距离是衰减率，到实轴的距离是振荡频率，到原点的距离是固有频率，与负实轴夹角的余弦是阻尼比。稳定性只问"在不在左边"。</li>
+    <li><strong>频域是稳态的图，时域是瞬态的图。</strong>$G(j\omega)$ 只说"正弦进去、同频正弦出来，幅值乘多少、相位加多少"；它成立的前提是系统稳定。要问"多快停下来"，还是得回到极点。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元 <strong>u14 复分析：美的极点</strong>，我们会正面回答这一单元留下的三个问题：为什么"极点"这个词在两门课里是同一个东西？为什么逆变换可以写成"绕极点走一圈"（留数定理）？为什么解析函数的内部由边界完全决定？你会看到，第 7 节那个"盖住法"其实是一个积分定理的初等影子，而这一单元里"极点决定一切"的直觉，在 u14 会变成一条严格的定理：<strong>一个解析函数在极点附近的全部信息，被一个系数（留数）抓住。</strong></p>
+
+<script type="application/json" class="objectives">
+[
+  "写出拉普拉斯变换的定义与收敛域，并说明为什么收敛域不能省",
+  "用定义与性质求基本变换对，特别是微分性质中的初值项",
+  "用卷积定理把时域卷积变成 $s$ 域乘积，并解释串联系统相乘",
+  "用部分分式与极点分类求逆变换",
+  "由状态空间算出 $G(s)=C(sI-A)^{-1}B+D$，并指出极点就是特征值",
+  "由极点位置读出稳定性、阻尼比、固有频率与超调",
+  "画/读一阶与二阶的 Bode 图，说出转折频率、斜率与相位极限",
+  "用带宽权衡响应速度、噪声抑制与相位裕度"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

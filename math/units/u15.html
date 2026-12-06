@@ -1,0 +1,1375 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>离散数学与图论 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u15" data-root="../">
+
+<p class="kicker">第三阶段 · 变换、离散与综合 · 第 15 单元</p>
+<h1>离散数学与图论</h1>
+<p class="lede">把三份文件摊在桌上：AUTOSAR 的 BSW 初始化顺序表、CAN 通信矩阵、一份 GSN 形式的功能安全论证。三张纸，三种格式，三件毫不相干的事。但只要你只问一个问题——<strong>谁必须在谁之前</strong>——三张纸会同时塌缩成同一个对象：一张图。而一旦它成了图，就有不变量可算、有算法可跑、有规模可估。这一单元走的就是这条路。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">三个离散结构，一个共同点</a></li>
+    <li><a href="#s2">集合与关系：图到底是什么</a></li>
+    <li><a href="#s3">图的词汇：顶点、边、度、路径</a></li>
+    <li><a href="#s4">握手引理：度数之和为什么必定是偶数</a></li>
+    <li><a href="#s5">树：最少的连线，最多的结构</a></li>
+    <li><a href="#s6">DAG 与拓扑排序：把偏序排成一条线</a></li>
+    <li><a href="#s7">欧拉与哈密顿：两种"走一遍"</a></li>
+    <li><a href="#s8">平面图与欧拉公式：一个整数抓住形状</a></li>
+    <li><a href="#s9">着色、二部图与匹配：只提三件事</a></li>
+    <li><a href="#s10">组合计数：排列、组合、鸽巢、容斥</a></li>
+    <li><a href="#s11">递推与生成函数：把数列变成函数</a></li>
+    <li><a href="#s12">复杂度：为什么这些算法够快</a></li>
+    <li><a href="#s13">工程现场：四张真的图</a></li>
+    <li><a href="#s14">LAB：Kahn 拓扑排序与环检测</a></li>
+    <li><a href="#s15">习题</a></li>
+    <li><a href="#s16">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>三个离散结构，一个共同点</h2>
+
+<p>先看三个真实发生过的、让集成工程师熬到凌晨的问题。它们表面上毫无关系。</p>
+
+<p><strong>第一个：上电卡死。</strong>某平台量产后偶发"上电无响应"，日志停在 <code>Dem_Init</code> 最后一行。查下去发现：<code>Dem_Init</code> 末尾要回调 <code>Dcm</code> 注册接口，而 <code>Dcm_Init</code> 末尾又要向 <code>Dem</code> 注册状态读取接口。两条<span style="white-space:nowrap">"必须在前"</span>首尾相接，于是<strong>没有任何一个顺序能满足全部要求</strong>。这不是时序 bug，是"顺序不存在"。</p>
+
+<p><strong>第二个：报文延迟。</strong>总线上一条 <code>0x1A0</code> 的报文偶发延迟 40 ms，HMI 卡顿。设计文档说它"应该"排在 <code>0x150</code> 之后、<code>0x2F0</code> 之前。可"应该"是什么？是设计者脑子里的一条顺序，还是一个能被工具检查、能被测试证伪的性质？如果你说不清这个"之前"是在什么集合上定义的，那 40 ms 的延迟就无法归责。</p>
+
+<p><strong>第三个：安全论证。</strong>评审会上，评审员问："证据 E-14 支持子目标 G-7，G-7 又支持顶层目标 G-3。那么 G-3 的成立依赖几条<em>互相独立</em>的证据链？"——半小时内没人答出来。不是大家不熟悉这份文档，而是这份文档的结构（一棵支持树）从来没有被当成一个可以计算的<strong>对象</strong>来看。</p>
+
+<p>三个问题，一个共同的病根：<strong>不是数值算错了，而是结构没被看清。</strong>而结构一旦被看清，三个问题就变成三个标准问题：</p>
+
+<ul>
+  <li>启动链 = 一张<strong>有向图</strong>，边 $u\to v$ 表示"$u$ 必须在 $v$ 之前"。问题一：有没有环？问题二：能不能排成一条线（<strong>拓扑排序</strong>）？</li>
+  <li>通信矩阵 = 每条报文一张 11 位的名片（ID），数字小者优先。设计者心里的"先后"是一个<strong>偏序</strong>（部分可比），而仲裁场把它压成了一条<strong>全序</strong>（任意两条可比）。压的过程有损，损失的部分就是那 40 ms。</li>
+  <li>安全论证 = 一棵<strong>树</strong>：叶子是证据（测试报告、分析报告），根是顶层安全目标，"支持"关系只能向上传递，不会凭空增殖。树有一个硬性质：$n$ 个节点的树恰好 $n-1$ 条边。所以"几条独立证据链"是可以数出来的。</li>
+</ul>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>离散对象之间的<strong>关系</strong>本身，可以成为研究对象。</p>
+  <p>把它画成图之后，三样东西立刻出现，而且都是可算的：<strong>不变量</strong>（握手引理说度数之和等于边数的两倍，欧拉公式说 $V-E+F=2$，不管你画成什么样）、<strong>算法</strong>（Kahn 排序、BFS 可达、环检测，都是 $O(V+E)$）、<strong>计数</strong>（$\binom nk$ 个子集、$2^n$ 种子集、$n^{n-2}$ 棵生成树）。</p>
+  <p>这三样恰好对应工程里最贵的三样：<strong>正确性</strong>（不变量就是断言）、<strong>性能</strong>（复杂度决定能不能上车）、<strong>覆盖</strong>（计数决定测试要跑多少例）。所以离散数学不是"连续数学的简化版"，它是另一套工具，专门处理"有限、可数、组合爆炸"的世界——而车上的软件，全部活在这个世界里。</p>
+</div>
+
+<p>还有一层：这个单元的出发点是 u02 的结尾。那里我们把函数拆成了"集合 + 配对规则"，把"一样大"变成了"能配对"。现在我们再往前走一步：<strong>关系也是集合</strong>（笛卡尔积的子集），所以图——这个看起来最"图形化"的对象——其实只是"一个集合，加一个关系"。数学的统一性常常表现为这种"降级"：越基础的东西，越能装下越多的东西。</p>
+
+<h2 id="s2"><span class="num">2</span>集合与关系：图到底是什么</h2>
+
+<h3>先把 u02 的两件工具取出来</h3>
+
+<p>u02 里我们说：$A$ 与 $B$ 的笛卡尔积 $A\times B$ 是所有有序对 $(a,b)$ 的集合。一个<strong>关系</strong>（relation）$R$ 就是 $A\times B$ 的一个子集；$(a,b)\in R$ 写成 $a\,R\,b$。当 $A=B$ 时，$R$ 叫 $A$ 上的关系。</p>
+
+<p>关系可以带性质。三条最常用的：</p>
+
+<table>
+  <thead><tr><th style="width:20%">性质</th><th style="width:34%">形式说法</th><th>例子与反例</th></tr></thead>
+  <tbody>
+    <tr><td>自反</td><td>$\forall a,\ a\,R\,a$</td><td>$\le$ 自反；$&lt;$ 不自反</td></tr>
+    <tr><td>对称</td><td>$a\,R\,b \implies b\,R\,a$</td><td>"同余"对称；$\le$ 不对称</td></tr>
+    <tr><td>传递</td><td>$a\,R\,b,\ b\,R\,c \implies a\,R\,c$</td><td>$\le$ 传递；"朋友"不传递</td></tr>
+    <tr><td>反对称</td><td>$a\,R\,b,\ b\,R\,a \implies a=b$</td><td>$\subseteq$ 反对称；"同余"不反对称</td></tr>
+  </tbody>
+</table>
+
+<p>u02 里，自反 + 对称 + 传递 = <strong>等价关系</strong>，它把集合切成互不相交的等价类，得到商集。现在换一组：自反 + 反对称 + 传递 = <strong>偏序</strong>（partial order），记作 $\preceq$，$(P,\preceq)$ 叫<strong>偏序集</strong>（poset）。</p>
+
+<p>这两个概念是一对孪生子，但干的事完全相反：等价关系把东西<strong>合并</strong>（"这两个看成一样"），偏序把东西<strong>排列</strong>（"这个在另一个前面"）。而"排列"正是本单元的主线。</p>
+
+<h3>"偏"在哪里：全序与偏序的分水岭</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 全序与偏序 <em>TOTAL / PARTIAL ORDER</em></div>
+  <p>设 $\preceq$ 是集合 $P$ 上的偏序。若对任意 $a,b\in P$，必有 $a\preceq b$ 或 $b\preceq a$（即任意两个元素都<strong>可比</strong>），则称 $\preceq$ 是<strong>全序</strong>（total order，也叫线性序），$(P,\preceq)$ 叫全序集。</p>
+  <p>反之，若存在不可比元素对，这个序就只是偏的——"偏"字就是这个意思：它只对<em>一部分</em>元素对给出先后。</p>
+</div>
+
+<p>三个例子，一眼看出差别：</p>
+
+<ul>
+  <li>$(\mathbb{R},\le)$：全序。任意两个实数都能比大小。</li>
+  <li>$(\mathcal{P}(S),\subseteq)$，$S=\{1,2,3\}$：偏序。$\{1\}$ 与 $\{2\}$ 谁都不包含谁——<strong>不可比</strong>。</li>
+  <li>$(\mathbb{Z}^+,\mid)$（整除）：偏序。$2\mid 6$，$3\mid 6$，但 $2$ 与 $3$ 互不整除——不可比。</li>
+</ul>
+
+<p>现在把这个区分放到车上。<strong>设计约束几乎总是偏序，而机器需要全序。</strong></p>
+
+<p>拿一箱报文来说。应用层可能只提几条要求："制动相关的报文必须在驾驶辅助报文之前"、"网关转发的必须在源网段发出之后"。这些要求构成一个偏序：它规定了<em>一部分</em>先后，对绝大多数报文对什么都不说。但总线是一条线，一个时刻只能发一帧，硬件必须把全部报文排成全序。CAN 的做法粗暴而优雅：<strong>给每条报文一个 11 位整数 ID，数值小的先发</strong>——设计上无关的报文对，顺序就这样被数值大小决定了。</p>
+
+<p>把这件事记成一句话：</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>偏序 → 全序：一次有损压缩</div>
+  <p>偏序集若有多个"极小元"（没有东西在它前面），就不可能被排成唯一的一条线——你总要在几个都"可以最先"的元素里挑一个。这个"挑"就是<strong>线性化</strong>（linearization），也是拓扑排序的本质。CAN 把"挑"外包给了 ID 数值：代价是，一个纯粹为仲裁方便而选的大 ID（如诊断响应 <code>0x7E8</code>）会让它排在几乎最后，即使业务上它很急——这就是第二个凌晨问题的数学根源。</p>
+</div>
+
+<h3>覆盖关系：为什么 DAG 只画"直接依赖"</h3>
+
+<p>偏序里有一个很实用的概念：若 $a\prec b$ 且不存在 $c$ 使 $a\prec c\prec b$，则称 $b$ <strong>覆盖</strong>（cover）$a$。只有覆盖关系值得画，其余都能由传递性推出来（$1\mid2\mid4$ 就不必画 $1\mid4$）。只画覆盖关系得到的图叫<strong>哈斯图</strong>（Hasse diagram）：边数最少、无冗余、不含环。</p>
+
+<p>这个画面你应该很熟悉——<strong>它就是一张 DAG</strong>。反过来也成立：任何 DAG 都定义了顶点集上的一个偏序（$u\preceq v$ 当且仅当存在 $u$ 到 $v$ 的有向路径）。所以"有向无环图"与"有限偏序集"是同一件事的两种说法，哈斯图就是 DAG 的"传递约简"。</p>
+
+<h3>图的形式定义</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 图 <em>GRAPH</em></div>
+  <p>一个<strong>有向图</strong>（directed graph，digraph）是二元组 $G=(V,E)$，其中 $V$ 是顶点（vertex）的集合，$E\subseteq V\times V$ 是边（edge）的集合，每条边是一个有序对 $(u,v)$，记作 $u\to v$。</p>
+  <p>一个<strong>无向图</strong>是 $G=(V,E)$，其中 $E\subseteq\binom{V}{2}$，即每条边是一个二元子集 $\{u,v\}$，记作 $uv$。$\binom{V}{2}$ 表示"从 $V$ 中取 2 个元素的所有组合"，这正是 u02 里"二元子集族"的写法。</p>
+  <p>于是：<strong>图 = 一个集合 + 一个关系。</strong>顶点集是那个集合，边集是那个关系。u02 的两样工具，一行就造出了整门学科的对象。</p>
+</div>
+
+<p>几个必须马上分清的类型：</p>
+
+<table>
+  <thead><tr><th style="width:22%">名称</th><th style="width:38%">条件</th><th>工程里对应什么</th></tr></thead>
+  <tbody>
+    <tr><td>简单图（simple graph）</td><td>无自环（$u\ne v$）、无重边（同一对最多一条边）</td><td>模块依赖图（同一对模块一般只记一条依赖）</td></tr>
+    <tr><td>多重图（multigraph）</td><td>允许两顶点间多条边</td><td>同一对 ECU 之间的多路 CAN 通道、多条信号复用</td></tr>
+    <tr><td>带自环的图</td><td>允许 $u\to u$</td><td>模块自己调用自己（递归）、自反馈回路</td></tr>
+    <tr><td>带权图（weighted）</td><td>每条边附带一个数</td><td>传输延迟、线束长度、标定成本</td></tr>
+  </tbody>
+</table>
+
+<p>自环值得单独说一句：在握手引理里，一个自环会给顶点的度数贡献 <strong>2</strong>（出去一次、回来一次）。这个约定不是随手定的，它是让"度数之和 = 边数的两倍"这条定理在有自环时仍然成立的原因。第 4 节会看到，整个证明的关键就是"每条边贡献两次"。</p>
+
+<h3>邻接矩阵：图可以写成矩阵</h3>
+
+<p>给顶点编号 $v_1,\dots,v_n$，定义<strong>邻接矩阵</strong>（adjacency matrix）$A\in\{0,1\}^{n\times n}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A_{ij}=\begin{cases}1,& v_i\to v_j\ \text{是一条边}\\ 0,&\text{否则}\end{cases}</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>取一个 4 个顶点的小例子：$1\to2$、$1\to3$、$2\to1$、$2\to3$、$2\to4$、$3\to1$、$4\to2$。写成矩阵：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\begin{pmatrix}0&1&1&0\\1&0&1&1\\1&0&0&0\\0&1&0&0\end{pmatrix},\qquad
+\deg^{\text{out}}(v_i)=\sum_{j=1}^{4}A_{ij},\qquad \deg^{\text{in}}(v_j)=\sum_{i=1}^{4}A_{ij}.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>行和是出度，列和是入度。无向图的邻接矩阵是对称的（$A_{ij}=A_{ji}$），这时行和 = 列和 = 度数。第 1 行有 2 个 1，所以顶点 1 的出度是 2；第 1 列也有 2 个 1，入度也是 2。</p>
+
+<p>为什么值得写成矩阵？看这个：</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>$(A^k)_{ij}$ 就是长度为 $k$ 的路径条数</div>
+  <p>$(A^k)_{ij}$ 恰好是"从 $i$ 到 $j$、长度为 $k$ 的路径条数"。验证只需一行——$(A^2)_{ij}=\sum_m A_{im}A_{mj}$，求和号把中间点 $m$ 全数了一遍。用上面的矩阵试：$(A^2)_{14}=A_{12}A_{24}+A_{13}A_{34}=1+0=1$，即唯一的两步路径 $1\to2\to4$。</p>
+
+  <p>这是线性代数与图论之间最实用的一座桥：<strong>可达性、路径计数、连通分量，都能写成矩阵的幂与特征值</strong>（回指 u07、u08）。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>图不是画法</div>
+  <p>同一个图可以有无数种画法。$K_4$（4 个顶点、两两相连、共 6 条边）可以画成"三角形 + 中心一点连三条线"，也可以画成"正方形 + 两条对角线"。后一种画法里两条对角线交叉了，但<strong>交叉的是墨迹，不是图</strong>。</p>
+  <p>"边有没有交叉"是画法的性质；"<em>能不能</em>画成没有交叉"才是图的性质，它有个名字叫<strong>平面性</strong>（planarity），第 8 节专门讲。这个区分不是矫情：如果你把画法当成了图，你就会花一周时间优化一张图的"交叉数"，而真正该问的是它是否可平面。</p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>图的词汇：顶点、边、度、路径</h2>
+
+<p>图论的词汇不多，但每一个都对应一类工程问题。下面这张表建议你扫一遍，遇到不认识的再回头查——本单元后面会反复用到它们。</p>
+
+<table>
+  <thead><tr><th style="width:20%">术语</th><th style="width:40%">定义</th><th>车上的一句话</th></tr></thead>
+  <tbody>
+    <tr><td>度 $\deg v$</td><td>与 $v$ 关联的边的条数（自环算 2）</td><td>这个模块的耦合数：度越高，改动风险越大</td></tr>
+    <tr><td>入度 / 出度</td><td>有向图中指向 $v$ / 从 $v$ 出发的边数</td><td>入度 = 依赖几个别的模块；出度 = 被几个模块依赖</td></tr>
+    <tr><td>路径（path）</td><td>顶点序列 $v_0,v_1,\dots,v_k$，相邻者有边；长度 = $k$</td><td>一条启动链、一条报文转发路径</td></tr>
+    <tr><td>简单路径</td><td>顶点不重复的路径</td><td>"不重复初始化同一个模块"</td></tr>
+    <tr><td>回路 / 环</td><td>$v_0=v_k$ 的路径（$k\ge3$ 且中间不重复）</td><td>循环依赖、自反馈</td></tr>
+    <tr><td>连通</td><td>任意两顶点间有路径（无向）</td><td>任意两个 ECU 能互通</td></tr>
+    <tr><td>连通分量</td><td>极大的连通子图</td><td>一个物理网段；网关断开后的两半</td></tr>
+    <tr><td>桥（bridge）</td><td>删掉它会让连通分量变多的边</td><td>单点故障的那一根线</td></tr>
+    <tr><td>割点</td><td>删掉它会让连通分量变多的顶点</td><td>网关：它挂了，两个网段互相看不见</td></tr>
+    <tr><td>子图 / 生成子图</td><td>顶点边都取子集 / 顶点全保留只取部分边</td><td>部分功能启用时的模块子集</td></tr>
+    <tr><td>完全图 $K_n$</td><td>$n$ 个顶点、两两相连</td><td>最坏情况：所有模块互相依赖</td></tr>
+    <tr><td>二部图</td><td>顶点可分成两堆，边只在两堆之间</td><td>任务与执行单元的分配关系</td></tr>
+    <tr><td>生成树</td><td>连通图的、包含全部顶点的树形子图</td><td>启动顺序的最小骨架</td></tr>
+  </tbody>
+</table>
+
+<h3>逻辑连通 ≠ 物理连通</h3>
+
+<p>这是工程里最容易踩的一个陷阱，而它纯粹是"图"的问题。</p>
+
+<p>某车型的诊断网络：3 个 CAN 网段（动力、车身、信息），7 个 ECU，一个中央网关做路由。物理上看，这是<strong>三个连通分量</strong>——动力网段上的 ECU 与车身网段上的 ECU 之间没有直接连线。但诊断仪插在 OBD 口（挂在动力网段），它能读到全部 7 个 ECU 的故障码，因为在<strong>逻辑图</strong>里，网关把三个分量连成了一个。</p>
+
+<p>两张图，顶点集相同，边集不同：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G_{\text{phys}}:\ 3\ \text{个分量},\quad |E|=9;\qquad
+G_{\text{logic}}:\ 1\ \text{个分量},\quad |E|=11.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>差的 2 条边就是网关的两条路由规则。<strong>只要网关的转发表漏一条，逻辑图就断成两个分量</strong>，诊断仪就"看不见"某个网段——而物理连线一根都没坏。这是一个真实且常见的故障模式，它的数学描述是：$G_{\text{logic}}$ 的连通分量数从 1 变成了 2。用 BFS 数一下分量个数，比拿着万用表量线束快得多。</p>
+
+<p>这里顺便得到"可达性"的定义，它是第 13 节诊断状态机分析的核心：从顶点 $s$ 出发、沿有向边能走到的所有顶点，叫 $s$ 的<strong>可达集</strong>。求可达集的算法就是 BFS/DFS，复杂度 $O(V+E)$。这个名字听起来很唬人，其实就是"从 OBD 口出发，顺着转发表能摸到谁"。</p>
+
+<h3>度：一个被低估的数字</h3>
+
+<p>度看起来只是个计数，但它在工程里含义很具体。对模块依赖图，<strong>入度</strong>是它依赖几个模块，<strong>出度</strong>是被几个模块依赖；入度 12、出度 9 的模块，改一行就要重跑 21 条集成用例。对通信图，度是与它通信的 ECU 数——度高的节点既是攻击面，也是故障传播的枢纽，这就是网关永远在信息安全第一道防线上的原因。</p>
+
+<p>对安全论证树，内部节点的度是"它有几个子论证"，叶子度是 1，于是树的性质（$n$ 个节点 $n-1$ 条边）直接给出：<strong>证据节点的数量 = 支持关系的数量 + 1</strong>。评审员问"几条独立证据链"，你只需数叶子。</p>
+
+<p>顺带一句"几跳"：两点间的<strong>距离</strong>是最短路径的边数，所有点对距离的最大值叫<strong>直径</strong>——CAN 报文过一个网关算一跳，每跳都增加延迟与丢失机会。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>为什么先背词汇再谈定理</div>
+  <p>因为定理的<em>陈述</em>就是用这些词汇写的。握手引理说"度数之和等于边数的两倍"——你得先知道度是什么。欧拉公式说"$V-E+F=2$"——你得先知道面是什么（而面是画法的产物，这又回到第 2 节那个"图不是画法"的警告）。</p>
+  <p>更实际的理由：工程里 80% 的图论应用，只用到这张表里的词，不需要任何定理。会说"这个模块出度是 9"、"网关是割点"、"这条边是桥"，就已经能推动一次设计评审了。定理是在词汇不够用的时候才登场的。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>握手引理：度数之和为什么必定是偶数</h2>
+
+<p>第一个真正的定理，小到可以在餐巾纸上证完，却在后面每一节都会用到。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 握手引理 <em>HANDSHAKING LEMMA</em></div>
+  <p>设 $G=(V,E)$ 是任意无向图（允许重边与自环）。则</p>
+  <script type="text/x-tex" data-display="1">\sum_{v\in V}\deg v \;=\; 2\,|E|.</script>
+  <p>用一句话说：<strong>所有顶点的度数加起来，恰好是边数的两倍。</strong></p>
+  <div class="proof">
+    <p><strong>证明（双重计数）。</strong>考虑"关联对"的集合</p>
+    <script type="text/x-tex" data-display="1">I=\{(v,e)\ :\ v\in V,\ e\in E,\ v\ \text{是}\ e\ \text{的一个端点}\}.</script>
+    <p>我们数 $|I|$，用两种方式数，两种方式必须得到同一个数。</p>
+    <p><strong>按顶点数。</strong>固定 $v$，与它关联的边恰好有 $\deg v$ 条，所以 $v$ 贡献 $\deg v$ 个关联对。把 $v$ 遍历一遍：$|I|=\sum_{v\in V}\deg v$。</p>
+    <p><strong>按边数。</strong>固定一条边 $e=uv$。它有几个端点？两个：$u$ 和 $v$。所以 $e$ 贡献 2 个关联对（若 $u=v$ 即自环，则两个端点都是 $v$，仍贡献 2 个）。把 $e$ 遍历一遍：$|I|=2|E|$。</p>
+    <p>两个式子右边都是 $|I|$，于是 $\sum_v \deg v = 2|E|$。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这个证明只有三行，但它的技术——<strong>同一个集合用两种方式数</strong>（double counting）——是组合数学最常用的武器。它的威力在于完全绕开了"图长什么样"：不管你怎么画、有多少自环、边有没有交叉，只要有一条边，它就贡献两个端点；只要有一个顶点，它的度就是挂在上面的边数。定理对<em>所有</em>无向图成立，不是因为图听话，而是因为"数法"本身是结构性的。</p>
+
+<p>顺便说一句，这就是名字的来历：如果 $n$ 个人两两握手，握手的总次数是 $|E|$，而每个人握手的次数是他的度。所以"总握手次数 × 2 = 每个人握手次数之和"。任何一次聚会，你都可以让所有人报出自己握手几次，加起来一定是偶数。</p>
+
+<h3>第一个推论：奇度顶点必有偶数个</h3>
+
+<div class="theorem">
+  <div class="head">推论 · 奇度顶点的个数是偶数 <em>EVEN NUMBER OF ODD VERTICES</em></div>
+  <p>任何无向图中，度为奇数的顶点个数必为偶数。</p>
+  <div class="proof">
+    <p><strong>证明。</strong>把顶点按度的奇偶分成两组：$V_{\text{even}}$ 与 $V_{\text{odd}}$。由握手引理，</p>
+    <script type="text/x-tex" data-display="1">\sum_{v\in V_{\text{even}}}\deg v\;+\;\sum_{v\in V_{\text{odd}}}\deg v \;=\; 2|E|.</script>
+    <p>左边第一项是若干个<em>偶数</em>相加，所以它是偶数；右边 $2|E|$ 也是偶数。偶数加某一项等于偶数，那一项必须是偶数：$\sum_{v\in V_{\text{odd}}}\deg v$ 是偶数。而它是若干个<em>奇数</em>相加——$k$ 个奇数之和的奇偶性等于 $k$ 的奇偶性，所以 $k=|V_{\text{odd}}|$ 必须是偶数。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>逻辑链条只有一句：<strong>偶数 + 未知 = 偶数，所以未知是偶数；而只有偶数个奇数相加才会是偶数。</strong></p>
+
+<p>这个推论立刻否掉一类设计：你不可能画出一张"恰好 3 个模块有 3 条外部依赖"的依赖图。如果工具生成的报告说有这样一张图，那报告一定错了——多半是把某条重边算成了两条不同的边，或者漏了一条边。这就是不变量作为<strong>断言</strong>的用法：它不需要知道图的全部内容，就能判定一份数据自相矛盾。</p>
+
+<h3>第二个推论：完全图的边数</h3>
+
+<p>$K_n$ 是 $n$ 个顶点、两两相连的简单图。每个顶点的度都是 $n-1$，代入握手引理：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">n(n-1)=\sum_{v}\deg v=2|E(K_n)|\quad\Longrightarrow\quad |E(K_n)|=\frac{n(n-1)}{2}=\binom{n}{2}.</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>这也顺便解释了组合数 $\binom n2$ 的含义：从 $n$ 个顶点里选 2 个，就是选一条边。$n=8$ 时 $|E|=28$；$n=18$（第 13 节那个启动链的模块数）时，若所有模块两两依赖会有 153 条边——而实际只有 27 条，说明依赖图是<strong>稀疏</strong>的。稀疏性是所有 $O(V+E)$ 算法能在车上跑起来的前提。</p>
+
+<h3>看一张图，把引理数一遍</h3>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[1.4,6.6], "y":[2.6,7.6], "w":560, "h":380, "grid":0, "axis":0,
+  "pad":{"l":14,"r":14,"t":30,"b":14},
+  "title":"握手引理：2 + 3 + 3 + 3 + 2 + 1 = 14 = 2 × 7（奇数度的点标红，共 4 个）",
+  "series":[
+    {"seg":[[2,3.4],[4,3.4]],"color":"ink","width":1.5},
+    {"seg":[[4,3.4],[4,5.4]],"color":"ink","width":1.5},
+    {"seg":[[4,5.4],[2,5.4]],"color":"ink","width":1.5},
+    {"seg":[[2,5.4],[2,3.4]],"color":"ink","width":1.5},
+    {"seg":[[2,5.4],[3,6.9]],"color":"ink","width":1.5},
+    {"seg":[[4,5.4],[3,6.9]],"color":"ink","width":1.5},
+    {"seg":[[4,3.4],[5.6,3.4]],"color":"ink","width":1.5},
+    {"points":[[2,3.4],[3,6.9]],"mark":"dot","color":"indigo","size":6},
+    {"points":[[4,3.4],[4,5.4],[2,5.4],[5.6,3.4]],"mark":"dot","color":"crimson","size":6},
+    {"text":[1.72,3.05,"2"],"color":"indigo","size":11},
+    {"text":[4.0,3.02,"3"],"color":"crimson","size":11},
+    {"text":[4.38,5.78,"3"],"color":"crimson","size":11},
+    {"text":[1.6,5.78,"3"],"color":"crimson","size":11},
+    {"text":[2.95,7.35,"2"],"color":"indigo","size":11},
+    {"text":[5.95,3.78,"1"],"color":"crimson","size":11},
+    {"text":[4.0,2.82,"6 个顶点、7 条边：Σdeg = 2+3+3+3+2+1 = 14 = 2×7"],"color":"muted","size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">这个图形状像一座房子加一根旗杆，但它是什么形状完全不重要。重要的是：<strong>6 个顶点、7 条边、度数分别是 2,3,3,3,2,1，和为 14</strong>。</p>
+    <p>$14=2\times7$，握手引理成立。奇度顶点有 4 个（红点），是偶数，推论成立。</p>
+    <p>试着自己加一条边（比如把最右端那个顶点连回左下角），再数一遍：度数之和增加 2，奇度顶点里有一个从奇数翻成偶数、另一个从偶数翻成奇数——<strong>奇度顶点的<em>个数</em>可以变，但它的<em>奇偶性</em>永远不变</strong>。这就是不变量的味道。</p>
+  </div>
+</div>
+
+<h3>一个反例：度序列不能决定图</h3>
+
+<p>握手引理给的是<strong>必要条件</strong>：和为偶数、每个度在 $0$ 到 $n-1$ 之间。$(3,3,3,3,3)$ 和为 15，直接被否掉——你不必尝试画它。但条件满足也不代表唯一：$C_6$（六边形的环）与 $2C_3$（两个互不相交的三角形）的度数序列都是 $(2,2,2,2,2,2)$，前者连通、直径 3，后者不连通、跨分量不可达。<strong>度序列是"指纹"，不是身份证明</strong>：序列不同一定变了，序列相同不能推出没变。工程上足够做改动初筛，不够做等价性证明。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>两个常见的计数错误</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>把有向边当成无向边数。</strong>握手引理对无向图成立。有向图里对应的是 $\sum_v \deg^{-}(v)=\sum_v \deg^{+}(v)=|E|$——出度之和<em>等于</em>边数，不是两倍。因为每条边只有一个起点、一个终点。</li>
+    <li><strong>以为"和为偶数"就够。</strong>它只是必要条件。$(3,3,3,3,3)$ 和为 15，直接被否掉；但 $(4,4,4,1,1)$ 和为 14、每个度也在范围内，仍然不可实现（两个度为 4 的顶点会强迫最后两项至少为 2）。真正的充要条件是 Erdős–Gallai 不等式组，我们只提不证——第 15 节习题会让你亲手证这个反例。</li>
+  </ol>
+</div>
+
+<h2 id="s5"><span class="num">5</span>树：最少的连线，最多的结构</h2>
+
+<h3>定义与三个日常例子</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 树 <em>TREE</em></div>
+  <p><strong>树</strong>是连通且无环的无向图。树的连通子图叫<strong>子树</strong>；一个图的、包含全部顶点的树形子图叫<strong>生成树</strong>（spanning tree）。若图不连通而每个连通分量都是树，则称它为<strong>森林</strong>（forest）。</p>
+</div>
+
+<p>树上你其实天天见，只是没这么叫：</p>
+
+<ul>
+  <li><strong>文件系统</strong>：目录是内部节点，文件是叶子。无环是硬性要求——有环的话 <code>cd ..</code> 会走进死循环。</li>
+  <li><strong>安全论证（GSN）</strong>：顶层目标在上，子目标往下分，最底层是证据；每份证据只能支持一个上层节点。评审员问"几条独立证据链"，问的就是叶子数。</li>
+  <li><strong>启动顺序的骨架</strong>：从 18 个模块的依赖 DAG 里取一棵保留 17 条边的生成树，就足以定下一个合法启动顺序；多一条边可能引入冗余约束，少一条边就有两个模块可以任意先后。</li>
+</ul>
+
+<h3>引理：每棵树都有叶子，而且至少两片</h3>
+
+<div class="theorem">
+  <div class="head">引理 · 叶子存在 <em>LEAF</em></div>
+  <p>设 $T$ 是一棵有 $n\ge2$ 个顶点的树。则 $T$ 中至少有两个度数为 1 的顶点（称为<strong>叶子</strong>，leaf）。</p>
+  <div class="proof">
+    <p><strong>证明。</strong>取 $T$ 中一条最长的简单路径 $P=v_0v_1\cdots v_k$。因为 $n\ge2$ 且 $T$ 连通，这样的路径长度 $k\ge1$。</p>
+    <p>先看端点 $v_0$。它的每一个邻居都必须落在 $P$ 上：否则设 $v_0$ 有一个邻居 $u$ 不在 $P$ 上，则 $uv_0v_1\cdots v_k$ 是一条更长的简单路径，与 $P$ 最长矛盾。</p>
+    <p>再看 $v_0$ 在 $P$ 上的邻居。它一定包含 $v_1$。假设它还包含某个 $v_j$（$j\ge2$），那么 $v_0v_1\cdots v_jv_0$ 构成一个环，与树无环矛盾。所以 $v_0$ 的邻居只有 $v_1$，即 $\deg v_0=1$。</p>
+    <p>完全对称地，$v_k$ 也是叶子。又因为 $k\ge1$，$v_0\ne v_k$，所以至少有两片叶子。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这个引理是"最长路径"技巧的典范：<strong>取一个极端对象，然后证明它必须满足某个性质，否则可以做得更极端。</strong> 在别的地方你会见到它的同族：分析里取"最小的 $\varepsilon$"，优化里取"最优点"，数论里取"最小的反例"。同一个动作。</p>
+
+<h3>主定理：$n$ 个顶点的树有 $n-1$ 条边</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 树的边数 <em>n − 1 EDGES</em></div>
+  <p>设 $T$ 是有 $n$ 个顶点的树，则 $|E(T)|=n-1$。</p>
+  <div class="proof">
+    <p><strong>证明（对 $n$ 归纳）。</strong></p>
+    <p><em>基础情形</em> $n=1$：只有一个顶点，没有边，$|E|=0=1-1$。成立。</p>
+    <p><em>归纳步骤。</em>设 $n\ge2$，并假设所有顶点数小于 $n$ 的树都满足定理。由上面的引理，$T$ 有一片叶子 $v$（$\deg v=1$）。令 $T'=T-v$，即删掉 $v$ 以及与它相连的那唯一一条边。</p>
+    <p>先验证 $T'$ 仍是一棵树：</p>
+    <ul style="margin:.3rem 0">
+      <li>$T'$ <strong>连通</strong>：任取 $T'$ 中两点 $a,b$。它们在 $T$ 中有路径。若这条路径经过 $v$，那 $v$ 在路径内部，需要用到它的两条边（进和出），与 $\deg v=1$ 矛盾。所以路径不经过 $v$，整条都在 $T'$ 里。</li>
+      <li>$T'$ <strong>无环</strong>：$T$ 里没有环，删掉顶点和边不可能造出环，只能删掉环。</li>
+    </ul>
+    <p>所以 $T'$ 是有 $n-1$ 个顶点的树。由归纳假设，$|E(T')|=n-2$。而 $T$ 恰比 $T'$ 多那一条边 $v$ 所连的边，所以</p>
+    <script type="text/x-tex" data-display="1">|E(T)|=|E(T')|+1=(n-2)+1=n-1.</script>
+    <p>归纳完成。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,9.2], "y":[1.1,7.4], "w":640, "h":360, "grid":0, "axis":0,
+  "pad":{"l":12,"r":12,"t":30,"b":12},
+  "title":"归纳的那一步：n 减 1，边也减 1，差 n − |E| 始终是 1",
+  "series":[
+    {"seg":[[0.9,4.6],[0.9,2.8]],"color":"ink","width":1.5},
+    {"seg":[[0.9,4.6],[2.4,5.6]],"color":"ink","width":1.5},
+    {"seg":[[0.9,2.8],[2.4,3.7]],"color":"ink","width":1.5},
+    {"seg":[[0.9,2.8],[2.4,1.9]],"color":"ink","width":1.5},
+    {"seg":[[2.4,3.7],[3.9,2.8]],"color":"crimson","width":1.5,"dash":1},
+    {"seg":[[2.4,5.6],[3.9,4.6]],"color":"ink","width":1.5},
+    {"points":[[0.9,4.6],[0.9,2.8],[2.4,5.6],[2.4,3.7],[2.4,1.9],[3.9,4.6]],"mark":"dot","color":"indigo","size":5.5},
+    {"points":[[3.9,2.8]],"mark":"open","color":"crimson","size":6},
+    {"text":[3.9,2.42,"叶子 v"],"color":"crimson","size":10.5},
+    {"text":[2.4,6.9,"T：n = 7，|E| = 6"],"color":"muted","size":11},
+    {"text":[2.4,1.5,"n − |E| = 7 − 6 = 1"],"color":"muted","size":10.5},
+
+    {"seg":[[5.4,4.6],[5.4,2.8]],"color":"ink","width":1.5},
+    {"seg":[[5.4,4.6],[6.9,5.6]],"color":"ink","width":1.5},
+    {"seg":[[5.4,2.8],[6.9,3.7]],"color":"ink","width":1.5},
+    {"seg":[[5.4,2.8],[6.9,1.9]],"color":"ink","width":1.5},
+    {"seg":[[6.9,5.6],[8.4,4.6]],"color":"ink","width":1.5},
+    {"points":[[5.4,4.6],[5.4,2.8],[6.9,5.6],[6.9,3.7],[6.9,1.9],[8.4,4.6]],"mark":"dot","color":"indigo","size":5.5},
+    {"text":[6.9,6.9,"T′ = T − v：n = 6，|E| = 5"],"color":"muted","size":11},
+    {"text":[6.9,1.5,"6 − 5 = 1（不变）"],"color":"muted","size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">左边是 $T$：7 个顶点、6 条边。右边是删掉叶子 $v$（以及它唯一那条边）之后的 $T'$：6 个顶点、5 条边。</p>
+    <p>关键不是"$T'$ 也是树"这件事看起来显然，而是<strong>为什么它必须也是树</strong>：连通性靠"$\deg v=1$ 保证了没有路径需要穿过 $v$"，无环性靠"删东西造不出环"。这两句话就是归纳能进行下去的全部理由。</p>
+    <p>把这个操作重复 $n-1$ 次，你会把树削到只剩一个顶点，每削一次顶点数减 1、边数减 1。<strong>于是边数必定等于顶点数减 1——不是巧合，是归纳过程本身。</strong></p>
+  </div>
+</div>
+
+<h3>反过来：连通 + $n-1$ 条边也够了</h3>
+
+<p>上面的定理说"树 ⟹ $n-1$ 边"。反过来成立吗？如果一张连通图恰好有 $n-1$ 条边，它一定是树吗？</p>
+
+<div class="theorem">
+  <div class="head">定理 · 反向刻画 <em>CONVERSE</em></div>
+  <p>若 $G$ 是 $n$ 个顶点的连通图且 $|E|=n-1$，则 $G$ 是树。</p>
+  <div class="proof">
+    <p><strong>证明。</strong>先注意一个事实：<strong>任何连通图都有生成树。</strong> 做法是：只要图里还有环，就删掉环上的一条边。删掉后剩下的图仍然连通（环上那条边被删了，它的两个端点还能沿环的另一侧相通），如此反复直到无环。得到的子图连通、无环、含全部 $n$ 个顶点，是生成树，因而由上一个定理它有 $n-1$ 条边。</p>
+    <p>现在设 $G$ 连通、$|E|=n-1$。取 $G$ 的一棵生成树 $T$，$T$ 的边全部是 $G$ 的边，且 $|E(T)|=n-1=|E(G)|$。两个有限集合，一个包含另一个且基数相同，只能相等：$E(T)=E(G)$。所以 $G=T$，是树。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>把两条定理合起来，树就有了六种等价说法。这张表值得记住，因为它让你在证明里可以自由切换"用哪个定义"：</p>
+
+<table>
+  <thead><tr><th style="width:8%">编号</th><th style="width:44%">说法</th><th>什么时候好用</th></tr></thead>
+  <tbody>
+    <tr><td>(a)</td><td>连通且无环</td><td>定义，判断时用</td></tr>
+    <tr><td>(b)</td><td>连通且 $|E|=n-1$</td><td>算边数时用（生成树、森林）</td></tr>
+    <tr><td>(c)</td><td>无环且 $|E|=n-1$</td><td>证明"不连通不可能"时用</td></tr>
+    <tr><td>(d)</td><td>任意两点间恰有一条简单路径</td><td>唯一性论证（路由、父指针）</td></tr>
+    <tr><td>(e)</td><td>连通，且每条边都是桥</td><td>可靠性分析（没有冗余）</td></tr>
+    <tr><td>(f)</td><td>无环，且加任意一条新边恰产生一个环</td><td>讨论"加一条冗余边"的后果</td></tr>
+  </tbody>
+</table>
+
+<p>(c) 为什么成立？若不连通，设连通分量为 $T_1,\dots,T_k$（$k\ge2$），每个分量都是树，顶点数 $n_i$，则 $|E|=\sum_i(n_i-1)=n-k&lt;n-1$，与 $|E|=n-1$ 矛盾。这个论证顺手给出了森林的公式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{森林：}n\ \text{个顶点},\ k\ \text{棵树}\quad\Longrightarrow\quad |E|=n-k.</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>(e) 与 (f) 说的是同一件事的两面：树"刚好连上"，一条边都不能少（少了就断），也一条边都不能多（多了就有环）。<strong>这个"刚好"就是树的全部魅力，也是它的全部脆弱。</strong></p>
+
+<h3>生成树与 Cayley 公式（只提）</h3>
+
+<p>从连通图 $G$ 里删掉一些边使之成为树，得到的树叫生成树。生成树一般不唯一。有多少棵？对完全图有一个漂亮的答案（Cayley，1889）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\tau(K_n)=n^{\,n-2}.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>$n=4$：16 棵；$n=10$：$10^8=1$ 亿棵。这里<strong>只叙述，不证明</strong>（证明要用 Prüfer 序列或矩阵树定理）。工程上更常用的是"生成树"这个<em>对象</em>而不是它的计数：以太网的生成树协议用它消除环路；gPTP 时间同步用它确定主时钟的传播路径；AUTOSAR 的启动顺序本质上是在依赖 DAG 上取一棵保留 17 条边的生成树。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>树是"最省的连通"，也是"最脆的连通"</div>
+  <p>连通图的边数至少是 $n-1$，取等号时就是树。所以树上没有任何冗余：任意一条边断掉，图就不连通了。这与"可靠性要求冗余"直接冲突——这就是为什么真实的网络拓扑几乎<em>不是</em>树（CAN 是总线、以太网有环网冗余），而"生成树"只是用来<em>计算</em>的一个骨架。</p>
+  <p>反过来说，如果你的设计里"必须有一个唯一的顺序"，那你其实在要求一张树或一个线性序；而在要求容错的地方，你必须故意引入环（冗余路径）。<strong>同一个结构，在一处是缺陷，在另一处是特性。</strong></p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>DAG 与拓扑排序：把偏序排成一条线</h2>
+
+<h3>有向无环图</h3>
+
+<div class="theorem">
+  <div class="head">定义 · DAG 与拓扑序 <em>DAG / TOPOLOGICAL ORDER</em></div>
+  <p><strong>有向无环图</strong>（directed acyclic graph，DAG）是不含任何有向环的有向图。这里"环"指长度 $\ge1$ 的有向闭路径；长度 1 的环就是自环 $v\to v$，长度 2 的环是 $u\to v\to u$。</p>
+  <p>DAG $G=(V,E)$ 的一个<strong>拓扑排序</strong>（topological sort / topological order）是 $V$ 的一个线性排列 $v_1,v_2,\dots,v_n$，使得对每条边 $v_i\to v_j$ 都有 $i&lt;j$。换句话说：<strong>把所有顶点排成一行，让每条边都从左指向右。</strong></p>
+</div>
+
+<p>这个定义短得几乎不像定义，但它精确地抓住了"合法顺序"这个概念。回到第 1 节：启动顺序就是启动依赖 DAG 的一个拓扑排序；编译顺序就是头文件包含 DAG 的拓扑排序；电子表格的重算顺序就是公式引用 DAG 的拓扑排序。这三件事在工程上看起来毫不相干，数学上是同一个问题。</p>
+
+<p>注意定义里没有说"唯一"。一个 DAG 可以有很多个拓扑排序——正因为它对应的是一个<strong>偏序</strong>，而偏序不决定全序。第 1 节那句话在这里落地了：拓扑排序就是把偏序<em>线性化</em>，而线性化的方式通常不止一种。</p>
+
+<h3>为什么 DAG 一定有"起点"</h3>
+
+<div class="theorem">
+  <div class="head">引理 · DAG 必有源 <em>SOURCE</em></div>
+  <p>任何非空的有限 DAG 至少有一个入度为 0 的顶点（称为<strong>源</strong>，source），也至少有一个出度为 0 的顶点（称为<strong>汇</strong>，sink）。</p>
+  <div class="proof">
+    <p><strong>证明。</strong>反设每个顶点的入度都 $\ge1$。任取一个顶点 $v_0$，因为它入度 $\ge1$，存在边 $v_1\to v_0$；$v_1$ 入度也 $\ge1$，存在边 $v_2\to v_1$；如此一直往"上游"走，得到序列 $v_0,v_1,v_2,\dots$。顶点只有有限个，所以某个顶点会重复出现，设 $v_i=v_j$（$i&lt;j$）。于是 $v_j\to v_{j-1}\to\cdots\to v_i$ 是一条有向闭路径，即一个环，与 DAG 矛盾。</p>
+    <p>所以必有入度为 0 的顶点。把全部箭头反向，同样的论证给出出度为 0 的顶点。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这个证明是"<strong>无限走必有重复，重复即是环</strong>"这个模式的原型。有限性是关键：在无限 DAG 上源可能不存在（整数集上的 $\to$ 就没有源）。车上的一切都是有限的，所以我们总能起步。</p>
+
+<h3>Kahn 算法：一步一步剥掉源</h3>
+
+<p>既然 DAG 必有源，一个自然的算法就出现了：<strong>反复找源、输出它、把它删掉</strong>。删掉一个源之后，它指向的那些顶点可能变成新的源。这就是 Kahn 在 1962 年提出的算法。</p>
+
+<pre><code>算法 Kahn(G):
+  1. 对每个顶点 v，算入度 indeg[v]
+  2. 把所有 indeg[v] == 0 的顶点放进队列 Q
+  3. order = []
+  4. while Q 非空:
+        u = Q.pop()
+        order.append(u)
+        for v in adj[u]:          # u 的每一个后继
+            indeg[v] -= 1
+            if indeg[v] == 0: Q.push(v)
+  5. if len(order) &lt; |V|: 报告"存在环"，并输出 order 作为"能排的部分"
+     else: 输出 order 作为拓扑序
+</code></pre>
+
+<div class="theorem">
+  <div class="head">定理 · 正确性 <em>CORRECTNESS</em></div>
+  <p>Kahn 算法在输入 DAG 时输出一个拓扑序，在输入含环图时输出"环存在"。时间复杂度 $O(V+E)$。</p>
+  <div class="proof">
+    <p><strong>（1）输出合法。</strong>只需证：算法输出 $u$ 时，$u$ 的所有前驱都已被输出。$u$ 进入队列的唯一条件是 $\mathrm{indeg}[u]$ 被减到 0；而每输出一个前驱 $w$，就执行一次 $\mathrm{indeg}[u]\mathrel{-}=1$。初始 $\mathrm{indeg}[u]$ 等于前驱个数，所以它减到 0 当且仅当所有前驱都输出过了。因此每条边 $w\to u$ 都满足"$w$ 先于 $u$"，即输出序列是一个拓扑序。</p>
+    <p><strong>（2）DAG 时输出全部顶点。</strong>对算法执行的任一步，看"尚未输出"的顶点诱导出的子图：它仍是 DAG（删点删边不会造出环）。由引理，这个子图若有顶点就必有源，而那个源的入度在子图里是 0，也就是在算法里被减到 0 了——它会在（或已在）队列中。所以只要还有顶点没输出，队列就不会空。$V$ 有限，循环必终止于所有顶点都输出。</p>
+    <p><strong>（3）输出不全 ⟺ 有环。</strong>若输出数小于 $V$，设 $S$ 是未输出的顶点集，非空。由于循环结束时队列为空，$S$ 中每个顶点在子图 $G[S]$ 里的入度都 $\ge1$（否则它早该入队）。从任意 $u\in S$ 出发反复沿入边后退，必重复，得到一个环。所以"输出不全"必然意味着有环——这正是环检测。</p>
+    <p><strong>（4）复杂度。</strong>每个顶点入队出队一次，每条边被检查一次，邻接表存储下总代价 $O(V+E)$。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>第（3）条是本单元最有工程价值的一句话。它把"有没有循环依赖"从一个需要人肉阅读代码的问题，变成了一个 $O(V+E)$ 的判定。而且它给出的不只是"有环"，还给出了<strong>环的位置</strong>：未输出的集合 $S$ 恰好包含环，并且 $S$ 之外的顶点都是"无辜的"（它们确实能排）。集成时这份名单比"启动失败"四个字有用一万倍。</p>
+
+<h3>看一张真图：9 个模块、11 条依赖</h3>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,11], "y":[1.4,7.4], "w":640, "h":400, "grid":0, "axis":0,
+  "pad":{"l":12,"r":12,"t":30,"b":12},
+  "title":"ECU 启动依赖：9 个模块、11 条依赖边——一个 DAG（箭头 = 必须在之前）",
+  "series":[
+    {"arrow":[1,4.4,3.2,5.6],"color":"muted","width":1.4},
+    {"arrow":[1,4.4,3.2,3.2],"color":"muted","width":1.4},
+    {"arrow":[3.2,5.6,5.4,5.6],"color":"muted","width":1.4},
+    {"arrow":[3.2,3.2,5.4,3.2],"color":"muted","width":1.4},
+    {"arrow":[5.4,3.2,5.4,5.2],"color":"muted","width":1.4},
+    {"arrow":[5.6,5.75,7.4,6.4],"color":"muted","width":1.4},
+    {"arrow":[5.6,5.6,7.4,4.5],"color":"muted","width":1.4},
+    {"arrow":[5.6,5.35,7.4,2.5],"color":"muted","width":1.4},
+    {"arrow":[7.6,6.5,9.7,4.6],"color":"muted","width":1.4},
+    {"arrow":[7.6,4.4,9.7,4.35],"color":"muted","width":1.4},
+    {"arrow":[7.6,2.3,9.7,4.15],"color":"muted","width":1.4},
+    {"points":[[1,4.4],[3.2,5.6],[3.2,3.2],[5.4,3.2],[5.4,5.6],[7.6,6.5],[7.6,4.4],[7.6,2.3],[9.9,4.4]],"mark":"dot","color":"indigo","size":5.5},
+    {"text":[1,3.95,"PMIC"],"color":"indigo","size":10.5},
+    {"text":[3.2,6.05,"CLK"],"color":"indigo","size":10.5},
+    {"text":[3.2,2.75,"RAM 自检"],"color":"indigo","size":10.5},
+    {"text":[5.4,2.75,"FLS"],"color":"indigo","size":10.5},
+    {"text":[5.4,6.05,"OS"],"color":"indigo","size":10.5},
+    {"text":[7.6,6.95,"COM"],"color":"indigo","size":10.5},
+    {"text":[7.85,4.5,"DCM"],"color":"indigo","size":10.5,"anchor":"start"},
+    {"text":[7.6,1.85,"DEM"],"color":"indigo","size":10.5},
+    {"text":[9.9,3.95,"APP"],"color":"indigo","size":10.5},
+    {"text":[5.5,1.62,"拓扑序：PMIC → CLK → RAM → FLS → OS → COM → DCM → DEM → APP"],"color":"muted","size":10.5}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">这张图是第 1 节那个"上电卡死"故事的骨架。$PMIC$ 是唯一的源（入度 0），$APP$ 是唯一的汇（出度 0）。</p>
+    <p>把它手算一遍：入度表 $0,1,1,1,2,1,1,1,3$。初始队列只有 $\{PMIC\}$。剥掉 $PMIC$ 后 $CLK$、$RAM$ 都变成 0；剥掉 $CLK$ 不动任何人（$OS$ 还差一条边）；剥掉 $RAM$ 让 $FLS$ 归零；剥掉 $FLS$ 让 $OS$ 归零；$OS$ 一出，$COM$、$DCM$、$DEM$ 三个同时归零——<strong>队列第一次出现三个候选</strong>，这就是"拓扑序不唯一"的现场。</p>
+    <p>如果再加一条 <code>COM → OS</code> 的边（现实里的理由很普通："<code>Com_Init</code> 要读 OS 的核心号"），环就出现了：$\text{OS}\to\text{COM}$ 与 $\text{COM}\to\text{OS}$ 互相要求对方先完成。<strong>Kahn 会在输出 4 个顶点后卡住</strong>（$PMIC,CLK,RAM,FLS$），把 $OS,COM,DCM,DEM,APP$ 五个留在未输出集合里。注意卡住的集合<em>比环大</em>：$DCM$、$DEM$、$APP$ 本身无辜，它们只是排在环的下游。第 14 节的 LAB 会把这份名单原样打印出来。</p>
+  </div>
+</div>
+
+<h3>手算一遍：每个时刻队列里有什么</h3>
+
+<table>
+  <thead><tr><th class="num" style="width:8%">步</th><th style="width:16%">出队</th><th style="width:30%">谁变成了新的源</th><th>队列（处理后）</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0</td><td>—</td><td>—</td><td>PMIC</td></tr>
+    <tr><td class="num">1</td><td>PMIC</td><td>CLK、RAM</td><td>CLK, RAM</td></tr>
+    <tr><td class="num">2</td><td>CLK</td><td>（无：OS 还差一条）</td><td>RAM</td></tr>
+    <tr><td class="num">3</td><td>RAM</td><td>FLS</td><td>FLS</td></tr>
+    <tr><td class="num">4</td><td>FLS</td><td>OS</td><td>OS</td></tr>
+    <tr><td class="num">5</td><td>OS</td><td>COM、DCM、DEM</td><td>COM, DCM, DEM</td></tr>
+    <tr><td class="num">6</td><td>COM</td><td>（无）</td><td>DCM, DEM</td></tr>
+    <tr><td class="num">7</td><td>DCM</td><td>（无）</td><td>DEM</td></tr>
+    <tr><td class="num">8</td><td>DEM</td><td>APP</td><td>APP</td></tr>
+    <tr><td class="num">9</td><td>APP</td><td>（无）</td><td>空</td></tr>
+  </tbody>
+</table>
+
+<p>这有一个直接后果，值得单独警告：</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>拓扑排序是"合法"的，不是"确定"的</div>
+  <p>如果你的构建脚本每次跑出来的顺序都不一样，而某一次恰好挂了一个单元测试，你会浪费两天去查一个根本不存在的不确定性 bug。<strong>拓扑序的不唯一性会伪装成"随机失败"。</strong></p>
+  <p>解决办法不是"多跑几次"，而是<strong>把平局打破规则显式化</strong>：用一个确定的比较函数（比如按模块名的哈希、按配置表里的优先级字段）做优先队列。这时算法输出的就是"在给定优先级下的唯一线性化"。</p>
+  <p>CAN 的仲裁正是这么做的：用 11 位 ID 的数值大小当比较函数，不给"平局"留空间。代价是这个函数全局、静态，无法表达"这一次诊断会话比其他报文都重要"这种临时需求。</p>
+</div>
+
+<h3>拓扑序什么时候唯一</h3>
+
+<p>既然不唯一是常态，那唯一是什么时候？</p>
+
+<div class="theorem">
+  <div class="head">命题 · 唯一性 <em>UNIQUENESS</em></div>
+  <p>设 $G$ 是 $n$ 个顶点的 DAG。$G$ 的拓扑序唯一，当且仅当每一步 Kahn 算法中队列恰好只有一个元素；等价地，当且仅当 $G$ 中存在一条经过全部 $n$ 个顶点的有向路径（即 $G$ 含一条哈密顿路径）。</p>
+  <div class="proof">
+    <p><strong>必要性。</strong>若某一步队列里有两个顶点 $a\ne b$，它们都是当前子图的源，所以 $a$ 与 $b$ 在 $G$ 中互不可达（若 $a$ 能到 $b$，$b$ 的入度就不会是 0）。于是"先 $a$ 后 $b"与"先 $b$ 后 $a"都给出合法的拓扑序，不唯一。</p>
+    <p><strong>充分性。</strong>若每一步队列都只有一个元素，输出就是强制的，拓扑序自然唯一。而"队列始终只有一个元素"意味着 $v_{i+1}$ 的所有前驱都在 $\{v_1,\dots,v_i\}$ 中。于是可从 $v_{i+1}$ 沿入边后退，有限步内走到某个 $v_j$（$j\le i$），把这条反向路径正向接到已有路径上——归纳地得到 $v_1\to v_2\to\cdots\to v_n$ 的有向路径。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>工程中拓扑序几乎从不唯一。这不是缺陷：它说明依赖没有把设计锁死（可以先 DCM 也可以先 DEM）。真正的风险是<strong>代码无意中依赖了某个特定顺序</strong>（DCM 的初始化恰好写了某个 DEM 变量），而依赖图里没有这条边。这种"隐式依赖"最阴：图是合法 DAG，运行时不合法，因为真实的边比文档上多一条。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>把"顺序"从人脑里搬到图里</div>
+  <p>Kahn 只有 20 行，但它把"谁先谁后"从只有老员工知道的口头约定，变成一份可以从配置生成、可以被工具检查、能在 CI 里跑的<strong>产物</strong>。而一旦顺序是算出来的，环检测就免费了——"环"正是集成阶段最贵的一类缺陷：不是某个模块错了，而是<strong>模块之间的一组关系不可能同时成立</strong>，谁都没错，但系统起不来。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>欧拉与哈密顿：两种"走一遍"</h2>
+
+<p>1736 年，柯尼斯堡的市民在争论一个问题：城里有七座桥横跨普雷格尔河，能不能走一条路线，把每座桥都恰好走一次，最后回到出发点？欧拉证明了不能，而且给出的理由与桥的长度、河岸的形状毫无关系——只与"每个地点连着几座桥"有关。这篇论文被公认为图论的开端，也是"拓扑"这个词第一次以现代意义出现。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 欧拉回路与欧拉路径 <em>EULERIAN</em></div>
+  <p><strong>欧拉回路</strong>（Eulerian circuit）是一条经过每条边恰好一次、并回到起点的闭路径。<strong>欧拉路径</strong>（Eulerian trail）允许起点与终点不同，但仍要求每条边恰好一次。</p>
+  <p>注意：说的是<strong>边</strong>，不是顶点。顶点可以重复经过。</p>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · 欧拉判据 <em>EULER'S CRITERION（只叙述）</em></div>
+  <p>设 $G$ 是连通的非空无向图。</p>
+  <ul style="margin:.3rem 0">
+    <li>$G$ 有欧拉回路 $\iff$ 每个顶点的度都是偶数。</li>
+    <li>$G$ 有欧拉路径（非回路）$\iff$ 恰有两个顶点的度为奇数（它们必是路径的两个端点）。</li>
+  </ul>
+  <p>有向版：忽略方向后连通，且每个顶点入度 = 出度，则有欧拉回路。</p>
+</div>
+
+<p>为什么"度数全偶"就够？直觉一句话：<strong>路径每经过一个顶点就要用掉两条边（一进一出）</strong>，只有起点和终点可以只"用掉半次"。所以除起点终点外，每个顶点挂着的边必须两两配对，度必须是偶数。柯尼斯堡四个地点的度是 3、3、3、5——四个奇数，连"路径"（两个奇数）都不满足。完整证明还要处理"局部能配对不等于全局能连成一条路"（这正是连通性假设的用处），但骨架就这么朴素。</p>
+
+<p>这条判据把"能不能一条道走完"变成了"数一数度数"：$O(V)$，不用搜索。典型应用是<strong>巡检与扫雪车路线</strong>：道路网若所有交叉口度数为偶，就能设计一条不重复走任何路段的路线；若有奇度路口就必须重复走一些——最少重复多少？把奇度顶点两两配对、求配对间最短路径之和，这就是中国邮递员问题（无向图有多项式算法，有向图却是 NP-难的）。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 哈密顿回路 <em>HAMILTONIAN</em></div>
+  <p><strong>哈密顿回路</strong>是经过每个<strong>顶点</strong>恰好一次、并回到起点的闭路径。<strong>哈密顿路径</strong>允许起终点不同。</p>
+</div>
+
+<p>只改了一个字（边 → 点），难度却天翻地覆。判断一个图有没有欧拉回路是 $O(V)$ 的；判断有没有哈密顿回路，是 NP-完全的——目前没有已知的多项式算法，而且大家普遍相信不存在（这就是 P ≠ NP 问题的一部分）。</p>
+
+<p>为什么难？因为"局部信息"不够了。欧拉判据只看每个顶点的度数，而这些局部信息加起来奇迹般地决定了全局可能性；哈密顿问题要求"一条路径覆盖所有顶点"，每一步的选择都会改变剩下哪些顶点还能被覆盖，全局约束无法分解成局部的和。这就是组合问题的两种命运：<strong>有些全局问题可以被局部信息完全决定，有些不能。</strong></p>
+
+<p>哈密顿问题只有充分条件。最著名的是 Dirac 的：若 $n\ge3$ 且每个顶点的度都 $\ge n/2$，则 $G$ 有哈密顿回路。它的本质是"够稠密就必有"——而稀疏图上是否存在，只能靠搜索。</p>
+
+<table>
+  <thead><tr><th style="width:16%"></th><th style="width:42%">欧拉：走遍每条<strong>边</strong></th><th>哈密顿：走遍每个<strong>点</strong></th></tr></thead>
+  <tbody>
+    <tr><td>判定</td><td>数度数，$O(V+E)$</td><td>NP-完全，无多项式算法</td></tr>
+    <tr><td>判据</td><td>有简洁充要条件</td><td>只有充分条件，无简洁充要条件</td></tr>
+    <tr><td>车上场景</td><td>线束巡检、扫雪车、垃圾清运、总线测试遍历</td><td>测试探针路径、点焊机器人、逐 ECU 诊断脚本</td></tr>
+    <tr><td>加权版</td><td>中国邮递员问题（多项式）</td><td>旅行商问题 TSP（NP-难）</td></tr>
+  </tbody>
+</table>
+
+<p>把这张表和 u06 的复杂度概念接上：<strong>只差一个字的问题，复杂度可以差一个世界。</strong> 18 节点的启动图，欧拉判据是微秒级；若需求变成"设计一条测试序列，把 18 个模块每个恰好访问一次且总时间最短"，你面对的就是 TSP，18 个点的精确解已经要跑很久——只能上启发式。</p>
+
+<h2 id="s8"><span class="num">8</span>平面图与欧拉公式：一个整数抓住形状</h2>
+
+<h3>什么时候图能被"摊平"</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 平面图与面 <em>PLANAR / FACE</em></div>
+  <p>若图 $G$ 能画在平面上，使得任意两条边只在公共顶点处相交，则称 $G$ 是<strong>平面图</strong>（planar graph）；这样的一个画法叫<strong>平面嵌入</strong>（plane embedding）。</p>
+  <p>一个平面嵌入把平面分成若干连通的区域，这些区域叫<strong>面</strong>（face）。其中唯一无界的那个叫<strong>外部面</strong>（outer face）。面的个数记作 $F$，顶点数记 $V$，边数记 $E$。</p>
+</div>
+
+<p>第 2 节那句警告在这里兑现：交叉与否是画法的事，能不能不交叉才是图的事。所以"平面图"的定义里必须出现"<em>存在</em>一种画法"——这是存在性陈述，不是对某张具体画法的描述。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 欧拉公式 <em>EULER'S FORMULA，1750</em></div>
+  <p>设 $G$ 是连通的平面图，$V\ge1$。则</p>
+  <script type="text/x-tex" data-display="1">V-E+F=2.</script>
+  <div class="proof">
+    <p><strong>证明（对边数 $E$ 作强归纳）。</strong></p>
+    <p><em>情形一：$G$ 是树。</em>此时 $E=V-1$，且整棵树把平面分成"一个面"（树没有围出任何封闭区域，只剩外部面），即 $F=1$。于是</p>
+    <script type="text/x-tex" data-display="1">V-E+F=V-(V-1)+1=2.</script>
+    <p><em>情形二：$G$ 有环。</em>取环上的一条边 $e$，考虑 $G-e$（删掉这条边，保留全部顶点）。</p>
+    <ul style="margin:.3rem 0">
+      <li>$G-e$ 仍<strong>连通</strong>：$e$ 的两个端点还可以沿环的另一侧相通（这正是"$e$ 在环上"给的好处）。</li>
+      <li>$G-e$ 仍是<strong>平面图</strong>：删边不会制造交叉。</li>
+      <li>面的个数<strong>减少 1</strong>：$e$ 在环上，所以它不是桥，它两侧是两个<em>不同的</em>面；删掉 $e$ 后这两个面合并成一个。</li>
+    </ul>
+    <p>记 $G-e$ 的边数为 $E-1$，面数为 $F-1$，顶点数仍是 $V$。由归纳假设（$E-1&lt;E$），</p>
+    <script type="text/x-tex" data-display="1">V-(E-1)+(F-1)=2\quad\Longrightarrow\quad V-E+F=2.</script>
+    <p>两种情形都成立，归纳完成。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这个证明的结构值得单独看一眼：它没有"造"出什么，而是<strong>把一般情形一步步退回基础情形</strong>（树），并保证每一步等式两边同步变化。删一条环上的边：$E$ 减 1，$F$ 也减 1，所以 $V-E+F$ 不变。一直删到没有环为止（此时是树，已知等式成立）。<strong>不变量 + 化归</strong>，这就是离散数学里最漂亮的一类证明。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0.6,10.4], "y":[2.0,6.9], "w":640, "h":340, "grid":0, "axis":0,
+  "pad":{"l":12,"r":12,"t":30,"b":12},
+  "title":"两种平面嵌入，同一个等式：V − E + F = 2（F 含外部无界面）",
+  "series":[
+    {"seg":[[5.4,4.2],[4.3,6.105]],"color":"teal","width":1.5},
+    {"seg":[[4.3,6.105],[2.1,6.105]],"color":"teal","width":1.5},
+    {"seg":[[2.1,6.105],[1.0,4.2]],"color":"teal","width":1.5},
+    {"seg":[[1.0,4.2],[2.1,2.295]],"color":"teal","width":1.5},
+    {"seg":[[2.1,2.295],[4.3,2.295]],"color":"teal","width":1.5},
+    {"seg":[[4.3,2.295],[5.4,4.2]],"color":"teal","width":1.5},
+    {"seg":[[3.2,4.2],[5.4,4.2]],"color":"gold","width":1.3},
+    {"seg":[[3.2,4.2],[4.3,6.105]],"color":"gold","width":1.3},
+    {"seg":[[3.2,4.2],[2.1,6.105]],"color":"gold","width":1.3},
+    {"seg":[[3.2,4.2],[1.0,4.2]],"color":"gold","width":1.3},
+    {"seg":[[3.2,4.2],[2.1,2.295]],"color":"gold","width":1.3},
+    {"seg":[[3.2,4.2],[4.3,2.295]],"color":"gold","width":1.3},
+    {"points":[[5.4,4.2],[4.3,6.105],[2.1,6.105],[1.0,4.2],[2.1,2.295],[4.3,2.295],[3.2,4.2]],"mark":"dot","color":"indigo","size":5.5},
+    {"text":[3.2,6.62,"V = 7，E = 12，F = 7"],"color":"muted","size":11},
+    {"text":[3.2,1.68,"7 − 12 + 7 = 2"],"color":"ink","size":12},
+
+    {"seg":[[8.1,2.7],[9.4,4.55]],"color":"teal","width":1.5},
+    {"seg":[[9.4,4.55],[7.0,4.55]],"color":"teal","width":1.5},
+    {"seg":[[7.0,4.55],[8.1,2.7]],"color":"teal","width":1.5},
+    {"seg":[[8.1,3.55],[8.1,2.7]],"color":"gold","width":1.3},
+    {"seg":[[8.1,3.55],[9.4,4.55]],"color":"gold","width":1.3},
+    {"seg":[[8.1,3.55],[7.0,4.55]],"color":"gold","width":1.3},
+    {"points":[[8.1,2.7],[9.4,4.55],[7.0,4.55],[8.1,3.55]],"mark":"dot","color":"indigo","size":5.5},
+    {"text":[8.2,6.62,"V = 4，E = 6，F = 4"],"color":"muted","size":11},
+    {"text":[8.2,1.68,"4 − 6 + 4 = 2"],"color":"ink","size":12}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">左边是"轮图" $W_6$：外面一个六边形（青），中心一点连出六条辐条（金）。它有 7 个顶点、12 条边、7 个面——六边形内部被切成 6 个三角面，加上外面的无界面，正好 7 个。</p>
+    <p>右边是 $K_4$：三角形加中心一点。4 个顶点、6 条边、4 个面（3 个三角面 + 1 个外部面）。</p>
+    <p>两个图形状差别很大，$V$、$E$、$F$ 三个数各自都不同，但 $V-E+F$ 都等于 2。<strong>这个 2 不关心你有几个顶点，它只关心"你在什么曲面上画"。</strong></p>
+  </div>
+</div>
+
+<h3>三个推论：欧拉公式能当推理机器用</h3>
+
+<div class="theorem">
+  <div class="head">推论 1 · 平面图不能太稠密 <em>E ≤ 3V − 6</em></div>
+  <p>设 $G$ 是 $V\ge3$ 的连通简单平面图，则 $E\le 3V-6$。</p>
+  <div class="proof">
+    <p><strong>证明。</strong>数所有面的"边界长度"之和。每个面至少由 3 条边围成（简单图没有 1 边形或 2 边形），所以总和 $\ge 3F$。另一方面，每条边恰好属于两个面（两侧各一个），在"边界长度之和"里被数了两次，所以总和 $=2E$。于是</p>
+    <script type="text/x-tex" data-display="1">2E\ \ge\ 3F.</script>
+    <p>把欧拉公式写成 $F=2-V+E$ 代入：</p>
+    <script type="text/x-tex" data-display="1">2E\ \ge\ 3(2-V+E)\quad\Longrightarrow\quad 2E\ \ge\ 6-3V+3E\quad\Longrightarrow\quad E\ \le\ 3V-6.</script>
+    <p><span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这个不等式立刻判了两个"著名钉子户"的死刑。$K_5$：$V=5$，$E=10$，而 $3V-6=9&lt;10$，所以 $K_5$ <strong>非平面</strong>。注意这个论证有多省力：它不要求你去尝试所有画法，只要求你数两个数。</p>
+
+<p>$K_{3,3}$（三个房子、三口井，每家连每口井）更麻烦一点，因为它是二部图，没有三角形，所以每个面至少由 4 条边围成：$2E\ge4F$，代入 $F=2-V+E$ 得 $E\le 2V-4$。$K_{3,3}$ 的 $V=6$、$E=9$，而 $2V-4=8&lt;9$，矛盾，所以它<strong>也非平面</strong>。</p>
+
+<p>把这两个结论合起来就是 Kuratowski 定理（1930，只叙述）：<strong>一个图是非平面的，当且仅当它包含 $K_5$ 或 $K_{3,3}$ 的一个细分</strong>（细分 = 在边上插入若干度数为 2 的新顶点）。也就是说，非平面性只有两个"根源"，其他所有非平面图都只是这两个根源被拉长了而已。</p>
+
+<p>工程上的对应很短：单层 PCB 能布通，要求连接图是平面图；$E\le3V-6$ 一算，就能否掉不可能的单层方案。</p>
+
+<div class="theorem">
+  <div class="head">推论 2 · 必有低度顶点 <em>δ ≤ 5</em></div>
+  <p>每个平面图都有度数不超过 5 的顶点。</p>
+  <div class="proof">
+    <p><strong>证明。</strong>若 $G$ 有 $V\ge3$ 且连通简单，由推论 1，$2E\le 6V-12$。而握手引理说 $\sum_v\deg v=2E$，所以</p>
+    <script type="text/x-tex" data-display="1">\sum_{v\in V}\deg v \;=\; 2E \;\le\; 6V-12.</script>
+    <p>右边 $6V-12$ 严格小于 $6V$。$V$ 个非负整数相加却小于 $6V$，说明至少有一个数严格小于 6，即某个顶点的度数 $\le5$。<span class="qed">∎</span></p>
+  </div>
+</div>
+
+<p>这个推论是<strong>五色定理</strong>的钥匙：归纳假设 $n-1$ 个顶点的平面图可五着色；取一个度 $\le5$ 的顶点 $v$，给剩下的图五着色。若 $v$ 的邻居只用了 $\le4$ 种颜色，涂第五种即可；若恰用了 5 种，才需要一段"Kempe 链"换色论证腾出两种颜色——那正是五色定理的技术核心。四色定理（1976，Appel 与 Haken）连这一步都过不去，最终靠计算机检查 1936 个可约构型才完成，是第一个计算机辅助证明。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：一个整数抓住了形状的本质</div>
+  <p>把 $V-E+F$ 算成 2，然后做一件"暴力"的事：<strong>随便拉扯这张图</strong>。把六边形捏成歪七扭八的曲线，把某个面撑大、另一个压扁，只要不撕裂（不删顶点、不删边）也不粘合，$V$、$E$、$F$ 三个数可能一个都没变——那你什么也没得到。真正惊人的是下一层：<strong>即使三个数各自都变了，$V-E+F$ 依然是 2。</strong> 正十二面体 $20-30+12=2$，立方体 $8-12+6=2$，四面体 $4-6+4=2$——顶点、边、面差了好几倍，这个组合却一模一样。原因只有一个：它们都"同胚于球面"。</p>
+  <p>换一个曲面，这个数就变了：画在甜甜圈（环面）上的图满足 $V-E+F=0$，双环面（两个洞）上是 $-2$；一般地 $V-E+F=2-2g$，$g$ 是洞的个数（亏格）。<strong>这个整数不是在数顶点，它在数洞。</strong></p>
+  <p>这就是"形状的本质第一次被一个整数抓住"的意思。"本质"本来只能意会，现在有了一个可计算、可比较、可做判定的代理。它的力量来自<strong>不敏感性</strong>：不依赖长度、角度、面积、曲率，不依赖坐标与比例尺。回指 u08：行列式与迹在相似变换下不变，抓的是线性变换的本质；$V-E+F$ 在连续变形下不变，抓的是形状的本质。同一件事，另一种语言。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>着色、二部图与匹配：只提三件事</h2>
+
+<p>这一节只做"报菜名"，因为每个话题都够写一整章。但你至少要知道它们各自在问什么，因为车上到处是它们的影子。</p>
+
+<h3>着色：冲突最少的分组</h3>
+
+<p>给图的每个顶点涂一种颜色，要求相邻顶点颜色不同，最少需要几种颜色？这个数叫<strong>色数</strong>（chromatic number）$\chi(G)$。$\chi(K_n)=n$；偶环是 2（两色交替），奇环是 3（交替到最后会撞色）；树的色数 $\le2$（按层交替）。</p>
+
+<p>工程上色数就是"需要几个互斥资源"：把"两两不能同时发送的报文"连成边，色数是最少时隙数；把"两两不能共用缓冲区的任务"连成边，色数是最少缓冲区数。这类问题一般 NP-难，但工程图的色数往往只有 2 或 3，贪心就够。</p>
+
+<p><strong>四色定理</strong>说：任何平面图都满足 $\chi(G)\le4$（1852 年提出，1976 年证明，第一个依赖计算机的著名定理）。它对地图着色意义重大——四色足够给任何地图上色，使相邻国家不同色。我们只提这个名字，不展开证明：它的证明思路（可约构型 + 放电法）与本节的技术完全无关。</p>
+
+<h3>二部图：两个阵营，只在之间连边</h3>
+
+<p>若 $V$ 能分成两个互不相交的集合 $X,Y$，使得每条边都有一端在 $X$、另一端在 $Y$，则称 $G$ 是<strong>二部图</strong>（bipartite graph）。等价的说法有三个，都很常用：</p>
+
+<ul>
+  <li>$G$ 是 2-可着色的（两种颜色就够）；</li>
+  <li>$G$ 不含<strong>奇环</strong>；</li>
+  <li>$G$ 的顶点可以按"距离某个起点的奇偶性"分层。</li>
+</ul>
+
+<p>"无奇环"这一条为什么等价？一方面，奇环显然不能二染色（绕一圈回来颜色要翻转奇数次，与起点矛盾）。另一方面，若没有奇环，从任一顶点做 BFS 分层，把偶数层染成 $X$、奇数层染成 $Y$：若某条边两端同层，则它与 BFS 树上的两条路径构成一个奇环，矛盾。所以二染色一定成功。这个论证本身就是二部图判定的算法（$O(V+E)$）。</p>
+
+<p>车上的二部结构到处都是：<strong>任务与执行单元、信号与报文、诊断服务与测试用例、故障模式与检测机制</strong>。它们天然是"两类东西之间的关系"，而关系只能跨类发生——这正是二部图。</p>
+
+<h3>匹配：把需求配上</h3>
+
+<p>二部图里的<strong>匹配</strong>（matching）是一组两两不共端点的边："每个任务分到一个执行单元、每个执行单元最多接一个任务"。覆盖 $X$ 全部顶点的匹配叫<strong>饱和</strong> $X$ 的匹配，覆盖全部顶点的叫<strong>完美匹配</strong>。</p>
+
+<p>存在饱和 $X$ 的匹配的充要条件是<strong>霍尔定理</strong>（Hall，1935，只叙述）：对 $X$ 的任意子集 $S$，其邻居集合 $N(S)$ 都满足 $|N(S)|\ge|S|$。翻译成人话：<strong>任意挑 $k$ 个任务，它们能用的执行单元加起来至少要有 $k$ 个</strong>。它在工程里最好用的形态是否决性检查——"8 个失效模式只有 6 个检测机制"一句话就证伪了"全覆盖"方案。</p>
+
+<h2 id="s10"><span class="num">10</span>组合计数：排列、组合、鸽巢、容斥</h2>
+
+<p>前面九节讲的是"结构"，这一节讲"规模"。工程里问规模的问题非常多：这个配置空间有多少种组合？要覆盖它得跑多少用例？会不会爆炸？四个工具就够应付绝大多数场合：排列、组合、鸽巢、容斥。</p>
+
+<h3>两个基本原理：加与乘</h3>
+
+<div class="theorem">
+  <div class="head">原理 · 加法与乘法 <em>SUM / PRODUCT RULE</em></div>
+  <p><strong>加法原理</strong>：若把要数的对象分成互不重叠的 $k$ 类，第 $i$ 类有 $n_i$ 个，则总数 $=n_1+\cdots+n_k$。</p>
+  <p><strong>乘法原理</strong>：若一个对象由 $k$ 个<em>独立</em>的步骤确定，第 $i$ 步有 $n_i$ 种选择，则总数 $=n_1n_2\cdots n_k$。</p>
+</div>
+
+<p>用错这两个原理是计数错误的第一大来源，而错误的方式就那么几种：</p>
+
+<ul>
+  <li><strong>该加的时候乘了</strong>：把"或者"当成了"并且"。例："报文要么是标准帧要么是扩展帧"——这是分类，用加法。</li>
+  <li><strong>分类不互斥</strong>：把"至少一个失效"拆成"失效 A"和"失效 B"，然后直接相加，忘了 A 与 B 可能同时发生（重复计数）。这个坑正是容斥要补的。</li>
+  <li><strong>分步不独立</strong>：第一步的选择改变了第二步的可选数。这时乘法原理的"每步 $n_i$ 种"就不成立了，必须用排列的连乘形式（$n(n-1)(n-2)\cdots$）而不是幂。</li>
+</ul>
+
+<h3>排列：顺序有意义</h3>
+
+<p>从 $n$ 个不同的东西里取 $k$ 个排成一列，有</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P(n,k)=n(n-1)(n-2)\cdots(n-k+1)=\frac{n!}{(n-k)!}\qquad(\text{排列，permutation}).</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>连乘的每一项都不同，这正是"分步不独立"的典型：选第一个时有 $n$ 种，选第二个时只剩 $n-1$ 种（第一个已经被拿走了）。<strong>把 $n^k$ 当排列用，是最常见的错误</strong>——$n^k$ 对应的是"每次都能从全部 $n$ 个里选"（可重复），比如 8 位二进制串有 $2^8=256$ 种。</p>
+
+<p>三个变体，各有各的用处：</p>
+
+<table>
+  <thead><tr><th style="width:26%">类型</th><th style="width:30%">公式</th><th>例子</th></tr></thead>
+  <tbody>
+    <tr><td>全排列</td><td>$n!$</td><td>8 个模块的全部启动顺序：$8!=40320$</td></tr>
+    <tr><td>圆排列</td><td>$(n-1)!$</td><td>环形的时隙分配：旋转视为同一种</td></tr>
+    <tr><td>有重复元素</td><td>$\dfrac{n!}{n_1!\cdots n_k!}$</td><td>一串含重复 ID 的报文序列</td></tr>
+    <tr><td>可重复排列</td><td>$n^k$</td><td>$k$ 位二进制编码，$2^k$ 种</td></tr>
+  </tbody>
+</table>
+
+<p>圆排列为什么是 $(n-1)!$？因为把 $n$ 个东西排成一圈，整体旋转不算新排列，而每种圆排列恰好被数了 $n$ 次（$n$ 个旋转位置），所以 $n!/n=(n-1)!$。<strong>"除以什么"永远有理由：除掉的正是"被重复数的次数"。</strong></p>
+
+<h3>组合：顺序无意义</h3>
+
+<p>从 $n$ 个里取 $k$ 个，不管顺序：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\binom{n}{k}=\frac{P(n,k)}{k!}=\frac{n!}{k!\,(n-k)!}.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>为什么除以 $k!$？因为同一个 $k$ 元子集可以用 $k!$ 种顺序列出，而排列把它们当成了 $k!$ 个不同的对象。这个"除法 = 消除过度计数"的思路，与圆排列完全一样。</p>
+
+<p>两个恒等式值得刻进肌肉，因为它们各有一个人人都该会的<strong>组合证明</strong>（不是代数变形）：</p>
+
+<ul>
+  <li>$\binom nk=\binom n{n-k}$：左边是"选出 $k$ 个"，右边是"选出 $n-k$ 个<em>不</em>要的"。选要的与选不要的是一一对应的两种说法。</li>
+  <li>$\binom nk=\binom{n-1}{k-1}+\binom{n-1}{k}$（Pascal 恒等式）：盯着某个特定元素 $x$。所有 $k$ 元子集分成两类——含 $x$ 的（再从剩下 $n-1$ 个里选 $k-1$ 个）与不含 $x$ 的（从剩下 $n-1$ 个里选 $k$ 个）。两类互斥且穷尽，用加法原理。</li>
+</ul>
+
+<p>把它们加起来还有一个漂亮的结论：$\sum_{k=0}^{n}\binom nk=2^n$。理由：左边数的是"所有子集按大小分类"，右边数的是"每个元素选或不选"。两种数法数的是同一个集合——所有子集。<strong>这又是双重计数。</strong></p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">(1+x)^n=\sum_{k=0}^{n}\binom{n}{k}x^k
+\quad\Longrightarrow\quad
+\sum_{k}\binom{n}{k}=2^n,\qquad \sum_{k}k\binom{n}{k}=n\,2^{n-1}.</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>第二式是把 $(1+x)^n$ 求导后令 $x=1$ 得到的（也可以理解成"从 $n$ 个元素里随机取子集，期望大小是 $n/2$，而子集总数是 $2^n$"）。它顺便示范了一件事：<strong>生成函数上的微积分，可以回答离散的计数问题。</strong></p>
+
+<h3>鸽巢：不需要知道细节的证明</h3>
+
+<div class="theorem">
+  <div class="head">原理 · 鸽巢 <em>PIGEONHOLE</em></div>
+  <p>把 $N$ 个物体放进 $k$ 个盒子，若 $N&gt;k$，则至少有一个盒子装了 $\ge2$ 个物体。更一般地，至少有一个盒子装了 $\lceil N/k\rceil$ 个。</p>
+</div>
+
+<p>这个原理简单到像废话，但它的应用往往出人意料，因为它<strong>不需要知道任何具体分布</strong>。三个例子：</p>
+
+<p><strong>例 1（生日）。</strong>13 个人必有两人同月出生：13 个物体、12 个盒子。</p>
+
+<p><strong>例 2（哈希碰撞）。</strong>一个 8 位的诊断标识哈希表有 256 个槽。若报文数量是 257，<strong>无论哈希函数设计得多好，必有一对碰撞</strong>。所以"我们的哈希函数没有碰撞"这句话在 257 条报文时是逻辑上不可能的——你只能要求"碰撞率低"，不能要求"没有碰撞"。这个区分在安全分析里非常关键。</p>
+
+<p><strong>例 3（图论里最优雅的一个）。</strong>任何 $n\ge2$ 个顶点的简单图，必有<strong>两个顶点的度数相同</strong>。证明：度数只能是 $0,1,\dots,n-1$ 这 $n$ 个值，看起来刚好够 $n$ 个顶点用，不能保证重复——但注意，度 $0$ 与度 $n-1$ 不能同时出现（若有一个顶点谁都不连，就不可能有顶点连所有人）。所以实际可用的度数只有 $n-1$ 种，却有 $n$ 个顶点。鸽巢，完毕。</p>
+
+<p>例 3 值得停下来欣赏一下：结论是"必有两个顶点同度"，而证明没有构造任何东西，只是证明了"可用值的个数比顶点数少一个"。<strong>计数常常比构造更有力。</strong></p>
+
+<h3>容斥：把重复数的减回去</h3>
+
+<p>加法原理要求分类互斥。当它们不互斥时，直接相加会把交集数两次，所以要减掉；减的时候又把三重交集减多了，所以要加回来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|A\cup B|=|A|+|B|-|A\cap B|,</script>
+<span class="tag">(10)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|A\cup B\cup C|=|A|+|B|+|C|-|A\cap B|-|A\cap C|-|B\cap C|+|A\cap B\cap C|.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>符号是 $+-+-+\cdots$ 交替。为什么必须交替？因为一个落在 $m$ 个集合交集中的元素，在右边被数的次数是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\binom{m}{1}-\binom{m}{2}+\binom{m}{3}-\cdots=1-(1-1)^{m}=1.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>最后一步用了二项式定理：$\sum_{j=0}^{m}\binom mj(-1)^j=(1-1)^m=0$，移项即得。所以不管一个元素被多少个集合覆盖，右边恰好把它数了<strong>一次</strong>。这就是容斥的全部秘密：<strong>交替的符号不是约定，是二项式系数逼出来的。</strong></p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[1.6,7.6], "y":[1.4,7.2], "w":560, "h":360, "grid":0, "axis":0,
+  "pad":{"l":14,"r":14,"t":30,"b":14},
+  "title":"容斥：|A∪B∪C| = 20 + 15 + 12 − (8 + 5 + 4) + 3 = 33",
+  "series":[
+    {"param":["3.6+1.9*cos(t)","4.7+1.9*sin(t)",0,6.283],"color":"indigo"},
+    {"param":["5.4+1.9*cos(t)","4.7+1.9*sin(t)",0,6.283],"color":"gold"},
+    {"param":["4.5+1.9*cos(t)","3.3+1.9*sin(t)",0,6.283],"color":"teal"},
+    {"text":[2.7,5.2,"10"],"color":"ink","size":12},
+    {"text":[6.3,5.2,"6"],"color":"ink","size":12},
+    {"text":[4.5,1.9,"6"],"color":"ink","size":12},
+    {"text":[4.5,5.6,"5"],"color":"ink","size":12},
+    {"text":[3.7,3.6,"2"],"color":"ink","size":12},
+    {"text":[5.3,3.6,"1"],"color":"ink","size":12},
+    {"text":[4.5,4.2,"3"],"color":"crimson","size":13},
+    {"text":[2.9,6.6,"A"],"color":"indigo","size":13},
+    {"text":[6.0,6.6,"B"],"color":"gold","size":13},
+    {"text":[4.5,1.55,"C"],"color":"teal","size":13}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">取 $|A|=20$、$|B|=15$、$|C|=12$，两两交集 $8,5,4$，三重交集 $3$。图上标的是<strong>七个原子区域</strong>的实际元素个数（例如"只在 $A$ 里"是 $20-8-5+3=10$）。</p>
+    <p>代入容斥：$47-17+3=33$。直接加七个原子区域：$10+6+6+5+2+1+3=33$。两条路结果一致——这就是容斥在"按集合"和"按区域"两种数法之间搭的桥。</p>
+    <p>注意 $47$ 这个中间结果：它<strong>大于</strong>真实并集的 $33$，因为它把交集数了两三遍。如果并集本身只能到 $100$，而你的中间结果已经超过 $100$，那一定是算错了——这个"上界自检"在工程估算里很好用。</p>
+  </div>
+</div>
+
+<p>工程上容斥最常用的地方是<strong>覆盖率估算</strong>。三个安全机制分别覆盖 60%、50%、45% 的失效模式，两两重叠 30%、25%、22%，三者共同覆盖 15%。"至少有一个机制覆盖"的比例不是 $155\%$（那不是概率），而是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">0.60+0.50+0.45-0.30-0.25-0.22+0.15=0.93.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>谁把三个数字直接相加报成"155% 覆盖"，你就知道他没学过这一节。更细的检验：七个原子区域解出来是 $0.20,0.13,0.13,0.15,0.10,0.07,0.15$，全部非负、和为 $0.93$，这组数字才是自洽的。</p>
+
+<h2 id="s11"><span class="num">11</span>递推与生成函数：把数列变成函数</h2>
+
+<h3>递推：把大问题写成小问题</h3>
+
+<p>汉诺塔：$n$ 个盘从 A 柱搬到 C 柱，每次只能搬一个、大盘不能压小盘。设最少步数为 $H_n$。要搬最大的盘，必须先把上面 $n-1$ 个搬到 B 柱（$H_{n-1}$ 步），搬大盘（1 步），再把 $n-1$ 个从 B 搬到 C（$H_{n-1}$ 步）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">H_n=2H_{n-1}+1,\qquad H_0=0\quad\Longrightarrow\quad H_n=2^n-1.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>验证：$H_1=1$、$H_2=3$、$H_3=7$，与公式一致。这个递推可以直接"展开"求解：$H_n=2(2H_{n-2}+1)+1=4H_{n-2}+3=\cdots=2^nH_0+(2^n-1)$。</p>
+
+<p>斐波那契稍微麻烦一点，因为递推式的两项都带 $n$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F_0=0,\quad F_1=1,\quad F_n=F_{n-1}+F_{n-2}\ (n\ge2).</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>数列是 $0,1,1,2,3,5,8,13,21,34,55,\dots$。它可以直接用特征方程解（回指 u12：把 $F_n=\lambda^n$ 代进去，得 $\lambda^2=\lambda+1$，两根就是黄金比与其共轭）。但这里我们换一个更漂亮、也更能推广的工具。</p>
+
+<h3>生成函数：把整个数列打包成一个函数</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 生成函数 <em>GENERATING FUNCTION</em></div>
+  <p>给定数列 $a_0,a_1,a_2,\dots$，它的<strong>（普通）生成函数</strong>是形式幂级数</p>
+  <script type="text/x-tex" data-display="1">A(x)=\sum_{n\ge0}a_nx^n=a_0+a_1x+a_2x^2+\cdots</script>
+  <p>"形式"的意思是：我们这里不关心它收不收敛，只把它当成"把数列串起来的一根签子"。$x^n$ 只是第 $n$ 项的标签。</p>
+</div>
+
+<p>对斐波那契，把这根签子用上：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(x)=\sum_{n\ge0}F_nx^n=F_0+F_1x+\sum_{n\ge2}(F_{n-1}+F_{n-2})x^n.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>后两项可以提出 $x$ 与 $x^2$：$\sum_{n\ge2}F_{n-1}x^n=x\sum_{m\ge1}F_mx^m=xF(x)$，同理 $\sum_{n\ge2}F_{n-2}x^n=x^2F(x)$。代入 $F_0=0,F_1=1$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(x)=x+xF(x)+x^2F(x)\quad\Longrightarrow\quad F(x)=\frac{x}{1-x-x^2}.</script>
+<span class="tag">(17)</span>
+</div>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一步做了什么</div>
+  <p>递推式 $F_n=F_{n-1}+F_{n-2}$ 里，$n$ 是变量，每一项都在动。生成函数把它变成了一个<strong>关于 $x$ 的代数方程</strong>：$F=x+xF+x^2F$。在这个方程里，$F$ 只是一个未知数，解出来就是 $F=x/(1-x-x^2)$——<strong>递推消失了，只剩下分式。</strong></p>
+  <p>这与你在大一学过的"用拉普拉斯变换解微分方程"是同一个动作：微分方程 $\to$ 代数方程 $\to$ 解出 $\to$ 逆变换。这里是把"微分"换成"位移"（$F_{n-1}\leftrightarrow xF$），把"拉普拉斯变换"换成"生成函数"，把"逆变换"换成"把分式重新展开成幂级数"。<strong>同一个思想，两套符号。</strong></p>
+</div>
+
+<p>接下来的活是"把分式展开回幂级数"。用部分分式（回指 u05、u13 的技巧）：$1-x-x^2=(1-\varphi x)(1-\psi x)$，其中</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\varphi=\frac{1+\sqrt5}{2}\approx1.618,\qquad \psi=\frac{1-\sqrt5}{2}\approx-0.618,\qquad \varphi+\psi=1,\ \varphi\psi=-1.</script>
+<span class="tag">(18)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(x)=\frac{1}{\sqrt5}\left(\frac{1}{1-\varphi x}-\frac{1}{1-\psi x}\right)
+\;\Longrightarrow\;
+F_n=\frac{1}{\sqrt5}\left(\varphi^{\,n}-\psi^{\,n}\right).</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>这就是 <strong>Binet 公式</strong>。它至少告诉我们三件事：</p>
+
+<ol>
+  <li><strong>$F_n$ 是整数，但公式里全是无理数。</strong> 两个共轭无理数的差，被 $\sqrt5$ 一除，恰好是整数——这是代数数共轭结构的一个漂亮体现。</li>
+  <li><strong>增长由最大的那个根决定。</strong> $|\psi|&lt;1$，所以 $\psi^n\to0$；于是 $F_n\approx\varphi^n/\sqrt5$，每项约是前一项的 $1.618$ 倍。$F_{10}=55$，而 $\varphi^{10}/\sqrt5=122.99/2.236=55.0$，吻合。</li>
+  <li><strong>分母的根决定一切。</strong> $1-x-x^2$ 的两个根 $\varphi,\psi$ 完全决定了数列的增长方式——这与 u12 里"特征方程的根决定系统行为"、u13 里"极点决定响应"是同一句话。生成函数的分母就是离散系统的特征多项式。</li>
+</ol>
+
+<p>生成函数还能做很多"看起来不该用函数做"的事：证明组合恒等式（两边乘同一个 $x^n$ 比较系数）、算期望（对 $A(x)$ 求导再令 $x=1$）、分析平均代价。它是离散世界里的瑞士军刀。</p>
+
+<h2 id="s12"><span class="num">12</span>复杂度：为什么这些算法够快</h2>
+
+<p>回指 u06 的大 $O$：图的规模用两个数描述——$V$ 与 $E$。Kahn 排序与 BFS 可达是 $O(V+E)$；邻接矩阵版的可达性是 $O(V^2)$ 到 $O(V^3)$；平面性判定是 $O(V)$（Hopcroft–Tarjan）；二部图最大匹配是 $O(VE)$；哈密顿回路与 TSP 的精确解是 $O(2^nn^2)$ 或更差（$n=20$ 已是极限）。</p>
+
+<p>为什么 $O(V+E)$ 能上车？因为真实的车载图很稀：18 个模块只有 27 条依赖边，而 $K_{18}$ 有 153 条。邻接表占 27 个指针节点，邻接矩阵占 $18^2=324$ 个单元，其中 297 个是 0。<strong>存零也要钱</strong>——这才是稀疏图用邻接表的唯一理由。图一旦变稠密，矩阵反而能吃到 BLAS 与 SIMD 的红利；选结构看的是 $E/V^2$。</p>
+
+<p>最后是那口反复敲的钟：<strong>组合爆炸</strong>。8 个二值参数的全组合是 $2^8=256$，20 个是 $2^{20}\approx10^6$，30 个是 $2^{30}\approx10^9$——从"能跑"到"跑不完"只差 10 个参数。工程上需要的不是"更快的枚举"，而是"不枚举"：用结构把指数问题压回多项式。</p>
+
+<h2 id="s13"><span class="num">13</span>工程现场：四张真的图</h2>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 四张图，四个规模</div>
+  <p>这个单元的所有工具，最后都要落到具体的数字上。四张图，四个真实场景。</p>
+
+  <p><strong>① 启动顺序：拓扑排序与环检测。</strong>某平台启动链有 18 个 BSW 模块、27 条<span style="white-space:nowrap">"必须在之前"</span>的依赖边。Kahn 排一遍：$V+E=45$ 次操作，微秒级，得到 18 步序列。价值出现在集成阶段——某版代码里 <code>Dem</code> 要回调 <code>Dcm</code>，<code>Dcm</code> 要等 <code>Com</code>，<code>Com</code> 又要 <code>Dem</code> 的故障通道，三条边成环。Kahn 输出 15 个顶点后卡住，把剩下 3 个模块名打在日志里；人工评审发现同样的问题，上一次花了 2 周。</p>
+  <p>修法不是"调整顺序"（不存在这样的顺序），而是<strong>拆环</strong>：把 <code>Dem</code> 的回调注册从 <code>Init</code> 挪到 post-init（OS 启动后的第二步）。依赖图从 27 条边变成 28 条边，环消失，Kahn 输出 18 个。<strong>注意边数增加了，但可排了——约束更多不等于更难排，环才是敌人。</strong></p>
+
+  <p><strong>② CAN 优先级：偏序被压成一条全序。</strong>500 kbit/s 总线上 42 条报文，负载 38%。一位是 2 µs，一条 8 字节标准帧含位填充最长约 135 位，约 270 µs。设计者心里的顺序是一个<strong>偏序</strong>：网关转发的必须在源网段之后、制动相关的必须在辅助驾驶之前、诊断响应应该尽快。而仲裁场只有一条规则：<strong>11 位 ID 数值小的先发</strong>。这条规则把偏序压成了一条全序，而压的过程丢掉了"业务上的急"。</p>
+  <p>开头那个 40 ms 的延迟，现在可以算清了：它前面的 ID 都比较小，队列里排了约 $40\,\text{ms}/270\,\mu\text{s}\approx148$ 条帧。这不是"优先级低"这么模糊的话，而是一个可以核对数字的结论：<strong>要么把它的 ID 改小，要么减少它前面的帧数，要么承认 40 ms 是可接受的指标。</strong></p>
+  <p>还有一个必须知道的机制：CAN 是<strong>非抢占</strong>的。一条帧一旦开始发送，就不能被更高优先级的帧打断。所以高优先级帧的最坏延迟 = 排队延迟 + 最多一条正在发送的帧（270 µs）。这意味着"提高优先级"能解决排队，但解决不了这 270 µs 的固定阻塞——这个阻塞时间与优先级无关，只与最长的帧有关。</p>
+
+  <p><strong>③ 诊断状态机：可达性战胜状态爆炸。</strong>一个诊断会话状态机，4 种会话（default / extended / programming / supplier）× 3 个安全等级 × 2 种通信控制 = 24 个组合状态，其中真正可达的是 14 个——另外 10 个被迁移规则排除了（比如 supplier 会话下不能解锁 level 3）。24 到 14 不算什么。</p>
+  <p>真正的爆炸在 DTC 层。一个 DTC 的状态字节有 8 位（testFailed、confirmedDTC、pendingDTC、testFailedThisCycle……），就是 256 种组合；20 个 DTC 就是 $256^{20}\approx1.4\times10^{48}$ 个全局状态。<strong>穷举是不可能的，不是"慢"，是不可能的。</strong></p>
+  <p>但如果你把每个 DTC 抽象成三个状态（未触发 / 待定 / 已确认），全局状态变成 $3^{20}\approx3.5\times10^{9}$——仍然太大。继续抽象：把"DTC 集合"当成整体，只追踪"有没有 confirmed"、"灯是否点亮"两个布尔量，状态数掉到 37 个，迁移边 96 条。BFS 一遍，微秒级。</p>
+  <p><strong>结论：不是状态太多所以没法验证，而是没做抽象所以没法验证。</strong> 而抽象是否"保真"本身是个图的问题：抽象图必须是原图的<strong>同态像</strong>（每条真实迁移都有对应的抽象迁移），否则你在验证一个不存在的系统。可达性分析的第一个动作永远是画图，第二个动作是问"这张图漏了什么"。</p>
+
+  <p><strong>④ 成对覆盖：用组合数估算测试规模。</strong>某标定配置有 8 个参数，取值个数分别是 $3,3,3,3,2,2,2,2$。全组合是</p>
+  <script type="text/x-tex" data-display="1">3^4\cdot 2^4=81\cdot16=1296\ \text{种}.</script>
+  <p>如果要求"任意两个参数的取值组合都至少出现一次"（成对覆盖，pairwise），需要覆盖多少种组合？把 8 个参数两两配对，共 $\binom82=28$ 对，每对需要覆盖"域之积"种取值组合：</p>
+  <script type="text/x-tex" data-display="1">\binom42\cdot 9+\;16\cdot 6+\;\binom42\cdot 4=54+96+24=174.</script>
+  <p>而用例数的下界是"最大的两个域之积" $=3\cdot3=9$（那两个 3 值参数之间必须出现全部 9 种组合，而一个用例只能提供其中一种）。下界通常达不到，工程工具的实测结果一般落在 12–16 例。取 12 例：每例覆盖 28 个参数对，共 $12\cdot28=336$ 个覆盖机会，除以 174 得到冗余率 $1.93$——<strong>约两倍的冗余，说明 12 例是宽裕的，9 例则几乎不可能。</strong></p>
+  <p>压缩比 $12/1296\approx0.93\%$，减少 99.1%——用不到百分之一的用例覆盖了全部"两两交互"。提高到三阶（3-way），要覆盖的组合数从 174 涨到 860，用例数随之涨到几十例。<strong>覆盖阶数是成本旋钮；2 阶之所以是默认值，基于一个经验假设：大多数缺陷由一两个参数的交互触发。</strong> 它不是定理，会被反例打脸——所以安全相关的关键参数应单独提到 3 阶。</p>
+</div>
+
+<h2 id="s14"><span class="num">14</span>LAB：Kahn 拓扑排序与环检测</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 40 行代码，把第 6 节那张图排出来，再故意弄出一个环</div>
+
+  <p>目标：实现 Kahn 算法，对第 6 节的 ECU 启动依赖图排序；然后用一条边制造环，确认"未输出集合"确实包含环、并且它的<strong>大小比环大</strong>；最后用 numpy 验证握手引理的有向版本（出度之和 = 入度之和 = $|E|$），并打印 Cayley 公式与成对覆盖的规模。</p>
+
+  <pre><code>import numpy as np
+from collections import deque
+
+# 边 u -> v：u 必须在 v 之前初始化
+NODES = ["PMIC", "CLK", "RAM", "FLS", "OS", "COM", "DCM", "DEM", "APP"]
+EDGES = [("PMIC", "CLK"), ("PMIC", "RAM"), ("CLK", "OS"), ("RAM", "FLS"),
+         ("FLS", "OS"), ("OS", "COM"), ("OS", "DCM"), ("OS", "DEM"),
+         ("COM", "APP"), ("DCM", "APP"), ("DEM", "APP")]
+
+def build(nodes, edges):
+    adj = {v: [] for v in nodes}
+    indeg = {v: 0 for v in nodes}
+    for u, v in edges:
+        adj[u].append(v)
+        indeg[v] += 1
+    return adj, indeg
+
+def kahn(nodes, edges):
+    adj, indeg = build(nodes, edges)
+    q = deque(sorted(v for v in nodes if indeg[v] == 0))
+    order = []
+    while q:
+        u = q.popleft()
+        order.append(u)
+        for v in adj[u]:
+            indeg[v] -= 1
+            if indeg[v] == 0:
+                q.append(v)
+    return order, [v for v in nodes if indeg[v] > 0]
+
+def find_cycle(nodes, edges):
+    adj, _ = build(nodes, edges)
+    color = {v: 0 for v in nodes}          # 0 白 / 1 灰 / 2 黑
+    stack = []
+    def dfs(u):
+        color[u] = 1
+        stack.append(u)
+        for v in adj[u]:
+            if color[v] == 1:              # 撞到灰点：栈里从 v 到 u 就是环
+                return stack[stack.index(v):] + [v]
+            if color[v] == 0:
+                c = dfs(v)
+                if c:
+                    return c
+        stack.pop()
+        color[u] = 2
+        return None
+    for v in nodes:
+        if color[v] == 0:
+            c = dfs(v)
+            if c:
+                return c
+    return None
+
+# 1) 握手引理的有向版：出度之和 = 入度之和 = |E|
+idx = {v: i for i, v in enumerate(NODES)}
+A = np.zeros((len(NODES), len(NODES)), dtype=int)
+for u, v in EDGES:
+    A[idx[u], idx[v]] = 1
+print("邻接矩阵非零元 =", int(A.sum()), " 边数 |E| =", len(EDGES))
+print("出度之和 =", int(A.sum(axis=1).sum()), " 入度之和 =", int(A.sum(axis=0).sum()))
+
+# 2) 拓扑排序
+order, stuck = kahn(NODES, EDGES)
+print("\n拓扑序：", " -> ".join(order))
+print("未输出顶点：", stuck if stuck else "无（是 DAG）")
+
+# 3) 加一条 COM -> OS，制造环
+BAD = EDGES + [("COM", "OS")]
+order2, stuck2 = kahn(NODES, BAD)
+print("\n加一条 COM->OS 之后：")
+print("  能排出的部分：", " -> ".join(order2))
+print("  卡住的顶点  ：", stuck2)
+print("  环          ：", " -> ".join(find_cycle(NODES, BAD)))
+
+# 4) 完全图：边数与生成树数
+print("\n n   |E(K_n)|      n^(n-2)")
+for n in range(4, 11):
+    print("%2d %9d %12d" % (n, n * (n - 1) // 2, n ** (n - 2)))
+
+# 5) 成对覆盖的规模估算
+doms = [3, 3, 3, 3, 2, 2, 2, 2]
+full = 1
+for d in doms:
+    full *= d
+pairs = 0
+for i in range(len(doms)):
+    for j in range(i + 1, len(doms)):
+        pairs += doms[i] * doms[j]
+print("\n全组合 =", full, " 需要覆盖的 pair-combo =", pairs)
+print("成对下界 = 两个最大域之积 =", 3 * 3)
+print("12 例提供", 12 * 28, "个 pair 覆盖机会，冗余率 = %.2f" % (12 * 28 / pairs))
+</code></pre>
+
+  <p><strong>预期输出</strong>（用本机的 Python 3 实测，逐字如下）：</p>
+
+  <pre><code>邻接矩阵非零元 = 11  边数 |E| = 11
+出度之和 = 11  入度之和 = 11
+
+拓扑序： PMIC -> CLK -> RAM -> FLS -> OS -> COM -> DCM -> DEM -> APP
+未输出顶点： 无（是 DAG）
+
+加一条 COM->OS 之后：
+  能排出的部分： PMIC -> CLK -> RAM -> FLS
+  卡住的顶点  ： ['OS', 'COM', 'DCM', 'DEM', 'APP']
+  环          ： OS -> COM -> OS
+
+ n   |E(K_n)|      n^(n-2)
+ 4         6           16
+ 5        10          125
+ 6        15         1296
+ 7        21        16807
+ 8        28       262144
+ 9        36      4782969
+10        45    100000000
+
+全组合 = 1296  需要覆盖的 pair-combo = 174
+成对下界 = 两个最大域之积 = 9
+12 例提供 336 个 pair 覆盖机会，冗余率 = 1.93
+</code></pre>
+
+  <p><strong>两个值得自己动手改的地方：</strong></p>
+  <ol style="margin:.3rem 0">
+    <li>把 <code>find_cycle</code> 的结果和 <code>stuck2</code> 对比。环只有 2 个顶点，未输出集合有 5 个。<strong>不要拿未输出集合直接当"环"报给开发</strong>，它包含环的全部下游；只报环也不够，因为下游模块一样起不来。两个名单都要给。</li>
+    <li>把 <code>COM->OS</code> 换成 <code>DEM->COM</code> 再跑一次。你会得到"无环"——尽管直觉上"给前面加一条约束"听起来更糟。<strong>这正是图算法存在的理由：直觉在环这件事上非常不可靠。</strong></li>
+  </ol>
+</div>
+
+<h2 id="s15"><span class="num">15</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 第 4 节那张"房子加旗杆"的图有 6 个顶点、7 条边：$1-2,\ 2-3,\ 3-4,\ 4-1,\ 4-5,\ 3-5,\ 2-6$。
+    <br>（1）写出每个顶点的度数，并验证握手引理。
+    <br>（2）列出全部奇度顶点。
+    <br>（3）若再加一条边 $6-1$，度数之和变成多少？奇度顶点变成哪几个？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）$\deg 1=2$（边 $1-2$、$4-1$）、$\deg 2=3$（$1-2$、$2-3$、$2-6$）、$\deg 3=3$（$2-3$、$3-4$、$3-5$）、$\deg 4=3$（$3-4$、$4-1$、$4-5$）、$\deg 5=2$（$4-5$、$3-5$）、$\deg 6=1$（$2-6$）。和 $=2+3+3+3+2+1=14=2\times7=2|E|$，握手引理成立。</p>
+      <p>（2）奇度顶点是 $2,3,4,6$，共 4 个（偶数个，符合推论）。</p>
+      <p>（3）加一条边会让两个端点的度各加 1，所以度数之和 $14\to16=2\times8$，边数 $7\to8$。端点 $6$ 从 1 变 2（奇变偶），端点 $1$ 从 2 变 3（偶变奇）。奇度顶点变成 $1,2,3,4$——<strong>个数还是 4</strong>。这就是"个数的奇偶性是不变量，个别成员的奇偶性不是"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> （1）一棵树有 12 个顶点，它有几条边？一个森林有 20 个顶点、3 棵树，它有几条边？
+    <br>（2）判断下面两个度数序列能否由 5 个顶点的<strong>简单图</strong>实现，并说明理由：$(3,3,3,3,3)$ 与 $(4,4,4,1,1)$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）树：$n-1=11$ 条边。森林：$|E|=n-k=20-3=17$ 条边（每棵树各贡献 $n_i-1$，求和得 $n-k$）。</p>
+      <p>（2）$(3,3,3,3,3)$：和为 15，是奇数，违反"度数之和为偶数"，<strong>不可能</strong>。</p>
+      <p>$(4,4,4,1,1)$：和为 14，是偶数，每个度也不超过 $n-1=4$——必要条件都满足，但仍然<strong>不可能</strong>。理由：三个度为 4 的顶点（记为 $A,B,C$）必须与其余所有顶点相连。于是 $A$ 连到 $B,C$ 与两个度为 1 的顶点 $D,E$；同理 $B$ 也连到 $D,E$。那么 $D$ 已经与 $A$、$B$ 相连，$\deg D\ge2$，与"度为 1"矛盾。</p>
+      <p>这个反例的教训：<strong>握手引理给的是必要条件，不是充分条件。</strong> 判断度数序列是否可实现，需要 Erdős–Gallai 不等式组（本单元只提）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 有向图 $G$ 的边为 $1\to2,\ 1\to3,\ 2\to4,\ 3\to4,\ 4\to5,\ 4\to6,\ 5\to7,\ 6\to7$。
+    <br>（1）用 Kahn 算法手算，每一步写出队列内容，给出一个拓扑序。
+    <br>（2）$G$ 一共有多少个不同的拓扑序？为什么？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）入度：$1{:}0,\ 2{:}1,\ 3{:}1,\ 4{:}2,\ 5{:}1,\ 6{:}1,\ 7{:}2$。初始队列 $\{1\}$。</p>
+      <p>出 1 → $2,3$ 归零，队列 $\{2,3\}$；出 2 → $4$ 还剩 1，队列 $\{3\}$；出 3 → $4$ 归零，队列 $\{4\}$；出 4 → $5,6$ 归零，队列 $\{5,6\}$；出 5 → $7$ 还剩 1，队列 $\{6\}$；出 6 → $7$ 归零；出 7。序列 $1,2,3,4,5,6,7$。</p>
+      <p>（2）$4$ 个。约束只有两条链：$1\prec2\prec4\prec5\prec7$ 与 $1\prec3\prec4\prec6\prec7$。真正有自由的只有两处："$2$ 与 $3$"谁先（$2$ 种）、"$5$ 与 $6$"谁先（$2$ 种），且两处互不影响，用乘法原理得 $2\times2=4$。</p>
+      <p>由此可以看出第 6 节那条唯一性命题的用法：拓扑序唯一 $\iff$ 每个"层"只有一个元素 $\iff$ 存在一条贯穿全部顶点的有向路径。这里同时存在 $\{2,3\}$ 和 $\{5,6\}$ 两个双元素层，所以不唯一。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> （1）证明：任何无向图中，度为奇数的顶点个数是偶数。
+    <br>（2）证明：任何 $n\ge2$ 个顶点的简单图中，必有两个顶点的度数相同。
+    <br>（3）一个工具报告说"某模块依赖图里有 3 个模块各有 3 条外部依赖，其余模块的度都是偶数"。这份报告可信吗？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）见第 4 节推论：$\sum_{V_{\text{even}}}\deg v+\sum_{V_{\text{odd}}}\deg v=2|E|$，第一项与右边都是偶数，故第二项为偶数；$k$ 个奇数之和的奇偶性等于 $k$ 的奇偶性，所以 $k$ 为偶数。</p>
+      <p>（2）度数只能取 $0,1,\dots,n-1$ 共 $n$ 个值，但度 $0$ 与度 $n-1$ 不可能同时出现（若有一顶点不连任何人，就不可能有顶点连所有人）。所以实际可用的度数只有 $n-1$ 种，而有 $n$ 个顶点。鸽巢原理给出必有两个顶点同度。</p>
+      <p>（3）不可信。3 个奇度顶点意味着奇度顶点个数是 3（奇数），违反（1）。所以报告里至少有一处错：多数了一条边（把重边当两条）、少了一条边，或者把某个偶度算成了奇度。<strong>这类检查不需要知道图长什么样，只需要数奇度顶点的个数</strong>——它是最便宜的一致性断言。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 某标定配置有 4 个参数，取值个数分别为 $3,3,2,2$（全组合 $36$ 种）。定义"边界用例"为：参数 1 取第 1 个值、或参数 2 取第 3 个值、或参数 3 取第 2 个值。
+    <br>（1）用容斥求"至少满足一个边界条件"的用例数。
+    <br>（2）用补集法验证。
+    <br>（3）8 个二值参数中，恰好 3 个取 1 的配置有多少种？至少 1 个取 1 的有多少种？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>记 $A_1$：参数 1 取第 1 个值，$|A_1|=36/3=12$；$A_2$：参数 2 取第 3 个值，$|A_2|=36/3=12$；$A_3$：参数 3 取第 2 个值，$|A_3|=36/2=18$。</p>
+      <p>两两交集：$|A_1\cap A_2|=36/(3\cdot3)=4$，$|A_1\cap A_3|=36/(3\cdot2)=6$，$|A_2\cap A_3|=36/(3\cdot2)=6$。三重交集：$|A_1\cap A_2\cap A_3|=36/(3\cdot3\cdot2)=2$。</p>
+      <p>（1）容斥：$12+12+18-4-6-6+2=28$。</p>
+      <p>（2）补集：三个条件都不满足的配置必须"参数 1 取后 2 个值、参数 2 取前 2 个值、参数 3 取第 1 个值"，共 $2\cdot2\cdot1=4$ 种取值组合，乘以参数 4 的 2 种，得 $8$ 种。$36-8=28$，一致。</p>
+      <p>（3）恰好 3 个取 1：先选哪 3 个位置取 1，其余强制取 0，所以是 $\binom83=56$ 种。至少 1 个取 1：补集是"全 0"这 1 种，所以 $2^8-1=255$ 种。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明：对连通图 $G$，"$G$ 无环"与"$G$ 的每条边都是桥"等价。并用这个结论证明：（a）树加任意一条新边恰好产生一个环；（b）森林的边数是 $n-k$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>等价性。</strong>（$\Rightarrow$）设 $G$ 连通无环，$e=uv$ 是任一条边。若删掉 $e$ 后 $u$ 与 $v$ 仍连通，则存在一条不含 $e$ 的 $u$—$v$ 路径，它与 $e$ 合起来构成一个环，矛盾。所以删掉 $e$ 后 $u,v$ 不连通，$e$ 是桥。</p>
+      <p>（$\Leftarrow$）设每条边都是桥。若 $G$ 有环，取环上一条边 $e$。删掉 $e$ 后，它的两个端点仍可沿环的另一侧相通，所以 $G-e$ 仍连通，$e$ 不是桥，矛盾。所以 $G$ 无环。</p>
+      <p>（a）设 $T$ 是树，加一条新边 $e=uv$（$u\ne v$）。$T$ 中 $u,v$ 之间有唯一简单路径 $P$（第 5 节等价刻画 (d)），$P\cup\{e\}$ 是一个环，所以加边后有环。若有<em>两个</em>环，它们都必含 $e$（因为 $T$ 本身无环），那么删掉 $e$ 后会有两条不同的 $u$—$v$ 路径，与"唯一路径"矛盾。所以恰有一个环。</p>
+      <p>（b）森林 $F$ 的每个连通分量是一棵树。设分量顶点数为 $n_1,\dots,n_k$，则 $|E|=\sum_i(n_i-1)=\sum_i n_i-k=n-k$。<strong>这里的关键是：每个分量满足"树 ⟹ $n_i-1$ 边"，而这条又可以用"每条边都是桥"来独立验证</strong>——桥的数量恰好等于边数，删掉任意一条都会让分量数加 1。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 你要给第 13 节那 8 个参数（$3,3,3,3,2,2,2,2$）设计成对覆盖的验收方案。
+    <br>（1）证明用例数的下界是两个最大取值域之积。
+    <br>（2）算出需要覆盖的 pair-combo 总数（结果是 174），并说明"12 个用例就够"为什么在数量上是可信的。
+    <br>（3）写出你的验收标准（怎样判定"这 12 个用例真的成对覆盖了"），并指出成对覆盖<strong>抓不到</strong>哪一类缺陷。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（1）取取值域最大的两个参数 $P,Q$（这里都是 3）。成对覆盖要求 $P$ 与 $Q$ 的每一种取值组合都出现至少一次，共 9 种；而一个用例只能提供<em>一种</em>组合。所以 $N\ge9$。</p>
+      <p>（2）28 个参数对按类型分：两个 3 值参数 $\binom42=6$ 对，每对 9 种，共 54；一 3 值一 2 值：$4\times4=16$ 对，每对 6 种，共 96；两个 2 值参数 $\binom42=6$ 对，每对 4 种，共 24。合计 174。</p>
+      <p>12 个用例提供 $12\times28=336$ 个"参数对—取值组合"的覆盖机会，是 174 的 $1.93$ 倍，冗余足够；9 个用例只有 $252$ 个机会（$1.45$ 倍），几乎没有腾挪空间，所以实测通常要 12–16 例。</p>
+      <p>（3）验收标准：把 12 个用例写成 $12\times8$ 的表，对每一对参数做投影，统计该对出现的取值组合集合，要求它等于该对的全组合集合。28 对逐个检查，$O(N\cdot\binom k2)$，几毫秒，应该写进 CI 而不是靠人看表。</p>
+      <p>抓不到什么：<strong>三个及以上参数的交互</strong>。"$P_1=3$ 且 $P_5=1$ 且 $P_8=2$ 时触发的边界 bug"可能在成对覆盖里从未出现——每个二元组都覆盖了，那个特定三元组不一定。所以安全相关的关键参数要单独提到 3 阶或直接全组合。成对覆盖是"性价比最优的默认值"，不是"完备性证明"。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s16"><span class="num">16</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">下列哪个度数序列<strong>不可能</strong>由 7 个顶点的简单图实现？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$(2,2,2,2,2,2,2)$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$(3,3,3,3,3,3,1)$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$(6,1,1,1,1,1,1)$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$(2,2,2,2,2,2,0)$</button>
+  <div class="fb">B 的和是 $19$，奇数。由握手引理，度数之和必须等于 $2|E|$，是偶数，所以 B 不可能。A 是一个七边形 $C_7$；C 是星图 $K_{1,6}$；D 是一个孤立点加一个六边形 $C_6$——三者都真实存在。<strong>先数和，是判断度数序列最便宜的一步。</strong></div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">对一个 9 个顶点的有向图跑 Kahn 算法，队列空了，但只输出了 6 个顶点。这说明什么？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>图不连通，算法只能处理连通图</button>
+  <button class="opt" data-k="B"><span class="key">B</span>图里有重边，入度算错了</button>
+  <button class="opt" data-k="C"><span class="key">C</span>剩下那 3 个顶点构成的子图里必有环</button>
+  <button class="opt" data-k="D"><span class="key">D</span>算法实现有 bug，DAG 一定能输出全部顶点</button>
+  <div class="fb">C 对。队列空意味着未输出的每个顶点在剩余子图里入度都 $\ge1$；从任一个出发沿入边后退，有限步内必重复，于是得到环。A 错：Kahn 对不连通图同样能排出全部顶点（每个分量都有自己的源）。B 错：重边只让入度计数偏大，不影响"输出不全 ⟺ 有环"这个等价。D 错：正因为 DAG <em>一定</em>输出全部顶点，"输出不全"恰恰<strong>证明</strong>了有环，而不是实现有 bug。</div>
+</div>
+
+<div class="quiz" data-answer="A">
+  <div class="q">把一张连通平面图的一条边弯成弧线、把某个面拉大、整体放大两倍，$V-E+F$ 会怎样？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>不变，仍然是 2</button>
+  <button class="opt" data-k="B"><span class="key">B</span>变大，因为面变大了</button>
+  <button class="opt" data-k="C"><span class="key">C</span>变小，因为边长变长了</button>
+  <button class="opt" data-k="D"><span class="key">D</span>只有当所有面都是三角形时才不变</button>
+  <div class="fb">A 对。$V-E+F$ 只依赖顶点数、边数、面数这三个<strong>计数</strong>，而连续变形（不撕裂、不粘合、不删加顶点和边）不改变它们——边长、角度、面积全部无关。它在<strong>同胚</strong>下也不变，这就是"拓扑不变量"的含义。D 错：$K_4$、立方体、正十二面体都满足 $V-E+F=2$，但它们的面根本不是同一种形状。B、C 是把"度量"当成了"结构"，这正是本单元一直在纠正的直觉。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:28%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>握手引理</td><td>$\sum_{v}\deg v=2|E|$；推论：奇度顶点个数为偶数</td></tr>
+    <tr><td>有向版</td><td>$\sum_v\deg^{-}v=\sum_v\deg^{+}v=|E|$；自环算 2 度</td></tr>
+    <tr><td>树的边数</td><td>$n$ 顶点 $\Rightarrow |E|=n-1$；森林 $n$ 顶点 $k$ 棵树 $\Rightarrow |E|=n-k$</td></tr>
+    <tr><td>树的等价刻画</td><td>连通无环 / 连通且 $n-1$ 边 / 无环且 $n-1$ 边 / 任意两点唯一路径 / 连通且每条边是桥 / 无环且加一边恰生一环</td></tr>
+    <tr><td>生成树计数</td><td>$\tau(K_n)=n^{n-2}$（Cayley，只提）</td></tr>
+    <tr><td>拓扑序存在</td><td>有拓扑序 $\iff$ 是 DAG；DAG 必有源与汇</td></tr>
+    <tr><td>Kahn</td><td>反复剥入度 0 的顶点；$O(V+E)$；输出数 $&lt;V$ $\iff$ 有环</td></tr>
+    <tr><td>拓扑序唯一</td><td>$\iff$ 每步队列恰 1 个元素 $\iff$ DAG 含哈密顿路径</td></tr>
+    <tr><td>欧拉回路</td><td>连通且所有度为偶数；欧拉路径 $\iff$ 恰两个奇度顶点</td></tr>
+    <tr><td>哈密顿</td><td>无已知简洁充要条件；判定 NP-完全；Dirac 充分条件仅提</td></tr>
+    <tr><td>欧拉公式</td><td>连通平面图 $V-E+F=2$；推论 $E\le3V-6$、必有度 $\le5$ 的顶点</td></tr>
+    <tr><td>非平面</td><td>$K_5$（$10&gt;3\cdot5-6$）、$K_{3,3}$（$9&gt;2\cdot6-4$）；Kuratowski 只提</td></tr>
+    <tr><td>二部图</td><td>$\iff$ 2-可着色 $\iff$ 无奇环；霍尔条件 $|N(S)|\ge|S|$（只提）</td></tr>
+    <tr><td>排列 / 组合</td><td>$P(n,k)=\frac{n!}{(n-k)!}$；$\binom nk=\frac{n!}{k!(n-k)!}$；$\sum_k\binom nk=2^n$</td></tr>
+    <tr><td>鸽巢</td><td>$N$ 个物体进 $k$ 个盒子，必有盒子 $\ge\lceil N/k\rceil$ 个</td></tr>
+    <tr><td>容斥</td><td>$|A\cup B\cup C|=\sum|A_i|-\sum|A_i\cap A_j|+|A\cap B\cap C|$</td></tr>
+    <tr><td>生成函数</td><td>斐波那契 $F(x)=\frac{x}{1-x-x^2}$，$F_n=\frac{\varphi^n-\psi^n}{\sqrt5}$</td></tr>
+    <tr><td>复杂度</td><td>拓扑排序 / BFS $O(V+E)$；TSP $O(2^nn^2)$；组合爆炸 $2^n$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>图 = 一个集合 + 一个关系。</strong> 依赖表、通信矩阵、安全论证、状态机都能塞进这个格式；塞进去之后，环检测、可达性、排序都是 $O(V+E)$ 的例行操作，而不是老员工的经验。</li>
+    <li><strong>不变量比算法更值钱。</strong> 握手引理、$V-E+F=2$、树的 $n-1$ 不告诉你"怎么算"，而是告诉你"什么不可能"——工程里最贵的判断往往是否决性的：这条数据自相矛盾、这张网表布不通、这个顺序不存在。</li>
+    <li><strong>组合爆炸靠结构解决，不靠更快的机器。</strong> 1296 个全组合压到 12 个用例，靠的是"只覆盖两两交互"这个假设；$10^{48}$ 个诊断状态压到 37 个，靠的是抽象。选择结构，就是选择忽略什么。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元换一个问题：这一单元我们一直在数"有多少种可能"，$2^n$ 个子集、$\binom nk$ 种选择、$n(n-1)$ 条边。<strong>但一种可能到底值多少？</strong> 一条 8 字节的 CAN 帧携带的究竟是 64 位"信息"，还是可能只有 3 位？为什么熵既是压缩的下限、又是信道容量的上限？u16 会把这些问号变成一个可以计算的量。</p>
+
+<script type="application/json" class="objectives">
+[
+  "把一张依赖表、一张通信矩阵、一份安全论证都翻译成图，并说清顶点与边各是什么",
+  "默写握手引理并给出证明，用它推出「奇度顶点个数为偶数」",
+  "证明「$n$ 个顶点的树有 $n-1$ 条边」，并说出树的六种等价刻画",
+  "手算 Kahn 拓扑排序，并解释「队列空了还有剩余顶点」为什么等价于有环",
+  "叙述欧拉回路与哈密顿回路的条件，并各举一个工程场景",
+  "证明欧拉公式 $V-E+F=2$，并由它推出 $E\\le 3V-6$ 与 $K_5$ 非平面",
+  "用排列组合、鸽巢、容斥算出一个配置空间与测试用例规模",
+  "用生成函数解一个递推（斐波那契），并说出它与拉普拉斯变换的共同思想"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

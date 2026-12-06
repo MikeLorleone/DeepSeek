@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>随机变量与统计推断 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u10" data-root="../">
+
+<p class="kicker">第二阶段 · 概率与数据 · 第 10 单元</p>
+<h1>随机变量与统计推断</h1>
+<p class="lede">你在试验场测了 30 组制动距离：100 km/h 到 0，均值 38.2 m，标准差 1.4 m。会上有人问了一句：「那这个 38.2 准吗？换一批数据会不会变成 39？」——这个问题的答案不是「差不多吧」，而是一个可以算出来的数：$38.2\pm0.52\ \text{m}$。这一单元要讲的，就是这条误差条从哪里来，它凭什么可信，以及当有人说「B 方案比 A 方案好 0.3 m」时，你怎么在十分钟内判断这句话是不是在忽悠你。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">一个数，三种问法</a></li>
+    <li><a href="#s2">随机变量：把事件变成数</a></li>
+    <li><a href="#s3">密度与分布函数：概率是一块面积</a></li>
+    <li><a href="#s4">期望、方差与矩</a></li>
+    <li><a href="#s5">正态分布与标准化</a></li>
+    <li><a href="#s6">为什么还需要 $\chi^2$、$t$、$F$</a></li>
+    <li><a href="#s7">大数定律与中心极限定理</a></li>
+    <li><a href="#s8">点估计：矩法与最大似然</a></li>
+    <li><a href="#s9">无偏性：$\frac1n$ 还是 $\frac1{n-1}$</a></li>
+    <li><a href="#s10">置信区间：给估计配误差条</a></li>
+    <li><a href="#s11">假设检验：$p$ 值与两类错误</a></li>
+    <li><a href="#s12">线性回归：最小二乘的统计版</a></li>
+    <li><a href="#s13">工程现场：制动距离的三份报告</a></li>
+    <li><a href="#s14">LAB：用 1000 次模拟验证置信区间</a></li>
+    <li><a href="#s15">习题</a></li>
+    <li><a href="#s16">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>一个数，三种问法</h2>
+
+<p>先把场景钉死，因为后面每一个公式都要回到它。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 30 组制动试验</div>
+  <p>试验场，同一辆车、同一套轮胎、同一段沥青，100 km/h 全力制动到 0。做了 30 次，记录每一次的制动距离（m）：</p>
+  <p style="font-family:ui-monospace,Consolas,monospace;font-size:.9em;line-height:1.9">40.6&nbsp; 39.0&nbsp; 37.6&nbsp; 38.6&nbsp; 36.4&nbsp; 39.5&nbsp; 38.5&nbsp; 36.8&nbsp; 36.1&nbsp; 39.6<br>
+  40.3&nbsp; 40.0&nbsp; 40.8&nbsp; 39.4&nbsp; 38.6&nbsp; 36.8&nbsp; 37.0&nbsp; 35.8&nbsp; 36.9&nbsp; 38.6<br>
+  38.2&nbsp; 37.2&nbsp; 36.5&nbsp; 37.8&nbsp; 38.9&nbsp; 38.2&nbsp; 37.2&nbsp; 39.5&nbsp; 36.8&nbsp; 38.8</p>
+  <p>算出来：均值 $\bar x=38.20\ \text{m}$，样本标准差 $s=1.40\ \text{m}$（$\sum_i(x_i-\bar x)^2=56.84$）。这个 $38.2$ 被写进了标定报告。</p>
+</div>
+
+<p>然后评审会上出现了三种问法，它们看起来像同一个问题，其实是三个不同的问题：</p>
+
+<ol>
+  <li><strong>「这个 38.2 有多稳？」</strong>——如果重新做 30 次，新的均值会落在什么范围里？这是<strong>抽样分布</strong>的问题，答案是 $\pm0.52\ \text{m}$（第 10 节）。</li>
+  <li><strong>「真实值是不是 38.0（设计值）？」</strong>——我们手上的数据和「真值等于 38.0」这个假设，矛盾吗？这是<strong>假设检验</strong>的问题，答案是「不矛盾，但也说明不了什么」（第 11 节）。</li>
+  <li><strong>「要把它测到 $\pm0.1\ \text{m}$，还要做多少次？」</strong>——这是<strong>样本量设计</strong>的问题，答案是 753 次（第 13 节）。三个数字的差别会大到让你吃惊。</li>
+</ol>
+
+<p>这三个问题的共同点：它们问的都不是「数据本身」，而是「数据如果重来一遍会怎样」。这正是统计推断与"算平均值"的分界线——<strong>平均值是一个数，统计推断研究的是这个数作为一个随机变量的脾气。</strong></p>
+
+<p>假设我们知道真相：这辆车的真实制动距离服从均值 $38.0$、标准差 $1.4$ 的正态分布。现在我们从这个分布里抽 30 个数，算一个均值。这个均值会是多少？不会正好是 $38.0$——它自己也是个随机变量，抖动幅度是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{sd}(\bar X)=\frac{\sigma}{\sqrt n}=\frac{1.4}{\sqrt{30}}=\frac{1.4}{5.477}=0.256\ \text{m}.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>换句话说：<strong>单次测量的抖动是 $1.4\ \text{m}$，30 次平均之后的抖动是 $0.256\ \text{m}$——缩小到 $1/\sqrt{30}=18\%$。</strong>这就是「平均」这个操作真正的力量，也是 $0.52\ \text{m}$ 那条误差条的原料（$0.52\approx2.045\times0.256$，那个 $2.045$ 是第 10 节的主角）。</p>
+
+<p>把这句话说得更具体一点。用计算机模拟 1000 次「做 30 组试验」，每次都算一个均值，你会看到这些均值排成一条钟形的分布，中心在 38.0，宽度 0.256。其中约 62% 落在 $[37.9,38.5]$ 之内；约 27% 会偏离 38.0 超过 $0.3\ \text{m}$；极端情况下你能抽到 37.4 或 38.6 的均值。而<strong>你手上只有一次抽样</strong>，你不知道自己抽到了哪一个。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>把「估计量」当成一个随机变量，看它的<strong>抽样分布</strong>（sampling distribution）。一旦你这么看，三件事同时变得可算：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>误差条</strong>（置信区间）＝ 抽样分布的中间 95% 有多宽；</li>
+    <li><strong>判断</strong>（假设检验）＝ 观测到的值在「假设为真」的抽样分布里有多靠外；</li>
+    <li><strong>样本量</strong>（设计）＝ 要让抽样分布窄到某个宽度，需要多少数据。</li>
+  </ul>
+  <p>所以统计推断不是一堆检验方法，而是一件事：<strong>给你的估计配一条诚实的误差条，并且知道这条误差条本身什么时候会骗你。</strong></p>
+</div>
+
+<p>最后提醒一句：工程上「38.2」这样的数字每天都在产生——某段工况的油耗、某个标定点的响应时间、某个 DTC 的发生率，它们大部分被当成确定的事实写进报告。其中相当一部分，换一批数据就会翻号；不是因为有人造假，而是因为没人算过那条误差条。学会算它，你就能在别人还在争论「哪个方案好」的时候，直接把两个区间画在纸上。</p>
+
+<h2 id="s2"><span class="num">2</span>随机变量：把事件变成数</h2>
+
+<p>第 9 单元的结尾把随机变量当成一个「顺手引入的工具」：离散的用 $p(x)$，连续的用 $f(x)$。这一节把它正式立起来，因为整个统计推断都建在它身上。</p>
+
+<p>先回顾一下困难在哪里。概率论的公理体系里，基本对象是<strong>事件</strong>——样本空间 $\Omega$ 的子集。掷骰子，「点数是偶数」是一个事件，可以求概率。但事件是集合，集合不能相加、不能求平均、不能求方差。而工程上我们要的恰恰是这些：平均制动距离、制动距离的波动、两次标定之间的差值。所以需要一座桥，把「集合」翻译成「数」。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 随机变量 <em>RANDOM VARIABLE</em></div>
+  <p>设 $(\Omega,\mathcal{F},P)$ 是概率空间。一个<strong>随机变量</strong> $X$ 是一个映射</p>
+  <script type="text/x-tex" data-display="1">X:\Omega\to\mathbb{R},\qquad \omega\mapsto X(\omega),</script>
+  <p>并且对每个实数 $x$，集合 $\{\omega: X(\omega)\le x\}$ 都是事件（属于 $\mathcal{F}$，因而有概率）。</p>
+  <p>这个「可测」的技术条件在工程里几乎永远成立，它只是保证「$X$ 不超过某个值」这件事能谈概率。真正要记住的是那句话：<strong>随机变量就是一个把结果翻译成数的函数。</strong></p>
+</div>
+
+<p>用制动试验读一遍：$\Omega$ 是「所有可能的制动过程」，一个具体的 $\omega$ 是「今天上午第 7 次那次制动」；$X(\omega)$ 是「那次制动滑行的距离，38.5 m」。于是「制动距离超过 40 m」这个事件，就是 $\{\omega: X(\omega)&gt;40\}$，而它的概率写成 $P(X&gt;40)$——<strong>一个关于数的陈述，代替了一个关于集合的陈述。</strong>这就是随机变量全部的用处：它让概率论可以说人话。</p>
+
+<p>把「随机变量是函数」这件事记住，会救你很多次。因为它解释了后面一系列看起来奇怪的事实：</p>
+
+<ul>
+  <li><strong>$X$ 和 $2X$ 是两个不同的随机变量</strong>，它们的分布不同，但都由同一个 $\omega$ 决定，所以完全相关。</li>
+  <li><strong>$\bar X=\frac1n\sum X_i$ 也是随机变量</strong>——它是 $n$ 个函数加起来再除以 $n$，还是一个函数。它的「随机性」来自同一批 $\omega$，不是新的东西。</li>
+  <li><strong>「$\bar X$ 的分布」和「$X$ 的分布」是两回事</strong>。前者叫抽样分布，是这一单元的主线。混淆这两者，是统计推断里最常见的错误来源。</li>
+</ul>
+
+<h3>分布函数：一个函数装下全部信息</h3>
+
+<p>随机变量把结果变成数之后，我们关心的是「它落在哪」的概率。最完整的描述方式是一个函数，而不是一条曲线：</p>
+
+<div class="theorem">
+  <div class="head">定义 · 累积分布函数 <em>CDF</em></div>
+  <p>随机变量 $X$ 的<strong>分布函数</strong>（累积分布函数，cumulative distribution function）定义为</p>
+  <script type="text/x-tex" data-display="1">F(x)=P(X\le x),\qquad x\in\mathbb{R}.</script>
+  <p>它满足三条性质：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>单调不减</strong>：$x_1\le x_2\Rightarrow F(x_1)\le F(x_2)$（事件 $\{X\le x_1\}$ 包含于 $\{X\le x_2\}$）；</li>
+    <li><strong>右连续</strong>，且 $\lim_{x\to-\infty}F(x)=0$、$\lim_{x\to+\infty}F(x)=1$；</li>
+    <li><strong>区间概率</strong>：$P(a&lt;X\le b)=F(b)-F(a)$。</li>
+  </ol>
+</div>
+
+<p>三条性质里，第一条是概率单调性的直接翻译，第三条是「区间」与「两个射线」的差集关系：$\{X\le b\}=\{X\le a\}\cup\{a&lt;X\le b\}$，两个部分互斥，所以概率相加。这两步就是全部。</p>
+
+<p>为什么说 $F$ 是「最完整」的描述？因为任何形如「$X$ 落在某个集合里」的概率都能从 $F$ 算出来（对区间做加减、对可列个区间取极限）。而反过来，只给你均值与方差，你算不出 $P(X&gt;40)$——那是两个完全不同层次的信息。</p>
+
+<p>工程上 $F$ 有一个非常具体的读法：<strong>$F(x)$ 是「不合格率」。</strong>若规范要求制动距离不超过 $40\ \text{m}$，那么不合格率就是 $P(X&gt;40)=1-F(40)$。若模型是 $\mathcal N(38.2,\,1.4^2)$，这个数是 $1-\Phi(1.286)=0.099$——大约 10%。这句话可以直接写进设计验证报告，而「均值 38.2」本身说不出这个数。</p>
+
+<h3>离散与连续：两种写法，一个对象</h3>
+
+<p>按取值集合把随机变量分成两类，这是本书唯一需要区分的分类：</p>
+
+<table>
+  <thead><tr><th style="width:18%">类型</th><th style="width:30%">取值</th><th style="width:26%">概率怎么写</th><th>制动场景的例子</th></tr></thead>
+  <tbody>
+    <tr><td><strong>离散</strong></td><td>有限或可列个值 $x_1,x_2,\dots$</td><td>概率质量函数 $p(x_k)=P(X=x_k)$，$\sum_k p(x_k)=1$</td><td>30 次试验中轮胎锁死的次数；一次上电周期内的 DTC 条数</td></tr>
+    <tr><td><strong>连续</strong></td><td>一个区间里的所有实数</td><td>密度函数 $f(x)$，$F(x)=\int_{-\infty}^{x}f$，$\int_{-\infty}^{\infty}f=1$</td><td>制动距离；ABS 触发延迟（ms）；电池温度</td></tr>
+  </tbody>
+</table>
+
+<p>这里有一条纪律必须背下来，它在第 11 节会变成一个真实的陷阱：</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>连续变量「取某个具体值」的概率是零</div>
+  <p>对连续型 $X$，$P(X=38.2)=0$。这不是「不可能发生」，而是「一个点的长度为零」。于是 $P(a&lt;X\le b)=P(a\le X\le b)=P(a&lt;X&lt;b)$——端点加不加等号都不影响结果。</p>
+  <p>但对<strong>离散</strong>变量，$P(X\le 3)$ 与 $P(X&lt;3)$ 可以差很多（差的是 $P(X=3)$）。工程上「不超过 3 个 DTC」和「少于 3 个 DTC」是两条不同的验收条款，别在离散情形下随手把 $\le$ 改成 $&lt;$。</p>
+  <p>还有一条更隐蔽的：<strong>密度值不是概率</strong>。$f(38.2)=0.285$ 说的是「在 38.2 附近每米的概率密度是 0.285」，不是「38.2 这个值的概率是 28.5%」。密度可以大于 1（例如 $\text{U}(0,0.5)$ 的密度恒等于 2），概率永远不超过 1。第 3 节会把这件事画出来。</p>
+</div>
+
+<p>再补一个后面要反复用的量：<strong>分位数</strong>（quantile）。给定 $p\in(0,1)$，$X$ 的 $p$ 分位数 $x_p$ 是满足 $F(x_p)=p$ 的那个 $x$。$x_{0.5}$ 是中位数；$x_{0.95}$ 是「95% 的样本都小于它」的那个阈值。制动规范里「95 分位制动距离」说的就是 $x_{0.95}$：不是平均值，而是「95% 的制动都短于它」。正态情形下</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x_{0.95}=\mu+1.645\,\sigma=38.2+1.645\times1.4=40.50\ \text{m}.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>注意它比均值大 $2.3\ \text{m}$。如果规范的写法是「95 分位不超过 40 m」，那么这辆车<strong>不合格</strong>——而只看均值 38.2 你会以为它很安全。这就是分位数与均值在验收里的区别，也是第 3 节那张图要说的第一件事。</p>
+<h2 id="s3"><span class="num">3</span>密度与分布函数：概率是一块面积</h2>
+
+<p>第 2 节说 $F(x)=P(X\le x)$ 是完整的描述。但对连续型随机变量，工程上更常用的是它的导数——密度函数。这两个东西的关系，正好是第 5 单元里「积分与微分」的关系，一个符号都不用新学。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 概率密度函数 <em>PDF</em></div>
+  <p>若存在非负函数 $f$ 使对一切 $x$</p>
+  <script type="text/x-tex" data-display="1">F(x)=\int_{-\infty}^{x}f(t)\,dt,</script>
+  <p>则称 $X$ 为<strong>连续型</strong>随机变量，$f$ 为它的<strong>概率密度函数</strong>（probability density function）。此时在 $F$ 可微的点上 $f(x)=F'(x)$，并且</p>
+  <script type="text/x-tex" data-display="1">P(a&lt;X\le b)=F(b)-F(a)=\int_a^b f(t)\,dt.</script>
+</div>
+
+<p>这两个式子说的是同一件事：<strong>$F$ 是 $f$ 的累积，$f$ 是 $F$ 的变化率。</strong>所以「密度」这个名字不是比喻——它是真正的密度：把 $x$ 轴切成很多小段，第 $k$ 段的长度是 $\Delta x$，那么 $X$ 落进这一段的概率大约是 $f(x_k)\Delta x$。<strong>密度是「每单位长度的概率质量」，乘上长度才是概率。</strong></p>
+
+<p>这也立刻解释了那个让人困惑的事实：<strong>密度可以大于 1。</strong>比如 $X$ 在 $[0,0.5]$ 上均匀分布，总概率 1 必须在长度 0.5 上摊开，于是 $f(x)=1/0.5=2$。密度是 2 完全正常，因为它是「每米 2 个单位的概率质量」，而长度只有 0.5 m。概率本身永远在 $[0,1]$ 里。</p>
+
+<p>把 $[a,b]$ 切成 $n$ 段的推理值得完整写一遍，因为它是「概率 = 面积」这句话的全部内容。设 $a=x_0&lt;x_1&lt;\cdots&lt;x_n=b$，事件 $\{a&lt;X\le b\}$ 是 $n$ 个互斥事件 $\{x_{k-1}&lt;X\le x_k\}$ 的并，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P(a&lt;X\le b)=\sum_{k=1}^{n}P(x_{k-1}&lt;X\le x_k)
+=\sum_{k=1}^{n}\big[F(x_k)-F(x_{k-1})\big]
+\approx\sum_{k=1}^{n}f(x_k)\,\Delta x_k
+\;\longrightarrow\;\int_a^b f(x)\,dx.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>中间用了中值定理（$F(x_k)-F(x_{k-1})=F'(\xi_k)\Delta x_k$，回指 u04），最后一步是黎曼和的极限（u05）。所以「面积」不是类比，是极限。<strong>每一个概率公式里的积分，都是「把互斥的小块概率加起来」的缩写。</strong></p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[34.5,42.6], "y":[0,0.33], "w":600, "h":380, "grid":1, "legend":0,
+  "xlabel":"x  (m)", "ylabel":" ",
+  "title":"N(38.2, 1.4²)：金色面积 = P(36.8 < X ≤ 39.6) = 0.683，红色面积 = P(X > 40) = 0.099",
+  "series":[
+    {"fn":"0.2852*exp(-(x-38.2)^2/3.92)*((sign(x-36.8)+1)/2)*((sign(39.6-x)+1)/2)","color":"gold","fill":1,"opacity":0.45},
+    {"fn":"0.2852*exp(-(x-38.2)^2/3.92)*((sign(x-40)+1)/2)","color":"crimson","fill":1,"opacity":0.35},
+    {"fn":"0.2852*exp(-(x-38.2)^2/3.92)","color":"indigo","width":2.2},
+    {"seg":[[36.8,0],[36.8,0.173]],"color":"gold","dash":1,"width":1.3},
+    {"seg":[[39.6,0],[39.6,0.173]],"color":"gold","dash":1,"width":1.3},
+    {"seg":[[38.2,0],[38.2,0.2852]],"color":"muted","dash":1,"width":1.2},
+    {"seg":[[40,0],[40,0.1248]],"color":"crimson","dash":1,"width":1.2},
+    {"points":[[38.2,0.2852]],"mark":"dot","color":"muted","size":3},
+    {"text":[38.2,0.308,"μ = 38.2"],"color":"muted","size":11},
+    {"text":[37.4,0.075,"面积 0.683"],"color":"gold","size":11.5},
+    {"text":[36.6,0.185,"μ−σ"],"color":"gold","size":11,"anchor":"end"},
+    {"text":[39.8,0.185,"μ+σ"],"color":"gold","size":11,"anchor":"start"},
+    {"text":[41.05,0.10,"0.099"],"color":"crimson","size":11,"anchor":"end"},
+    {"text":[41.05,0.055,"x = 40"],"color":"crimson","size":10,"anchor":"end"},
+    {"text":[35.1,0.30,"峰值 0.285 ≠ 概率"],"color":"muted","size":10,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">曲线是 $\mathcal N(38.2,1.4^2)$ 的密度。两条金色虚线之间是 $\mu\pm\sigma$，中间那块面积是 $0.683$——这就是「68% 的数据落在一个标准差之内」的图形版本。</p>
+    <p>右边红色那块是 $P(X&gt;40)=0.099$。回头看那 30 个数据：$40.6,\,40.3,\,40.8$ 三个超过 40 m，正好 $3/30=10\%$，与理论值 9.9% 几乎重合。</p>
+    <p><strong>三个读图要点：</strong>① 曲线的高度（峰值 0.285）<strong>不是</strong>概率，面积才是；② 曲线两端永远不真正触到 $0$，所以「超过某个值」的概率永远不为零，只是越来越小；③ 求概率只需在图上量面积，不需要知道 $F$ 的解析式——这正是查表（以及后来的计算机）能工作的原因。</p>
+  </div>
+</div>
+
+<h3>三个必须记住的密度</h3>
+
+<table>
+  <thead><tr><th style="width:20%">分布</th><th style="width:34%">密度 $f(x)$</th><th>它出现在哪</th></tr></thead>
+  <tbody>
+    <tr><td>均匀 $\text{U}(a,b)$</td><td>$\dfrac{1}{b-a}$，$a&lt;x&lt;b$</td><td>量化误差、随机种子、只知道范围时的最大无知</td></tr>
+    <tr><td>指数 $\text{Exp}(\lambda)$</td><td>$\lambda e^{-\lambda x}$，$x&gt;0$</td><td>等待时间：下一个 DTC 什么时候来、CAN 报文间隔</td></tr>
+    <tr><td>正态 $\mathcal N(\mu,\sigma^2)$</td><td>$\dfrac{1}{\sqrt{2\pi}\,\sigma}\exp\Big(-\dfrac{(x-\mu)^2}{2\sigma^2}\Big)$</td><td>测量误差、均值、噪声——第 7 节解释为什么</td></tr>
+  </tbody>
+</table>
+
+<p>指数分布有一个值得记住的性质：$P(X&gt;s+t\mid X&gt;s)=P(X&gt;t)$——<strong>无记忆性</strong>。已经等了 10 分钟，再等 5 分钟的概率与刚来时一样。如果某个故障过程真的无记忆，「用久了该坏了」这句话在数学上就是错的。工程上这正好是一个可以被数据推翻的假设（真实磨损是有记忆的），这也说明<strong>选一个分布就是在做一个可以被检验的断言</strong>。</p>
+
+<h3>线性变换怎么改密度</h3>
+
+<p>后面标准化、误差传播、回归都要用一个公式。若 $Y=aX+b$（$a\ne0$），则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f_Y(y)=\frac{1}{|a|}\,f_X\Big(\frac{y-b}{a}\Big).</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>推导只需要分布函数加换元：$F_Y(y)=P(aX+b\le y)$。若 $a&gt;0$，这等于 $P(X\le (y-b)/a)=F_X((y-b)/a)$，两边对 $y$ 求导得 $\frac1af_X(\cdot)$；若 $a&lt;0$，不等号反向，得到 $-\frac1af_X(\cdot)$。合并就是 $\frac{1}{|a|}$。</p>
+
+<p>那个 $1/|a|$ 不是修饰：它保证面积仍然是 1。<strong>把横轴拉长一倍，曲线必须压扁一半，否则总面积就变成 2 了。</strong>在 u09 你可能觉得「概率密度」只是一个技术定义，现在它显出了真面目——它是<strong>一个会被坐标变换拉伸的密度</strong>，和物理里的线密度（kg/m）是同一类对象。第 5 节的标准化，本质上就是选一个 $a,b$ 让曲线变成标准形状。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>回指 u05：积分在这里变成了「加法器」</div>
+  <p>你在 u05 学积分时，它主要是「求面积」和「求原函数」两种技能。到这里它换了身份：<strong>积分是把无限多个互斥事件的概率加起来的唯一工具。</strong></p>
+  <p>这也解释了为什么离散情形用求和、连续情形用积分——它们本来就是同一个操作的两种写法（黎曼和 vs 黎曼积分）。第 8 单元的协方差矩阵、第 11 单元的最小二乘，都会用回同一台「加法器」。数学里没有多少工具，只是同一批工具在不同的地方反复出现。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>期望、方差与矩</h2>
+
+<p>有了密度，我们就能定义「这个分布的中心在哪里、有多宽」。这两个量（期望与方差）会在后面每一节出现，所以值得把它们的定义、性质和来历都过一遍。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 期望与方差 <em>EXPECTATION / VARIANCE</em></div>
+  <p>连续型：$\displaystyle \mathbb{E}[X]=\int_{-\infty}^{\infty}x\,f(x)\,dx$；离散型：$\displaystyle \mathbb{E}[X]=\sum_k x_k\,p(x_k)$。</p>
+  <p><strong>方差</strong>定义为偏差平方的期望：</p>
+  <script type="text/x-tex" data-display="1">\operatorname{Var}(X)=\mathbb{E}\big[(X-\mu)^2\big]=\mathbb{E}[X^2]-\mu^2,\qquad \mu=\mathbb{E}[X],</script>
+  <p>它的平方根 $\sigma=\sqrt{\operatorname{Var}(X)}$ 叫<strong>标准差</strong>。$\mathbb{E}[X^k]$ 叫 $k$ 阶<strong>原点矩</strong>，$\mathbb{E}[(X-\mu)^k]$ 叫 $k$ 阶<strong>中心矩</strong>；方差是二阶中心矩。</p>
+</div>
+
+<p>先说期望为什么长这样。$\mathbb{E}[X]$ 是「每个可能值乘以它的概率，再加起来」。如果 $X$ 只取两个值（$36$ 有 30% 的可能、$40$ 有 70%），那这个式子就是中学的加权平均。连续情形只是把「加权求和」换成「加权积分」。物理上它是<strong>密度曲线的重心</strong>：把曲线下面的面积剪下来，支在 $\mu$ 点上正好平衡。第 7 节的强大数定律会给出它第三个身份：<strong>重复观测的长期平均</strong>。三个身份是同一件事。</p>
+
+<p>期望最重要的性质是<strong>线性性</strong>，而它比大多数人以为的更强：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbb{E}[aX+b]=a\,\mathbb{E}[X]+b,\qquad
+\mathbb{E}[X+Y]=\mathbb{E}[X]+\mathbb{E}[Y].</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>第二条<strong>不需要 $X$ 与 $Y$ 独立</strong>，甚至不需要它们不相关。这是期望最了不起的性质：不管你两个变量怎么纠缠，和的期望永远等于期望的和。第 8 单元的协方差矩阵里，$\mathbb{E}[\mathbf{x}]$ 之所以能逐分量讨论，根子就在这条。</p>
+
+<p>方差就没这么好脾气了。它衡量的是「离中心有多散」，定义里必须出现平方（否则正负偏差会抵消成零）。它的性质是：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X),\qquad
+\operatorname{Var}(X+Y)=\operatorname{Var}(X)+\operatorname{Var}(Y)+2\operatorname{Cov}(X,Y).</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>第一条里那个 $a^2$ 值得停一下：<strong>平移不改变分散程度</strong>（加常数只是把整条曲线搬走），<strong>缩放要平方</strong>（单位从 m 变成 cm，方差放大 $100^2$ 倍，标准差只放大 100 倍）。所以凡是「比较离散程度」的场合，都用标准差；凡是「累积误差」的场合，都用方差——因为方差可以相加。</p>
+
+<p>这就是为什么工程里的误差预算都在方差上做：三个独立误差源 $\pm0.1,\,\pm0.2,\,\pm0.15$，总的方差是 $0.01+0.04+0.0225=0.0725$，总标准差 $0.269$——<strong>不是 $0.45$，而是 $0.269$</strong>。误差是「按平方相加再开根」的，这跟勾股定理是同一个道理（u03 的范数）。第 12 单元讲卡尔曼滤波时，整个算法就是在这条性质上跑的。</p>
+
+<h3>用那 30 个数据核对一遍</h3>
+
+<p>把数据代进去。$\sum x_i=1146.0$，所以 $\bar x=38.20$；$\sum(x_i-\bar x)^2=56.84$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac1n\sum_i x_i^2=1461.1347,\qquad
+\frac1n\sum_i x_i^2-\bar x^2=1461.1347-1459.24=1.8947.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>注意这个 $1.8947$ <strong>不是</strong> $s^2=1.96$。差的那个 $1.96-1.8947=0.0653$ 不是算错，而是「除以 $n$」与「除以 $n-1$」的差别：$56.84/30=1.8947$，$56.84/29=1.96$。这个差别是第 9 节的主题，那里会证明哪个才是「无偏」的，以及为什么我们仍然常见到两个都在用。</p>
+
+<p>再看分布的形状。除了中心和宽度，还有两个常被引用的量：</p>
+
+<ul>
+  <li><strong>偏度</strong>（skewness）$\gamma_1=\mathbb{E}[(X-\mu)^3]/\sigma^3$：正偏表示右尾长（少数很大的值把均值拉高）。收入、故障间隔、制动距离的极端情形典型右偏。正态的偏度是 $0$。</li>
+  <li><strong>峰度</strong>（kurtosis）$\gamma_2=\mathbb{E}[(X-\mu)^4]/\sigma^4-3$：正态为 $0$，正峰度表示「尾巴比正态厚」——意味着极端事件比你想的更常见。金融收益率、通信误码的突发都如此。</li>
+</ul>
+
+<p>为什么偏偏用「矩」而不用别的形状描述？因为矩有一个独一无二的性质：在温和条件下（矩母函数在原点附近存在），<strong>一列分布的矩收敛，则分布本身收敛</strong>。这句话在数学上叫矩唯一性，它使得「用样本矩去估计总体矩」这件事有理论保证——这就是第 8 节的矩估计法。它也是为什么统计学家迷恋「均值、方差、偏度、峰度」这四个数：它们是分布的前四个投影。</p>
+
+<h2 id="s5"><span class="num">5</span>正态分布与标准化</h2>
+
+<p>正态分布的密度是这一单元唯一需要背的公式。它长这样：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(x)=\frac{1}{\sqrt{2\pi}\,\sigma}\exp\left(-\frac{(x-\mu)^2}{2\sigma^2}\right),
+\qquad x\in\mathbb{R}.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>三个部件各司其职：$(x-\mu)^2$ 让曲线关于 $\mu$ 对称；$2\sigma^2$ 在分母上，$\sigma$ 越大曲线越矮越胖；前面的系数 $1/(\sqrt{2\pi}\sigma)$ 保证总面积是 1。它的分布函数没有初等表达式，只能记成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Phi(z)=\int_{-\infty}^{z}\frac{1}{\sqrt{2\pi}}e^{-t^2/2}\,dt,
+\qquad F(x)=\Phi\Big(\frac{x-\mu}{\sigma}\Big).</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>右边那个等式就是<strong>标准化</strong>，它值得单独证明一次，因为它用到的正是式 (4)。设 $Z=(X-\mu)/\sigma$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F_Z(z)=P(Z\le z)=P\Big(\frac{X-\mu}{\sigma}\le z\Big)=P(X\le \mu+\sigma z)=F_X(\mu+\sigma z),</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>两边对 $z$ 求导（链式法则，回指 u04），再用式 (8)：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f_Z(z)=\sigma f_X(\mu+\sigma z)
+=\sigma\cdot\frac{1}{\sqrt{2\pi}\sigma}\exp\Big(-\frac{\sigma^2z^2}{2\sigma^2}\Big)
+=\frac{1}{\sqrt{2\pi}}e^{-z^2/2}.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>所以 $Z\sim\mathcal N(0,1)$——一个分布，一条曲线，一张表。<strong>标准化是统计学里最省事的一次坐标变换：无穷多个正态分布，都只是同一条钟形曲线被平移和拉伸。</strong></p>
+
+<p>它的实用价值在于：任何正态概率问题都能化成一个查表问题。常用的数就那么几个：</p>
+
+<table>
+  <thead><tr><th style="width:22%">区间</th><th style="width:22%">概率</th><th>一句话记法</th></tr></thead>
+  <tbody>
+    <tr><td>$\mu\pm1\sigma$</td><td class="num">0.6827</td><td>「三分之二在一个标准差内」</td></tr>
+    <tr><td>$\mu\pm1.96\sigma$</td><td class="num">0.9500</td><td>「95% 的来历」——这就是 $1.96$</td></tr>
+    <tr><td>$\mu\pm2\sigma$</td><td class="num">0.9545</td><td>常被误记成「95%」，其实是 95.45%</td></tr>
+    <tr><td>$\mu\pm2.576\sigma$</td><td class="num">0.9900</td><td>「99% 的来历」</td></tr>
+    <tr><td>$\mu\pm3\sigma$</td><td class="num">0.9973</td><td>「千分之三在三条 $\sigma$ 之外」</td></tr>
+  </tbody>
+</table>
+
+<p>用制动数据算三个具体的：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P(36.8&lt;X\le39.6)=0.683,\quad
+P(39.0&lt;X\le42.0)=0.281,\quad
+P(X&gt;40.0)=0.099.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>第一个是 $\pm1\sigma$（$36.8=38.2-1.4$，$39.6=38.2+1.4$）。第二个算一下：$z_1=(39.0-38.2)/1.4=0.571$、$z_2=(42.0-38.2)/1.4=2.714$，$\Phi(2.714)-\Phi(0.571)=0.9967-0.7161=0.281$。第三个：$z=1.286$，$\Phi(1.286)=0.9007$，所以尾部是 $0.099$。这三个数在第 3 节那张图上都能看到面积。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>正态假设的四个陷阱</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「数据是正态的」与「均值是正态的」是两句话。</strong>中心极限定理保证的是后者，而且只在大样本下成立。原始数据完全可能是双峰、偏态、有界的。混淆这两者，会让第 7 节的 CLT 变成一句被滥用的咒语。</li>
+    <li><strong>有界量严格来说不是正态。</strong>制动距离不可能为负，正态分布却没有下界。这里之所以没事，是因为 $\mu/\sigma=27$，$P(X&lt;0)\approx10^{-160}$——但若换成「某个接近零的小量」（例如 $0.02\ \text{m}$ 的间隙），正态假设立刻会产生荒谬的负值。工程上这叫「模型在尾部失效」。</li>
+    <li><strong>正态的尾巴很薄。</strong>$\pm4\sigma$ 之外的概率是 $6\times10^{-5}$。真实世界的异常（传感器飞点、路面突变）往往是 $4\sigma$ 事件的几百倍。用正态算出来的「不可能」，在实车上一天能遇到好几次。</li>
+    <li><strong>正态在线性变换下封闭，但不是在所有变换下封闭。</strong>$aX+b$ 仍正态，$X^2$ 不是，$1/X$ 不是，$\max(X_1,X_2)$ 不是。所以方差、比值、$R^2$ 这些量都需要自己的分布。</li>
+  </ol>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>一个让人安心的结论：正态的线性组合还是正态</div>
+  <p>若 $X_1,\dots,X_n$ 独立且 $X_i\sim\mathcal N(\mu_i,\sigma_i^2)$，则</p>
+  <script type="text/x-tex" data-display="1">\sum_i a_iX_i\;\sim\;\mathcal N\Big(\sum_i a_i\mu_i,\ \sum_i a_i^2\sigma_i^2\Big).</script>
+  <p>这个结论可以用「特征函数」一行证完，也可以从多元正态的几何看出来（u08 的椭球：正态分布在正交变换下不变，所以它「每个方向看起来都一样」）。它的工程含义很直接：<strong>若每个传感器的噪声都是正态的，那么任何线性融合结果的噪声也是正态的，均值和方差按式 (5)(6) 走。</strong>这就是为什么卡尔曼滤波只追踪两个量（均值与协方差）就够了——对正态分布，这两个量携带了全部信息。</p>
+  <p>而这一切的前提是「正态」。这也正是第 7 节要讲的 CLT 为什么那么重要：它告诉我们，即使单个噪声不是正态的，<strong>它们的和（在线性系统里就是滤波器的输出）也会越来越像正态。</strong></p>
+</div>
+<h2 id="s6"><span class="num">6</span>为什么还需要 $\chi^2$、$t$、$F$</h2>
+
+<p>正态分布能算一切——只要你知道 $\mu$ 和 $\sigma$。麻烦就在这里：<strong>现实中你两个都不知道。</strong>你用 $\bar x$ 代替 $\mu$、用 $s$ 代替 $\sigma$，误差条就多了一层不确定性：$s$ 自己是随机的，有时候偏小。这一节要讲的三个分布，就是这一层不确定性的精确度量。</p>
+
+<p>先把话说清楚：<strong>它们不是三个新的概率模型，而是三个「由正态造出来的统计量的分布」。</strong>你几乎不会用它们去拟合数据，你只会用它们去算误差条和临界值。</p>
+
+<h3>$\chi^2$：平方和</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 卡方分布 <em>CHI-SQUARE</em></div>
+  <p>设 $Z_1,\dots,Z_\nu$ 独立且都服从 $\mathcal N(0,1)$，则</p>
+  <script type="text/x-tex" data-display="1">V=Z_1^2+Z_2^2+\cdots+Z_\nu^2\;\sim\;\chi^2_\nu,</script>
+  <p>$\nu$ 叫<strong>自由度</strong>（degrees of freedom），就是「加了几个独立的平方」。它的均值与方差是</p>
+  <script type="text/x-tex" data-display="1">\mathbb{E}[V]=\nu,\qquad \operatorname{Var}(V)=2\nu.</script>
+</div>
+
+<p>两个式子都一行就能证。因为 $\mathbb{E}[Z_i^2]=1$（标准正态的方差），所以期望是 $\nu$。因为 $\mathbb{E}[Z_i^4]=3$，所以 $\operatorname{Var}(Z_i^2)=3-1=2$，独立的平方相加方差相加，得 $2\nu$。注意方差是均值的两倍——$\nu$ 越小，$\chi^2$ 越右偏（因为它不能为负，却偶尔能很大）。$\nu\to\infty$ 时它趋于正态，这一点是 CLT 的直接后果。</p>
+
+<p>它为什么在统计里无处不在？因为<strong>「离差平方和」天生就是卡方</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{(n-1)S^2}{\sigma^2}=\sum_{i=1}^{n}\Big(\frac{X_i-\bar X}{\sigma}\Big)^2\;\sim\;\chi^2_{n-1}.
+</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>为什么自由度是 $n-1$ 而不是 $n$？因为那 $n$ 个标准化离差 $\frac{X_i-\bar X}{\sigma}$ 不是独立的——它们加起来恒等于零（$\sum(X_i-\bar X)=0$），被一个线性约束绑住了。几何上，向量 $\mathbf{u}=\big((X_1-\bar X),\dots,(X_n-\bar X)\big)/\sigma$ 落在「与全 1 向量 $\mathbf{1}=(1,\dots,1)$ 正交」的那个超平面里，这个超平面是 $n-1$ 维的（回指 u07：$\mathbf{1}^{\perp}$ 的维数是 $n-1$）。所以它实际上是 $n-1$ 个独立标准正态的平方和。<strong>「自由度」这个词不是记账，它就是子空间的维数。</strong></p>
+
+<p>这个式子后面有大用：<strong>它给了方差的置信区间</strong>。解不等式 $\chi^2_{1-\alpha/2}&lt;(n-1)S^2/\sigma^2&lt;\chi^2_{\alpha/2}$ 得到 $\sigma^2$ 的区间。30 组数据、$s=1.4$、$\chi^2_{0.025,29}=45.72$、$\chi^2_{0.975,29}=16.05$，于是 $\sigma$ 的 95% 区间是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sqrt{\frac{56.84}{45.72}}\le\sigma\le\sqrt{\frac{56.84}{16.05}}
+\quad\Longrightarrow\quad
+1.115\le\sigma\le1.882.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>这个区间宽得让人清醒：30 组数据只够把 $\sigma$ 定位到「$1.1$ 到 $1.9$ 之间」。方差的估计比均值的估计难得多——因为方差的抽样波动是 $O(1/\sqrt n)$ 而相对波动正比于 $\sqrt{2/(n-1)}$，$n=30$ 时约 $26\%$。</p>
+
+<h3>$t$：用小样本估计 $\sigma$ 的代价</h3>
+
+<p>做 $z$ 检验时你需要 $\sigma$，但你只有 $s$。于是你算的其实是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">T=\frac{\bar X-\mu}{S/\sqrt n}
+=\frac{\ (\bar X-\mu)/(\sigma/\sqrt n)\ }{S/\sigma}
+=\frac{Z}{\sqrt{V/\nu}},\qquad \nu=n-1.</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>分子是标准正态（这就是 CLT 给的那个量，正态数据下是精确的）；分母是 $\sqrt{\chi^2_{n-1}/(n-1)}$（由式 (13) 除以 $n-1$ 再开根）；$\nu=n-1$。所以 $T$ 是「一个正态除以一个独立的卡方的平方根」——这个比值有自己的分布，就是 $t$ 分布。</p>
+
+<div class="theorem">
+  <div class="head">定义 · $t$ 分布 <em>STUDENT'S T</em></div>
+  <p>设 $Z\sim\mathcal N(0,1)$，$V\sim\chi^2_\nu$，且两者独立，则</p>
+  <script type="text/x-tex" data-display="1">T=\frac{Z}{\sqrt{V/\nu}}\;\sim\;t_\nu,
+\qquad
+f_T(t)=\frac{\Gamma\big(\frac{\nu+1}{2}\big)}{\sqrt{\nu\pi}\,\Gamma\big(\frac{\nu}{2}\big)}
+\Big(1+\frac{t^2}{\nu}\Big)^{-\frac{\nu+1}{2}}.</script>
+  <p>它的尾巴比正态<strong>厚</strong>：同样的横坐标，$t$ 的密度更大；同样的尾部面积，$t$ 需要更远的临界值。$\nu\to\infty$ 时 $t_\nu\to\mathcal N(0,1)$。</p>
+</div>
+
+<p>厚尾巴的直觉很清楚：<strong>分母 $S$ 偶尔会偏小，一偏小，比值就被放大。</strong>所以大数值出现得比正态频繁。这不是数学上的怪癖，是真实的小样本行为：30 次试验里标准差恰好偏小的那些批次，均值除以它就会显得格外「显著」。$t$ 分布做的事情，就是<strong>把这种「运气好的批次」造成的假显著，用更宽的临界值补偿掉</strong>。</p>
+
+<p>看数字：同样是 95% 双侧，临界值随自由度这样变：</p>
+
+<table>
+  <thead><tr><th class="num">$\nu$</th><th class="num">3</th><th class="num">5</th><th class="num">10</th><th class="num">20</th><th class="num">30</th><th class="num">60</th><th class="num">$\infty$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$t_{0.975}$</td><td class="num">3.182</td><td class="num">2.571</td><td class="num">2.228</td><td class="num">2.086</td><td class="num">2.042</td><td class="num">2.000</td><td class="num">1.960</td></tr>
+    <tr><td class="num">比 $1.96$ 宽</td><td class="num">62%</td><td class="num">31%</td><td class="num">14%</td><td class="num">6.4%</td><td class="num">4.2%</td><td class="num">2.0%</td><td class="num">0</td></tr>
+  </tbody>
+</table>
+
+<p>$n=30$ 时用 $t$ 而不用 $z$，区间只宽 $4.2\%$——所以工程上「$n\ge30$ 就用 $1.96$」这个习惯不算太离谱。但 $n=5$ 时宽 $31\%$，如果你还拿 $1.96$ 去算，会把误差条说得太窄。<strong>第 14 节的模拟会给出后果：$n=5$ 时用 $z$ 的区间只有 88.8% 的覆盖率，而不是 95%。</strong></p>
+
+<h3>$F$：两个方差的比</h3>
+
+<p>如果 $V_1\sim\chi^2_{\nu_1}$、$V_2\sim\chi^2_{\nu_2}$ 且独立，那么</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F=\frac{V_1/\nu_1}{V_2/\nu_2}\;\sim\;F_{\nu_1,\nu_2}.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>它出现在「比较两组数据的分散程度」的场合：两台车的制动距离谁更稳定、两条产线的传感器噪声谁更小、回归模型整体是否有效（$F$ 检验）。它还和一个熟悉的量有关系：若 $T\sim t_\nu$，则 $T^2\sim F_{1,\nu}$——因为 $t$ 的分子平方就是 $\chi^2_1$。所以两组比较与方差分析（ANOVA）在数学上是同一件事的两种写法。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>三个分布，一个来源</div>
+  <p>它们全部由标准正态造出来，只用了三种运算：<strong>平方和</strong>（$\chi^2$）、<strong>除法</strong>（$t$、$F$）、<strong>自由度归一</strong>（除以 $\nu$）。</p>
+  <p>为什么需要它们？因为真实工作里我们永远缺 $\sigma$。$\chi^2$ 管「平方和怎么抖」，$t$ 管「用一个估计的 $\sigma$ 去除会怎样」，$F$ 管「两个估计的 $\sigma$ 相比会怎样」。<strong>它们不是三个新知识点，而是「不知道 $\sigma$」这一个困难的三个侧面。</strong></p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>大数定律与中心极限定理</h2>
+
+<p>这一节是整单元的重心。两个定理，一句话概括它们的区别：</p>
+
+<ul>
+  <li><strong>大数定律</strong>说：$\bar X$ 会趋近 $\mu$。<em>它告诉你「平均是对的」。</em></li>
+  <li><strong>中心极限定理</strong>说：$\bar X$ 围绕 $\mu$ 的抖动，形状是正态的，幅度是 $\sigma/\sqrt n$。<em>它告诉你「平均有多准」。</em></li>
+</ul>
+
+<p>前者是「会到」，后者是「怎么到」。工程上真正需要的是后者——因为「会到」不给你误差条，「怎么到」才给。</p>
+
+<h3>大数定律：先证一个不等式</h3>
+
+<p>一切从切比雪夫不等式开始。设 $Y$ 的期望 $\mu_Y$、方差 $\sigma_Y^2$ 都存在，则对任意 $\varepsilon&gt;0$</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P\big(|Y-\mu_Y|\ge\varepsilon\big)\le\frac{\sigma_Y^2}{\varepsilon^2}.</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>证明只要一行马尔可夫不等式：对非负随机变量 $W$，$P(W\ge a)\le\mathbb{E}[W]/a$（因为 $W\ge a\cdot\mathbf{1}_{\{W\ge a\}}$，两边取期望）。取 $W=(Y-\mu_Y)^2$、$a=\varepsilon^2$ 即得。这条不等式很松（它只用了方差），但它的好处是<strong>不需要知道任何分布</strong>。</p>
+
+<p>现在把它用到 $\bar X$ 上。由式 (5)(6)：$\mathbb{E}[\bar X]=\mu$，$\operatorname{Var}(\bar X)=\sigma^2/n$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P\big(|\bar X_n-\mu|\ge\varepsilon\big)\le\frac{\sigma^2}{n\varepsilon^2}\;\longrightarrow\;0
+\qquad(n\to\infty).</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>这就是<strong>弱大数定律</strong>（weak law of large numbers）：对任何固定的 $\varepsilon$，「均值偏离 $\mu$ 超过 $\varepsilon$」的概率趋于零。注意 $\varepsilon$ 是固定的、$n$ 在变大——它说的是「越来越不可能偏得厉害」，不是说「一定不再偏」。这个区别在严格表述里必须写清，因为它正是「遍历性」「依概率收敛」这些概念的入口。</p>
+
+<h3>中心极限定理：严格陈述</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 中心极限定理 <em>CENTRAL LIMIT THEOREM</em></div>
+  <p>设 $X_1,X_2,\dots$ 独立同分布，$\mathbb{E}[X_i]=\mu$，$\operatorname{Var}(X_i)=\sigma^2\in(0,\infty)$。记 $\bar X_n=\frac1n\sum_{i=1}^nX_i$。则对每个实数 $z$，</p>
+  <script type="text/x-tex" data-display="1">\lim_{n\to\infty}P\left(\frac{\bar X_n-\mu}{\sigma/\sqrt n}\le z\right)=\Phi(z)
+=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{z}e^{-t^2/2}\,dt,</script>
+  <p>等价地写成分布收敛：</p>
+  <script type="text/x-tex" data-display="1">\frac{\sqrt n\,(\bar X_n-\mu)}{\sigma}\;\longrightarrow\;\mathcal N(0,1)
+\qquad(\text{依分布收敛}),
+\qquad
+\bar X_n\;\approx\;\mathcal N\Big(\mu,\ \frac{\sigma^2}{n}\Big)\ \ (n\ \text{大}).</script>
+</div>
+
+<p>三个条件，每一个都不能省：</p>
+
+<ul>
+  <li><strong>独立同分布</strong>（i.i.d.）。丢掉了独立，结论可以在极端情况下完全失效：若 $X_i$ 全部相等（完全相关），$\bar X$ 就是 $X_1$，它的分布一点都不变。<em>同分布</em>也可以放宽（林德伯格条件），但那是另一个定理。</li>
+  <li><strong>方差有限且不为零</strong>。$\sigma^2&lt;\infty$ 是关键。标准反例是柯西分布（$f(x)=\frac{1}{\pi(1+x^2)}$）：它的均值不存在，$\bar X_n$ 的分布<strong>仍然是柯西</strong>，n 再大也不会变正态。均值的「稳定」这件事，靠的正是方差有限。</li>
+  <li><strong>「$\to d$」是分布收敛</strong>，不是「$\bar X$ 变成正态随机变量」。严格的说法是：它们的分布函数逐点收敛到 $\Phi$。这一步的差别在工程上常被忽略，但它决定了你不能说「$\bar X$ 服从正态分布」，只能说「近似服从」。</li>
+</ul>
+
+<p>那「近似」到底有多好？有一个定量的答案（Berry–Esseen）：存在常数 $C$，使对所有 $n$、$z$</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sup_{z}\Big|P\Big(\frac{\bar X_n-\mu}{\sigma/\sqrt n}\le z\Big)-\Phi(z)\Big|\le\frac{C\,\rho}{\sigma^3\sqrt n},
+\qquad \rho=\mathbb{E}\big[|X-\mu|^3\big],</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>其中可取 $C\approx0.475$。这个上界很松（对 $\text{U}(36,40)$，$\rho/\sigma^3=2.60$，$n=30$ 时上界约 $0.23$，而实际误差在 $0.02$ 量级），但它的<strong>形式</strong>极其重要：误差按 $1/\sqrt n$ 下降，而且只依赖三阶矩。这就是「$n\ge30$ 就差不多」这条经验法则的来源——它不是定理，是这条界的粗略读法。</p>
+
+<h3>看得见：$n=1$ 与 $n=30$</h3>
+
+<p>说「趋于正态」最没说服力的方式就是只给公式。下面两幅图是同一件事的两个时刻：从 $\text{U}(36,40)$（一个平顶分布，均值 38，标准差 $4/\sqrt{12}=1.155$）里抽样，把 $\bar X$ 标准化成 $Z=(\bar X-38)/(\sigma/\sqrt n)$，再画直方图。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-2.2,2.2], "y":[0,0.45], "w":520, "h":340, "grid":1, "legend":0,
+  "xlabel":" ", "ylabel":" ",
+  "title":"n = 1：标准化的单个观测值，平顶，与 N(0,1) 毫无关系",
+  "series":[
+    {"rect":[-1.7321,0,-1.4434,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[-1.4434,0,-1.1547,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[-1.1547,0,-0.866,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[-0.866,0,-0.5774,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[-0.5774,0,-0.2887,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[-0.2887,0,0,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[0,0,0.2887,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[0.2887,0,0.5774,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[0.5774,0,0.866,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[0.866,0,1.1547,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[1.1547,0,1.4434,0.2887],"color":"indigo","opacity":0.45},
+    {"rect":[1.4434,0,1.7321,0.2887],"color":"indigo","opacity":0.45},
+    {"fn":"0.3989*exp(-x^2/2)","color":"crimson","width":2.2},
+    {"text":[-2.1,0.40,"红色：N(0,1)"],"color":"crimson","size":10.5,"anchor":"start"},
+    {"text":[-2.1,0.35,"蓝色：6 万个样本的直方图"],"color":"indigo","size":10.5,"anchor":"start"},
+    {"text":[1.55,0.36,"偏度 0.00"],"color":"muted","size":10,"anchor":"end"},
+    {"text":[1.55,0.315,"超额峰度 −1.20"],"color":"muted","size":10,"anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">$n=1$：直方图是平的（密度 $1/(2\sqrt3)=0.2887$），红线是一条完全不同的钟形。视觉上它们没有一丝相似。</p>
+    <p>这一步很重要：<strong>CLT 从来不是关于原始数据的。</strong>制动距离本身完全不必是正态的，它可以是平顶的、偏的、有界的。</p>
+    <p>把 $n$ 往上加，变化发生在「平均」这个操作里，而不是在数据里。</p>
+  </div>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-2.6,2.6], "y":[0,0.45], "w":520, "h":340, "grid":1, "legend":0,
+  "xlabel":" ", "ylabel":" ",
+  "title":"n = 30：同样 30 个数的均值，标准后已经几乎是 N(0,1)",
+  "series":[
+    {"rect":[-2.4,0,-2.1,0.032],"color":"indigo","opacity":0.45},
+    {"rect":[-2.1,0,-1.8,0.057],"color":"indigo","opacity":0.45},
+    {"rect":[-1.8,0,-1.5,0.108],"color":"indigo","opacity":0.45},
+    {"rect":[-1.5,0,-1.2,0.158],"color":"indigo","opacity":0.45},
+    {"rect":[-1.2,0,-0.9,0.235],"color":"indigo","opacity":0.45},
+    {"rect":[-0.9,0,-0.6,0.305],"color":"indigo","opacity":0.45},
+    {"rect":[-0.6,0,-0.3,0.357],"color":"indigo","opacity":0.45},
+    {"rect":[-0.3,0,0,0.39],"color":"indigo","opacity":0.45},
+    {"rect":[0,0,0.3,0.396],"color":"indigo","opacity":0.45},
+    {"rect":[0.3,0,0.6,0.361],"color":"indigo","opacity":0.45},
+    {"rect":[0.6,0,0.9,0.302],"color":"indigo","opacity":0.45},
+    {"rect":[0.9,0,1.2,0.227],"color":"indigo","opacity":0.45},
+    {"rect":[1.2,0,1.5,0.154],"color":"indigo","opacity":0.45},
+    {"rect":[1.5,0,1.8,0.103],"color":"indigo","opacity":0.45},
+    {"rect":[1.8,0,2.1,0.063],"color":"indigo","opacity":0.45},
+    {"rect":[2.1,0,2.4,0.033],"color":"indigo","opacity":0.45},
+    {"fn":"0.3989*exp(-x^2/2)","color":"crimson","width":2.2},
+    {"text":[-2.45,0.41,"同样的 U(36,40)，取了 30 个平均"],"color":"indigo","size":10.5,"anchor":"start"},
+    {"text":[2.45,0.33,"偏度 −0.004"],"color":"muted","size":10,"anchor":"end"},
+    {"text":[2.45,0.285,"超额峰度 −0.029"],"color":"muted","size":10,"anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">六个图形特征全部对上了：峰值、位置的对称性、肩部的弧度、尾部的高度。偏差不到 $0.01$。</p>
+    <p>注意两个图的横轴换过：$n=1$ 时横轴是「单个观测值除以 $\sigma$」，$n=30$ 时是「均值除以 $\sigma/\sqrt{30}$」。所以 $n=30$ 的横轴实际宽度只有 $n=1$ 的 $1/5.5$，<strong>而两张图的曲线一样高</strong>——这正是「分布的形状稳定、尺度收缩」的图形证据。</p>
+  </div>
+</div>
+
+<p>再用矩来看收敛过程。同一批模拟，样本量从 1 涨到 30，前四阶矩这样变：</p>
+
+<table>
+  <thead><tr><th class="num">$n$</th><th class="num">偏度</th><th class="num">超额峰度</th><th>形状的读法</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td class="num">$+0.004$</td><td class="num">$-1.201$</td><td>完全平顶（均匀分布的超额峰度是 $-1.2$）</td></tr>
+    <tr><td class="num">2</td><td class="num">$-0.007$</td><td class="num">$-0.601$</td><td>三角形——两个均匀相加，立刻出现尖顶</td></tr>
+    <tr><td class="num">5</td><td class="num">$-0.011$</td><td class="num">$-0.224$</td><td>已经很接近钟形，肩部还略钝</td></tr>
+    <tr><td class="num">30</td><td class="num">$-0.004$</td><td class="num">$-0.029$</td><td>与正态无法用肉眼区分</td></tr>
+  </tbody>
+</table>
+
+<p>峰度从 $-1.2$ 到 $-0.03$，几乎单调地爬向 0。这个「爬」是有方向的，不是随机游走——第 7 节最后的那个美感块会解释这个方向。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：无序中涌现秩序</div>
+  <p>把 $30$ 个均匀分布的数加起来除以 $30$，得到一条钟形曲线。这件事初看只是「一个有用的近似」，但如果你追问一句「为什么偏偏是正态」，它就会露出真正的结构。</p>
+  <p><strong>第一层：形状被彻底遗忘。</strong>原来的分布是平顶的，取平均之后是钟形的；如果原来是指数的、二项的、掷骰子的，取平均之后<em>也是</em>钟形的。极限的形状<strong>与原始分布无关</strong>，只依赖两个数：$\mu$ 和 $\sigma$。三十个数的全部个性——偏度、峰度、有没有两个峰、有没有截断——在求和这个操作里被压缩成了两个参数，剩下的部分被 $1/\sqrt n$ 一点点抹平。</p>
+  <p><strong>第二层：这个「遗忘」是被迫的，不只是巧合。</strong>这是 CLT 里最硬的一句：在「独立同分布、方差有限」这个类里，<strong>正态是唯一可能的非退化极限</strong>。数学上的理由是稳定分布的分类定理——如果和的极限分布存在，它必须是「稳定分布」；而所有稳定分布里，方差有限的<strong>只有</strong>正态。所以 CLT 不是「趋于某个东西」，而是「只有一条路可走」。这就是为什么正态分布统治了所有讲误差的学科：它不是一个假设，而是<strong>求和操作的唯一不动点</strong>。</p>
+  <p><strong>第三层：无序本身有方向。</strong>正态分布是「给定方差下熵最大」的分布（u16 会证明）。而求和让分布的熵单调增加、趋于正态的熵——这是一条定理（Barron），不是比喻。所以「取平均」这件事，把分布朝<strong>最大无序</strong>的方向推。这里有一个漂亮的悖论：平均本来是「减少随机性」的操作（方差从 $\sigma^2$ 掉到 $\sigma^2/n$），但它同时让<strong>形状</strong>变得更无序（熵更大）。随机的量变小了，随机的<strong>种类</strong>变多了——而恰恰因为种类变到极致，形状才变得唯一。</p>
+  <p><strong>第四层：$1/\sqrt n$ 是普适的。</strong>不管原来是什么分布，误差条的收缩速度都是 $1/\sqrt n$，系数是 $\sigma$。这意味着两件事：<strong>①</strong> 把精度提高一倍，样本量要翻四倍——工程上「多测一点」从来不便宜；<strong>②</strong> 这个速度与你多聪明地设计估计量无关，它是信息本身的速度（u16 会从熵的角度再讲一次：$n$ 个样本最多携带 $n$ 倍信息，开根号就是 $1/\sqrt n$）。</p>
+  <p>所以 CLT 的美不在公式，在它的<strong>唯一性</strong>：无数种无序，只要能被相加，最后都收敛到同一个形状，而这个形状是唯一可能的。自然界里「秩序从无序中涌现」通常是一句空话，这里是它最干净的一个反例——一个可以被证明、被模拟、被算出小数点后三位的涌现。</p>
+</div>
+<h2 id="s8"><span class="num">8</span>点估计：矩法与最大似然</h2>
+
+<p>现在进入正题。我们有一堆数据，假设它们来自某个分布 $f(x;\theta)$，其中 $\theta$ 是未知参数（对正态是 $(\mu,\sigma^2)$，对伯努利是 $p$）。<strong>点估计</strong>就是用数据算出一个数 $\hat\theta$，当作 $\theta$ 的猜测。</p>
+
+<p>先立一条纪律，它是这一单元后面所有内容的地基：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>估计量是随机变量，估计值是一个数</div>
+  <p>估计量（estimator）$\hat\theta=\hat\theta(X_1,\dots,X_n)$ 是<strong>样本的函数</strong>，因为样本是随机的，所以它是随机变量，有分布、有期望、有方差。估计值（estimate）是把具体数据代进去算出来的那个数。</p>
+  <p>举例：$\hat\mu=\bar X$ 是估计量（随机变量）；$\hat\mu=38.20$ 是估计值（一个数）。「$\bar X$ 的方差是 $\sigma^2/n$」是关于估计量的陈述；「38.20 比 38.0 大 0.2」是关于估计值的陈述。</p>
+  <p><strong>所有关于「这个估计准不准」的问题，都必须回到估计量的分布上去问。</strong>这是统计推断与「算算术」的唯一区别。</p>
+</div>
+
+<h3>方法一：矩估计</h3>
+
+<p>最朴素的想法：<strong>让样本的矩等于总体的矩，解出参数</strong>。样本均值 $\bar x$ 是 $\mathbb{E}[X]$ 的天然猜测，样本方差是 $\operatorname{Var}(X)$ 的天然猜测，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\bar x=\mathbb{E}[X],\qquad
+\frac1n\sum_{i=1}^{n}(x_i-\bar x)^2=\operatorname{Var}(X)</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>两个方程、两个未知数。对正态：第一个直接给出 $\tilde\mu=\bar x$；第二个给出 $\tilde\sigma^2=\frac1n\sum(x_i-\bar x)^2$。<strong>矩估计不需要知道分布的具体形状，只需要知道它的矩。</strong>这是它最大的优点——你甚至不需要写出似然函数。</p>
+
+<p>再看两个例子，它们会暴露矩估计的软肋：</p>
+
+<ul>
+  <li><strong>指数分布</strong> $\text{Exp}(\lambda)$：$\mathbb{E}[X]=1/\lambda$，所以 $\tilde\lambda=1/\bar x$。简单、无偏性一般，但可用。</li>
+  <li><strong>均匀分布</strong> $\text{U}(0,\theta)$：$\mathbb{E}[X]=\theta/2$，所以 $\tilde\theta=2\bar x$。问题来了：抽到 $\{0.1,\,0.1,\,0.9\}$ 时 $\tilde\theta=2\times0.367=0.733$，<strong>比样本里的最大值 $0.9$ 还小</strong>；可是 $\theta$ 必须大于所有观测值，否则这组数据根本不可能出现。一个「能算出来」的估计，给出了逻辑上不可能的值。改用 $\hat\theta=\max_iX_i$ 就不会有这个毛病。</li>
+</ul>
+
+<p>这个例子说明一件事：<strong>矩估计「能算」，但不保证「合理」。</strong>它可能给出违反物理约束的值（方差为负、概率大于 1、参数落在定义域外）。所以需要第二种方法，它的原则更根本。</p>
+
+<h3>方法二：最大似然</h3>
+
+<p>换一个问法。不要问「样本的矩等于什么」，而问：<strong>哪个 $\theta$ 会让「我恰好观测到这组数据」这件事最可能发生？</strong></p>
+
+<div class="theorem">
+  <div class="head">定义 · 最大似然估计 <em>MAXIMUM LIKELIHOOD</em></div>
+  <p>设样本 $x_1,\dots,x_n$ 独立同分布，密度为 $f(x;\theta)$。定义<strong>似然函数</strong></p>
+  <script type="text/x-tex" data-display="1">L(\theta)=\prod_{i=1}^{n}f(x_i;\theta),</script>
+  <p>它是 $\theta$ 的函数（数据固定）。使 $L$ 最大的 $\hat\theta$ 叫<strong>最大似然估计</strong>（MLE）。实际计算时用对数似然</p>
+  <script type="text/x-tex" data-display="1">\ell(\theta)=\ln L(\theta)=\sum_{i=1}^{n}\ln f(x_i;\theta),</script>
+  <p>因为 $\ln$ 单调递增，$L$ 与 $\ell$ 的最大值点相同，而乘积变成了求和——这是整个统计学里最划算的一次变换。</p>
+</div>
+
+<p>「数据固定、参数变化」这个视角的转换是关键。$f(x;\theta)$ 作为 $x$ 的函数是密度（面积 1）；作为 $\theta$ 的函数是似然（没有归一化，也不该有）。<strong>同一张公式，两种读法。</strong>MLE 问的是：如果 $\theta=38$，看到 $40.6$ 的概率密度是多少；如果 $\theta=39$，又是多少；哪个更大，就选哪个。</p>
+
+<h3>正态的 MLE：完整推导</h3>
+
+<p>设 $x_1,\dots,x_n$ 来自 $\mathcal N(\mu,\sigma^2)$，参数 $\theta=(\mu,\sigma^2)$。似然是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L(\mu,\sigma^2)=\prod_{i=1}^{n}\frac{1}{\sqrt{2\pi\sigma^2}}\exp\Big(-\frac{(x_i-\mu)^2}{2\sigma^2}\Big)
+=(2\pi\sigma^2)^{-n/2}\exp\Big(-\frac{1}{2\sigma^2}\sum_{i=1}^{n}(x_i-\mu)^2\Big).</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>取对数，三项分别来自系数、指数、求和：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ell(\mu,\sigma^2)=-\frac n2\ln(2\pi)-\frac n2\ln\sigma^2-\frac{1}{2\sigma^2}\sum_{i=1}^{n}(x_i-\mu)^2.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p><strong>第一步，对 $\mu$ 求偏导并令其为零。</strong>前两项与 $\mu$ 无关，只有最后一项含 $\mu$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\partial\ell}{\partial\mu}
+=-\frac{1}{2\sigma^2}\sum_{i=1}^{n}2(x_i-\mu)\cdot(-1)
+=\frac{1}{\sigma^2}\sum_{i=1}^{n}(x_i-\mu)=0
+\;\Longrightarrow\;\sum x_i=n\mu
+\;\Longrightarrow\;\hat\mu=\bar x.</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>这一步值得多看一眼：<strong>MLE 给出的均值估计，就是样本均值。</strong>不是因为它「显然」，而是因为正态的密度只通过 $(x-\mu)^2$ 依赖 $\mu$，最大化似然等价于最小化离差平方和——<strong>这正是第 12 单元最小二乘的种子</strong>。第 11 单元会看到，同一个「最小化平方和」在几何上是投影，在统计上是 MLE，在微积分上是导数为零。</p>
+
+<p><strong>第二步，对 $\sigma^2$ 求偏导。</strong>把 $\sigma^2$ 当成一个变量 $v$ 会更清楚（避免链式法则出错）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\partial\ell}{\partial v}=-\frac{n}{2v}+\frac{1}{2v^2}\sum_{i=1}^{n}(x_i-\mu)^2=0
+\;\Longrightarrow\;\hat v=\frac1n\sum_{i=1}^{n}(x_i-\hat\mu)^2
+=\frac1n\sum_{i=1}^{n}(x_i-\bar x)^2.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>注意第二个式子里 $\mu$ 已经换成了 $\hat\mu$：两个参数要<strong>联立</strong>求解，先解出的 $\hat\mu$ 代回去。这不是技巧，是必要条件——在 $\hat\mu$ 处 $\partial\ell/\partial\mu=0$，所以代换不会改变方程组。</p>
+
+<p><strong>第三步，验证它是最大值而不是最小值。</strong>二阶偏导：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\partial^2\ell}{\partial\mu^2}=-\frac{n}{\sigma^2}&lt;0,\qquad
+\frac{\partial^2\ell}{\partial v^2}\Big|_{v=\hat v}=-\frac{n}{2\hat v^2}&lt;0,\qquad
+\frac{\partial^2\ell}{\partial\mu\,\partial v}\Big|_{\hat\mu}=-\frac{1}{v^2}\sum(x_i-\hat\mu)=0.</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>交叉项为零（因为在 $\hat\mu$ 处离差之和为零），两个对角元都严格为负，所以 Hessian 负定，$\ell$ 在 $(\hat\mu,\hat v)$ 处取严格局部最大。再加上 $\ell\to-\infty$ 在边界（$v\to0^+$ 或 $v\to\infty$），这个局部最大就是全局最大。$\blacksquare$</p>
+
+<p>把数据代进去：$\hat\mu=38.20$，$\hat\sigma^2=56.84/30=1.8947$，$\hat\sigma=1.3765$。而报告里写的标准差是 $s=1.40$。差 $1.7\%$，方向是<strong>MLE 偏小</strong>——这不是这个样本的偶然，而是系统性的，第 9 节会证明 $E[\hat\sigma^2]=\frac{n-1}{n}\sigma^2$。</p>
+
+<h3>伯努利的 MLE：完整推导</h3>
+
+<p>换一个离散的例子，因为离散情形有一个连续情形没有的细节：边界。</p>
+
+<p>设 $X_i\in\{0,1\}$，$P(X_i=1)=p$，观测到 $k$ 个 1、$n-k$ 个 0。似然是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L(p)=p^{k}(1-p)^{n-k},\qquad
+\ell(p)=k\ln p+(n-k)\ln(1-p).</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>求导令零：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ell'(p)=\frac{k}{p}-\frac{n-k}{1-p}=0
+\;\Longrightarrow\;k(1-p)=(n-k)p
+\;\Longrightarrow\;\hat p=\frac{k}{n}.</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>验证最大值：$\ell''(p)=-\frac{k}{p^2}-\frac{n-k}{(1-p)^2}&lt;0$，严格凹，所以驻点即最大值。所以「样本里 1 的比例」是 $p$ 的 MLE——这也是一个「显然」的结论，但注意它从似然里自己浮出来，而不是被假设的。</p>
+
+<p>边界情形必须单独说：若 $k=0$，则 $\ell=n\ln(1-p)$ 在 $p\in(0,1)$ 上严格递减，最大值在 $p\to0^+$，所以 $\hat p=0$；若 $k=n$，同理 $\hat p=1$。代入公式 $\hat p=k/n$ 恰好也对，所以公式本身是完整的，但<strong>「令导数为零」这一步在边界上失效了</strong>（导数不为零）。手算时若发现「$k=0$ 却解不出 $p$」，那是方法在提醒你：最大值可能在边界。</p>
+
+<p>具体数字：30 次试验里出现 3 次误报，$\hat p=3/30=0.10$。它的标准误是 $\sqrt{\hat p(1-\hat p)/n}=\sqrt{0.09/30}=0.0548$，于是 95% 置信区间约 $0.10\pm1.96\times0.0548=[-0.007,\ 0.207]$——<strong>下界是负的</strong>，这在概率上不可能。这不是算错，而是「正态近似 + $n$ 不够大」的典型症状（$k$ 只有 3，正态近似很差）。正确做法是用精确的二项区间（Clopper-Pearson），或至少承认这个区间不可信。<em>这是本单元最实用的一条警告：公式给你一个数，不保证这个数有意义。</em></p>
+
+<h3>两条容易踩的线</h3>
+
+<ul>
+  <li><strong>MLE 的不变性</strong>：若 $\hat\theta$ 是 $\theta$ 的 MLE，$g$ 是任意函数，则 $g(\hat\theta)$ 是 $g(\theta)$ 的 MLE。所以 $\hat\sigma=\sqrt{\hat\sigma^2}=1.3765$ 就是 $\sigma$ 的 MLE。这条性质方便得让人上瘾，但它马上会和无偏性打架：$\hat\sigma^2$ 有偏，开根之后 $\hat\sigma$ 也有偏，而且偏差方向不简单。</li>
+  <li><strong>MLE 不一定无偏</strong>。这是初学者最容易误解的一点。MLE 的保证是「大样本下渐近有效、渐近无偏、渐近正态」（这三件事由 $1/\sqrt n$ 的展开给出），<em>有限样本</em>下它可以有偏。正态的 $\hat\sigma^2$ 就是标准反例。</li>
+</ul>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么「取对数」值得单独记住</div>
+  <p>似然是 $n$ 个数的乘积。$n=30$ 时它是 $30$ 个小于 1 的数相乘，量级约 $10^{-23}$——双精度浮点还能表示，但 $n=1000$ 时会下溢到零，计算机直接算不出来。取对数之后，乘积变成求和，量级是 $-5000$ 这样的普通数字。</p>
+  <p>这不是数值细节，是<strong>数学结构</strong>：乘积结构对应独立事件的概率相乘，而求和结构对应我们对「误差累积」的理解（方差相加、对数似然相加）。同一个变换同时解决了理论推导和数值实现，这种事情在应用数学里是罕见的红利。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>无偏性：$\frac1n$ 还是 $\frac1{n-1}$</h2>
+
+<p>第 4 节留了一个尾巴：同一个 $\sum(x_i-\bar x)^2=56.84$，除以 $30$ 得 $1.8947$，除以 $29$ 得 $1.96$。到底哪个对？答案是<strong>两个都对，但对的含义不同</strong>。这一节把它彻底说清。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 无偏估计 <em>UNBIASED</em></div>
+  <p>设 $\hat\theta$ 是 $\theta$ 的估计量。定义它的<strong>偏差</strong>为</p>
+  <script type="text/x-tex" data-display="1">\operatorname{bias}(\hat\theta)=\mathbb{E}[\hat\theta]-\theta.</script>
+  <p>若偏差为零，即 $\mathbb{E}[\hat\theta]=\theta$ 对一切 $\theta$ 成立，称 $\hat\theta$ 是<strong>无偏</strong>的（unbiased）。注意期望是对<strong>样本</strong>取的：同一个 $\theta$，重复抽样无数次，$\hat\theta$ 的平均值等于真值。</p>
+</div>
+
+<p>样本均值无偏，一行证完（用了期望的线性性，不需要独立）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbb{E}[\bar X]=\mathbb{E}\Big[\frac1n\sum_{i=1}^{n}X_i\Big]=\frac1n\sum_{i=1}^{n}\mathbb{E}[X_i]=\frac1n\cdot n\mu=\mu.</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>样本方差就没这么好命。要证明 $S^2=\frac1{n-1}\sum(X_i-\bar X)^2$ 无偏，需要一个恒等式，它是这一节的技术核心：</p>
+
+<div class="theorem">
+  <div class="head">引理 · 离差平方和的分解 <em>SUM OF SQUARES</em></div>
+  <p>对任意 $x_1,\dots,x_n$ 与任意常数 $c$，</p>
+  <script type="text/x-tex" data-display="1">\sum_{i=1}^{n}(x_i-\bar x)^2=\sum_{i=1}^{n}(x_i-c)^2-n(\bar x-c)^2.</script>
+  <p>取 $c=\mu$ 就得到 $\sum(x_i-\bar x)^2=\sum(x_i-\mu)^2-n(\bar x-\mu)^2$。</p>
+  <div class="proof">
+    <p>记 $d_i=x_i-c$，则 $\bar d=\bar x-c$，且 $x_i-\bar x=d_i-\bar d$。展开：</p>
+    <script type="text/x-tex" data-display="1">\sum(x_i-\bar x)^2=\sum\big[(x_i-c)-(\bar x-c)\big]^2
+=\sum d_i^2-2\bar d\sum d_i+n\bar d^{\,2}.</script>
+    <p>关键是 $\sum d_i=n\bar d$，所以中间项是 $-2\bar d\cdot n\bar d=-2n\bar d^{\,2}$，与最后一项合并得 $\sum d_i^2-n\bar d^{\,2}$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个恒等式有一个漂亮的几何读法：<strong>$n(\bar x-c)^2$ 是「常数 $c$ 向样本均值投影」的部分，剩下的 $\sum(x_i-\bar x)^2$ 是「垂直于全 1 方向」的部分。</strong>这正是 u07 的勾股定理（正交分解），只是换了一身衣服。u08 的投影矩阵在这里也出现了：$\sum(x_i-\bar x)^2=\|\mathbf{x}-P_{\mathbf 1}\mathbf{x}\|^2$，其中 $P_{\mathbf 1}$ 是到全 1 方向的投影。</p>
+
+<p>现在取期望。用 $c=\mu$ 的版本，并注意 $\mathbb{E}[(X_i-\mu)^2]=\sigma^2$、$\mathbb{E}[(\bar X-\mu)^2]=\sigma^2/n$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbb{E}\Big[\sum_{i=1}^{n}(X_i-\bar X)^2\Big]
+=\sum_{i=1}^{n}\sigma^2-n\cdot\frac{\sigma^2}{n}
+=n\sigma^2-\sigma^2=(n-1)\sigma^2.</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbb{E}[S^2]=\frac{1}{n-1}\cdot(n-1)\sigma^2=\sigma^2
+\qquad\text{（无偏）},\qquad
+\mathbb{E}\Big[\frac1n\sum(X_i-\bar X)^2\Big]=\frac{n-1}{n}\sigma^2
+\qquad\text{（有偏，偏低）}.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>代入 $n=30$：除以 $30$ 的版本期望是 $\frac{29}{30}\sigma^2=0.9667\sigma^2$，<strong>系统性低估 3.3%</strong>。这不是运气，是必然——因为 $\bar x$ 恰好是使 $\sum(x_i-c)^2$ 最小的那个 $c$（对 $c$ 求导即可验证），所以用 $\bar x$ 代替 $\mu$ 算离差平方和，<strong>永远只会更小</strong>。除以 $n-1$ 就是在补偿这个「必然的偏小」。</p>
+
+<h3>自由度的另一种说法</h3>
+
+<p>式 (29) 还可以从「信息量」的角度读：$n$ 个偏差 $x_1-\bar x,\dots,x_n-\bar x$ 不是 $n$ 个自由的信息，因为它们满足一个约束 $\sum(x_i-\bar x)=0$。知道其中 $n-1$ 个，第 $n$ 个就确定了。所以只有 $n-1$ 份独立的信息在贡献方差。<strong>分母不是「样本量」，是「独立信息的份数」。</strong></p>
+
+<p>这个解释在回归里会变得非常有用：$n$ 个点拟合 $p$ 个参数，残差平方和的期望是 $(n-p)\sigma^2$，所以 $\hat\sigma^2=\text{RSS}/(n-p)$。第 12 节的线性回归里 $p=2$，所以分母是 $n-2$——这不是新公式，是同一条引理的推广。</p>
+
+<h3>那为什么不干脆都用 $\frac1n$？</h3>
+
+<p>这是一个诚实的问题，因为「无偏」并不是唯一的标准。用均方误差（MSE）比较一下：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{MSE}(\hat\theta)=\mathbb{E}\big[(\hat\theta-\theta)^2\big]
+=\operatorname{Var}(\hat\theta)+\operatorname{bias}(\hat\theta)^2.</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>对正态样本，$S^2$ 的方差是 $2\sigma^4/(n-1)$，$\hat\sigma^2$ 的方差是 $2(n-1)\sigma^4/n^2$，加上偏差平方 $\sigma^4/n^2$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{MSE}(S^2)=\frac{2}{n-1}\sigma^4,\qquad
+\operatorname{MSE}(\hat\sigma^2)=\frac{2(n-1)}{n^2}\sigma^4+\frac{1}{n^2}\sigma^4=\frac{2n-1}{n^2}\sigma^4.</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>$n=30$ 时：$2/29=0.06897$，$59/900=0.06556$。<strong>除以 $n$ 的 MSE 反而小 5%</strong>——它更偏，但更稳，总误差更小。所以「无偏」在这里并不是最优的统计性质。</p>
+
+<p>那为什么整个统计学还是用 $n-1$？三个理由，缺一不可：</p>
+
+<ol>
+  <li><strong>它让区间估计正确。</strong>式 (13) 的 $\chi^2$ 结构要求分母是 $(n-1)S^2$；$t$ 分布的自由度也是 $n-1$。若用 $\frac1n$ 的版本，$t$ 区间会系统性偏窄，覆盖率低于名义值。这是第 10、11 节的基础设施，不能换。</li>
+  <li><strong>它是 $\sigma^2$ 的一致最小方差无偏估计</strong>（正态情形，Lehmann–Scheffé 定理）。在所有无偏估计里，它的方差最小。这条性质在需要无偏性的场合（例如方差分量分析）是硬要求。</li>
+  <li><strong>偏差的方向是已知的、讨厌的。</strong>$\frac{n-1}{n}$ 让 $\hat\sigma^2$ 系统性低估，而「低估噪声」在工程上是危险的方向：它让你的误差条变窄、让你的检验更容易显著、让你对系统过于自信。宁可稍微不那么「高效」，也不要系统性乐观。</li>
+</ol>
+
+<p>顺便说一句：<strong>连 $S$ 本身都是有偏的。</strong>由 Jensen 不等式（$f(x)=\sqrt x$ 是凹函数，回指 u04），$\mathbb{E}[S]=\mathbb{E}[\sqrt{S^2}]&lt;\sqrt{\mathbb{E}[S^2]}=\sigma$。它小多少？有一个展开式 $\mathbb{E}[S]\approx\sigma\big(1-\frac{1}{4n}\big)$，$n=30$ 时是 $0.9917\sigma$，即 $1.4\times0.9917=1.3883$，比 $1.4$ 小 $0.8\%$。<strong>「无偏的方差」开根之后就不再无偏了</strong>——这是非线性变换的必然代价（第 8 节的不变性说的是「MLE 不变」，不是「无偏不变」）。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于无偏性的三个误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「无偏 = 每次都对」。</strong>不是。无偏只说「重复无数次，平均而言对」。单次估计可以差得很远：$S^2$ 在 $n=30$ 时的相对标准差是 $\sqrt{2/29}=26\%$，也就是说它经常差 $20\%$ 以上。无偏是关于<em>分布</em>的陈述，不是关于<em>这一次</em>的保证。</li>
+    <li><strong>「无偏一定比有偏好」。</strong>式 (32) 已经给出了反例。真正该比较的是 MSE，而 MSE 依赖具体问题和样本量。收缩估计（ridge、经验贝叶斯）就是主动引入偏差换取更小方差的典型。</li>
+    <li><strong>「偏差可以忽略，因为它只有 $1/n$」。</strong>只有在 $n$ 很大时才可以。$n=5$ 时 $\frac{n-1}{n}=0.8$，低估 $20\%$；$n=5$ 的方差估计本来就只有 $4$ 个自由度支撑，再叠上 $20\%$ 的偏差，误差条会明显失真。小样本下，「$n$ 还是 $n-1$」不是学术问题，是 $20\%$ 的差距。</li>
+  </ol>
+</div>
+<h2 id="s10"><span class="num">10</span>置信区间：给估计配误差条</h2>
+
+<p>第 9 节解决了「算哪个统计量」，这一节解决「它有多准」。思路只有一句：<strong>找一个不含未知参数的随机变量，它的分布完全已知，然后把它夹起来。</strong>这样的量叫<strong>枢轴量</strong>（pivotal quantity）。</p>
+
+<p>对正态均值的推断，枢轴量就是第 6 节的 $T$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">T=\frac{\bar X-\mu}{S/\sqrt n}\;\sim\;t_{n-1}.</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>它含 $\mu$（要估计的），也含 $\bar X$ 与 $S$（数据），但<strong>不含 $\sigma$</strong>（讨厌的）。而且它的分布与 $\mu$、$\sigma$ 都无关——这正是枢轴的含义。取中间 95%：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P\big(-t_{0.975,n-1}&lt;T&lt;t_{0.975,n-1}\big)=0.95.</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>把 $T$ 展开，解出中间的 $\mu$。三个不等式同时做，$\mu$ 就被「夹」出来了：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">-t&lt;\frac{\bar X-\mu}{S/\sqrt n}&lt;t
+\;\Longrightarrow\;
+\bar X-t\frac{S}{\sqrt n}&lt;\mu&lt;\bar X+t\frac{S}{\sqrt n}.</script>
+<span class="tag">(35)</span>
+</div>
+
+<p>于是得到一个区间。写成标准形式：</p>
+
+<div class="theorem">
+  <div class="head">公式 · 均值的 $t$ 置信区间 <em>CONFIDENCE INTERVAL</em></div>
+  <p>设样本来自正态总体（或 $n$ 较大时近似），置信水平 $1-\alpha$：</p>
+  <script type="text/x-tex" data-display="1">\bar x\;\pm\;t_{1-\alpha/2,\,n-1}\cdot\frac{s}{\sqrt n},
+  \qquad\text{半宽 }h=t_{1-\alpha/2,\,n-1}\frac{s}{\sqrt n}.</script>
+  <p>量 $s/\sqrt n$ 叫<strong>标准误</strong>（standard error, SE），它是「估计量的标准差」的估计。注意区分：<strong>$s$ 是单个观测的标准差，$s/\sqrt n$ 是均值的标准差。</strong></p>
+</div>
+
+<p>把 30 组数据代进去：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">s/\sqrt n=\frac{1.40}{\sqrt{30}}=0.2556,\qquad
+t_{0.975,29}=2.0452,\qquad h=2.0452\times0.2556=0.5228,</script>
+<span class="tag">(36)</span>
+</div>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mu\in\big[38.20-0.52,\ 38.20+0.52\big]=[37.68,\ 38.72]\qquad(95\%).</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>这就是开头那个 $\pm0.52$。它告诉我们：<strong>真实均值大概在 37.7 到 38.7 之间</strong>，宽度 $1.05\ \text{m}$。请注意这条误差条的宽度<strong>比标准差还小</strong>（$0.52&lt;1.40$）——因为平均把抖动压掉了，这正是式 (1)。</p>
+
+<h3>这个区间到底该怎么解释</h3>
+
+<p>这是整个单元最容易被说错的一句话，必须较真。</p>
+
+<p><strong>错误说法：</strong>「真实均值有 95% 的概率落在 $[37.68,38.72]$ 里。」</p>
+
+<p><strong>为什么错：</strong>在这个框架里，真实均值 $\mu$ 是一个<strong>固定的数</strong>，不是随机变量。它要么在区间里，要么不在，概率只能是 0 或 1。随机的不是 $\mu$，是<strong>区间本身</strong>——不同的样本会给出不同的 $\bar x$ 和 $s$，于是区间在数轴上到处跑。</p>
+
+<p><strong>正确说法：</strong>「如果我们重复做 30 组试验，每次算一个这样的区间，那么其中约 95% 的区间会盖住真值。」</p>
+
+<p>所以 95% 是<strong>方法</strong>的属性，不是<strong>这一次结果</strong>的属性。这一句差别在工程上很实在：它意味着「95% 置信区间没盖住真值」是<b>允许发生</b>的（20 次里会有 1 次），不构成「数据造假」的证据，也不能用它来反推「真值一定在里面」。</p>
+
+<p>第 14 节的模拟会把这句话变成可数的东西：跑 1000 次，数一数有几个区间没盖住真值。<strong>数出来的不是 950，而是 938</strong>——因为蒙特卡洛本身也有抖动（$\pm0.7\%$），而且 $t$ 区间依赖 $s$，在 $n=30$ 时并不完美。</p>
+
+<h3>宽度：为什么「多测一点」这么贵</h3>
+
+<p>半宽 $h=t\cdot s/\sqrt n$ 里，$n$ 在根号下面。<strong>样本量翻四倍，误差条才减半。</strong>这不是设计得不好，是第 7 节那个 $1/\sqrt n$ 的直接后果。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[35.4,41.4], "y":[-0.5,6.2], "w":620, "h":390, "grid":1, "legend":0,
+  "xlabel":"m", "ylabel":" ",
+  "title":"95% 置信区间随样本量收缩（s = 1.40 m，中心 38.20）；行首标注：n 与半宽",
+  "series":[
+    {"seg":[[36.46,5.5],[39.94,5.5]],"color":"indigo","width":2.4},
+    {"seg":[[36.46,5.28],[36.46,5.72]],"color":"indigo","width":2.4},
+    {"seg":[[39.94,5.28],[39.94,5.72]],"color":"indigo","width":2.4},
+    {"points":[[38.2,5.5]],"mark":"dot","color":"gold","size":4},
+    {"seg":[[37.20,4.5],[39.20,4.5]],"color":"indigo","width":2.2},
+    {"seg":[[37.20,4.28],[37.20,4.72]],"color":"indigo","width":2.2},
+    {"seg":[[39.20,4.28],[39.20,4.72]],"color":"indigo","width":2.2},
+    {"points":[[38.2,4.5]],"mark":"dot","color":"gold","size":4},
+    {"seg":[[37.68,3.5],[38.72,3.5]],"color":"indigo","width":2.2},
+    {"seg":[[37.68,3.28],[37.68,3.72]],"color":"indigo","width":2.2},
+    {"seg":[[38.72,3.28],[38.72,3.72]],"color":"indigo","width":2.2},
+    {"points":[[38.2,3.5]],"mark":"dot","color":"gold","size":4},
+    {"seg":[[37.80,2.5],[38.60,2.5]],"color":"indigo","width":2.2},
+    {"seg":[[37.80,2.28],[37.80,2.72]],"color":"indigo","width":2.2},
+    {"seg":[[38.60,2.28],[38.60,2.72]],"color":"indigo","width":2.2},
+    {"points":[[38.2,2.5]],"mark":"dot","color":"gold","size":4},
+    {"seg":[[37.92,1.5],[38.48,1.5]],"color":"indigo","width":2.2},
+    {"seg":[[37.92,1.28],[37.92,1.72]],"color":"indigo","width":2.2},
+    {"seg":[[38.48,1.28],[38.48,1.72]],"color":"indigo","width":2.2},
+    {"points":[[38.2,1.5]],"mark":"dot","color":"gold","size":4},
+    {"seg":[[38.00,0.5],[38.40,0.5]],"color":"indigo","width":2.2},
+    {"seg":[[38.00,0.28],[38.00,0.72]],"color":"indigo","width":2.2},
+    {"seg":[[38.40,0.28],[38.40,0.72]],"color":"indigo","width":2.2},
+    {"points":[[38.2,0.5]],"mark":"dot","color":"gold","size":4},
+    {"seg":[[38.2,0.1],[38.2,5.95]],"color":"crimson","dash":1,"width":1.2},
+    {"text":[35.55,5.54,"5    ±1.74"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[35.55,4.54,"10   ±1.00"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[35.55,3.54,"30   ±0.52"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[35.55,2.54,"50   ±0.40"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[35.55,1.54,"100  ±0.28"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[35.55,0.54,"200  ±0.20"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[39.98,5.95,"红虚线：假设的真实均值 38.2"],"color":"crimson","size":10,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">每一行是一个样本量下的 95% 区间（$s=1.40$ 固定，只改 $n$）。$n$ 从 5 涨到 200（40 倍），半宽从 $1.74$ 掉到 $0.20$（8.7 倍）——不是 40 倍，因为收缩率是 $\sqrt{40}=6.3$，再叠加 $t$ 临界值随自由度下降（从 $2.776$ 到 $1.972$）的效应。</p>
+    <p><strong>读法一：</strong>$n=5$ 的区间宽到 $3.5\ \text{m}$，几乎没说什么；$n=200$ 的区间只有 $0.4\ \text{m}$，可以拿去做工程判断。</p>
+    <p><strong>读法二：</strong>注意前几行收缩得很快，后几行几乎不动。<strong>从 5 加到 10 省下 $0.74\ \text{m}$，从 100 加到 200 只省下 $0.08\ \text{m}$。</strong>这就是「样本量的边际收益递减」，它决定了第 13 节那个「到底该测多少组」的答案。</p>
+  </div>
+</div>
+
+<h3>两个容易混淆的区间</h3>
+
+<ul>
+  <li><strong>置信区间</strong>（confidence interval）：关于<strong>参数</strong>的，$38.20\pm0.52$。回答「均值在哪」。</li>
+  <li><strong>预测区间</strong>（prediction interval）：关于<strong>下一次观测</strong>的。它必须同时包含「均值的不确定」与「单次观测的抖动」：$\bar x\pm t\,s\sqrt{1+1/n}$，半宽 $=2.045\times1.40\times\sqrt{1+1/30}=2.91$。所以答案是 $38.2\pm2.91$，比置信区间宽 $5.6$ 倍。<strong>「下一次制动会落在 35.3 到 41.1 之间」与「均值在 37.7 到 38.7 之间」是两件完全不同的事。</strong>第 12 节的回归里这个区别会再一次出现（$0.32$ 与 $0.98$ 的对比）。</li>
+</ul>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>置信区间的四个坑</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「95% 概率包含真值」是错的</strong>（见上文）。这句话在贝叶斯框架里有意义（那时 $\mu$ 有先验分布），在频率派框架里没有。混用两套语言是统计报告里最常见的错误。</li>
+    <li><strong>区间宽不等于数据散。</strong>宽可能是 $s$ 大（数据散），也可能是 $n$ 小。看见「$\pm1.7\ \text{m}$」先问：是 $n=5$ 还是 $s=4$？</li>
+    <li><strong>「两个区间重叠 = 没有差异」是错的。</strong>重叠只是<strong>不显著</strong>的必要条件之一，而且是很弱的条件。正确做法是直接对差值做区间（配对检验，第 13 节），而不是比较两个区间。</li>
+    <li><strong>区间只对「你假设的模型」成立。</strong>式 (37) 假设数据近似正态。若数据是重尾的，$n=30$ 的 $t$ 区间可能盖不住（覆盖率低于 95%）。第 14 节会让你亲手试一个偏态分布。</li>
+  </ol>
+</div>
+
+<h2 id="s11"><span class="num">11</span>假设检验：$p$ 值与两类错误</h2>
+
+<p>置信区间回答「参数在哪」，假设检验回答「某个说法能不能被数据推翻」。两者的数学是同一套（都建立在抽样分布上），只是问法不同。</p>
+
+<h3>五个部件</h3>
+
+<p>以「制动距离的设计值是 $38.0\ \text{m}$，实测均值 $38.20$，超标了吗」为例：</p>
+
+<ol>
+  <li><strong>原假设 $H_0$</strong>：$\mu=38.0$。这是「默认无罪」的立场——除非数据强烈反对，我们暂时接受它。</li>
+  <li><strong>备择假设 $H_1$</strong>：$\mu&gt;38.0$（单侧，因为我们只关心「变长」这个坏方向）。若关心两个方向，用 $\mu\ne38.0$（双侧）。</li>
+  <li><strong>检验统计量</strong>：$t=\dfrac{\bar x-\mu_0}{s/\sqrt n}$。在 $H_0$ 下它服从 $t_{n-1}$。</li>
+  <li><strong>显著性水平 $\alpha$</strong>：事先定好的「冤枉好人」的上限，通常 $0.05$。</li>
+  <li><strong>$p$ 值</strong>：在 $H_0$ 成立的前提下，出现「当前这么极端或更极端」的结果的概率。</li>
+</ol>
+
+<p>代入数字：$t=(38.20-38.00)/0.2556=0.7825$，自由度 $29$。查表或算：$P(T&gt;0.7825)=0.220$。所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">t=0.783,\qquad p=0.220\ (&gt;\alpha=0.05)
+\quad\Longrightarrow\quad
+\text{不拒绝 }H_0.</script>
+<span class="tag">(38)</span>
+</div>
+
+<p>结论怎么写才诚实？<strong>「在 30 组数据下，没有证据表明均值超过 38.0 m」</strong>——而不是「均值等于 38.0 m」。<strong>不拒绝不等于接受。</strong>数据只能告诉你「差异不显著」，不能告诉你「差异为零」。这两句话的区别，在下面「$n=200$ 就显著了」那个例子里会变得刺眼。</p>
+
+<p>临界值也可以直接算成一个「均值阈值」：$38.0+1.6991\times0.2556=38.434$。也就是说，<strong>只有均值超过 38.43 m，单侧检验才会报警。</strong>而实测 38.20，离红线还有 0.23 m。这个「临界均值」的写法在工程上比 $p$ 值有用得多——它能直接写进验收规范。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-5,5.6], "y":[0,0.42], "w":560, "h":340, "grid":1, "legend":1,
+  "xlabel":"t", "ylabel":" ",
+  "title":"两条着色尾巴的面积都是 0.025，但 t₃ 的尾巴拖得远得多：临界值 3.18 对 1.96",
+  "series":[
+    {"fn":"0.36755*(1+x^2/3)^(-2)*((sign(x-3.182)+1)/2)","color":"crimson","fill":1,"opacity":0.5},
+    {"fn":"0.3989*exp(-x^2/2)*((sign(x-1.96)+1)/2)","color":"indigo","fill":1,"opacity":0.5},
+    {"fn":"0.3989*exp(-x^2/2)","color":"indigo","width":2,"label":"N(0,1)"},
+    {"fn":"0.3891*(1+x^2/10)^(-5.5)","color":"teal","width":2,"label":"t₁₀"},
+    {"fn":"0.36755*(1+x^2/3)^(-2)","color":"crimson","width":2,"label":"t₃"},
+    {"seg":[[1.96,0],[1.96,0.02]],"color":"indigo","width":1.6},
+    {"seg":[[3.182,0],[3.182,0.02]],"color":"crimson","width":1.6},
+    {"text":[1.9,0.028,"1.96"],"color":"indigo","size":10.5,"anchor":"end"},
+    {"text":[3.182,0.028,"3.18"],"color":"crimson","size":10.5},
+    {"text":[-4.85,0.22,"等面积、不等宽：这正是"],"color":"muted","size":10.5,"anchor":"start"},
+    {"text":[-4.85,0.175,"「厚尾」的准确含义"],"color":"muted","size":10.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">三条曲线：正态、$t_{10}$、$t_3$。它们在中心几乎重合，$|t|&gt;2$ 之后迅速分开。</p>
+    <p><strong>这张图是「为什么小样本要用 $t$」的全部答案：</strong>如果你拿正态的 $1.96$ 去卡 $t_3$ 的数据，实际拒绝率会是 $14.5\%$ 而不是 $5\%$——你以为自己在做 5% 的检验，实际上放了 $3$ 倍的水。</p>
+    <p>反过来，如果你正确地用 $3.18$ 卡，那 $5\%$ 的面积对应的是「更远的横坐标」，也就是「更保守的判断」。<strong>保守不是缺陷，是承认自己信息不足。</strong></p>
+  </div>
+</div>
+
+<h3>两类错误：漏检与误检</h3>
+
+<p>检验总会出错，而且有两种错法。把它们排成一张表，是这个单元最有工程价值的一张表：</p>
+
+<table>
+  <thead><tr><th style="width:24%"></th><th style="width:26%">$H_0$ 为真（车其实合格）</th><th>$H_0$ 为假（车其实超标）</th></tr></thead>
+  <tbody>
+    <tr><td><strong>拒绝 $H_0$</strong>（判超标）</td><td><strong>第一类错误 $\alpha$</strong><br>误检：冤枉了合格品</td><td>正确（功效 $1-\beta$）</td></tr>
+    <tr><td><strong>不拒绝 $H_0$</strong></td><td>正确（置信水平 $1-\alpha$）</td><td><strong>第二类错误 $\beta$</strong><br>漏检：放过了超标品</td></tr>
+  </tbody>
+</table>
+
+<p>这两个错误的代价在汽车上极不对称，而且方向取决于场景：</p>
+
+<ul>
+  <li><strong>安全项（制动、转向、AEB）：漏检的代价远大于误检。</strong>放过一辆刹车偏软的车，代价是事故；冤枉一辆好车，代价是返工。所以安全项的 $\alpha$ 应该放宽（比如 $0.10$），把功效做高（$0.90$ 以上），宁可多发警报。</li>
+  <li><strong>成本项（油耗、标定工时、误报率）：误检的代价更大。</strong>把一批合格的零件判为不合格，代价是整批返工。这时 $\alpha$ 要收紧（$0.01$），接受「有些问题查不出来」。</li>
+</ul>
+
+<p>下面的图把这两个错误画在同一张图上。$H_0:\mu=38.0$、$H_1:\mu=39.0$，标准误 $0.256$（相当于 $n=30$、$\sigma=1.4$），判定阈值取 $38.5$：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[37.2,39.9], "y":[0,1.78], "w":620, "h":380, "grid":1, "legend":0,
+  "xlabel":"均值 (m)", "ylabel":" ",
+  "title":"阈值 c = 38.5：红色面积 = α（误检），青色面积 = β（漏检），各约 0.025",
+  "series":[
+    {"fn":"1.5584*exp(-(x-38)^2/0.131072)*((sign(x-38.5)+1)/2)","color":"crimson","fill":1,"opacity":0.4},
+    {"fn":"1.5584*exp(-(x-39)^2/0.131072)*((sign(38.5-x)+1)/2)","color":"teal","fill":1,"opacity":0.4},
+    {"fn":"1.5584*exp(-(x-38)^2/0.131072)","color":"indigo","width":2.2},
+    {"fn":"1.5584*exp(-(x-39)^2/0.131072)","color":"gold","width":2.2},
+    {"seg":[[38.5,0],[38.5,1.72]],"color":"ink","dash":1,"width":1.4},
+    {"text":[38.52,1.72,"c = 38.5"],"color":"ink","size":11,"anchor":"start"},
+    {"text":[37.9,1.30,"H₀: μ = 38.0"],"color":"indigo","size":11,"anchor":"end"},
+    {"text":[39.1,1.30,"H₁: μ = 39.0"],"color":"gold","size":11,"anchor":"start"},
+    {"text":[38.72,0.42,"α = 0.025"],"color":"crimson","size":11,"anchor":"start"},
+    {"text":[38.28,0.42,"β = 0.025"],"color":"teal","size":11,"anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">两条曲线中心相距 $1.0\ \text{m}$，宽度各 $0.256\ \text{m}$——只隔了 $4$ 个标准差，所以重叠部分很小，$\alpha$ 与 $\beta$ 都只有 $2.5\%$。</p>
+    <p><strong>阈值 $c$ 可以移动，但两个错误此消彼长</strong>：$c$ 往右移，$\alpha$ 变小、$\beta$ 变大；往左移则相反。<strong>唯一能同时减小两者的是减小标准误</strong>——也就是增大样本量或降低噪声。这就是为什么「加样本」是唯一真正解决问题的办法，而「调阈值」只是在两个错误之间分配代价。</p>
+    <p>图中这两个数是精心选的：$c=38.5$ 时 $\alpha=\beta$。实际工程里几乎从不让它们相等，而是按代价加权。安全件的取舍应该<strong>写进规范</strong>，不能留给数据分析的人临场决定。</p>
+  </div>
+</div>
+
+<h3>功效与样本量：让「测得出」变成可计算</h3>
+
+<p>第二类错误 $\beta$ 的反面叫<strong>功效</strong>（power）：$1-\beta$，即「差异真的存在时，我能检出来的概率」。工程上经常需要回答：<strong>样本量要多大，才能在差异为 $\Delta$ 时以 $80\%$ 的概率检出？</strong>答案是一个闭式（单样本、双侧）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">n\;\approx\;\frac{\big(z_{1-\alpha/2}+z_{1-\beta}\big)^2\,\sigma^2}{\Delta^2}.</script>
+<span class="tag">(39)</span>
+</div>
+
+<p>取 $\alpha=0.05$（$z=1.96$）、功效 $0.80$（$z=0.842$）、$\sigma=1.40$：</p>
+
+<table>
+  <thead><tr><th style="width:26%">要检出的差异 $\Delta$</th><th class="num">需要的 $n$</th><th>读法</th></tr></thead>
+  <tbody>
+    <tr><td>$1.0\ \text{m}$</td><td class="num">16</td><td>一个明显超标的问题，16 组就够</td></tr>
+    <tr><td>$0.5\ \text{m}$</td><td class="num">62</td><td>刚好是规范余量的量级，要 62 组</td></tr>
+    <tr><td>$0.3\ \text{m}$</td><td class="num">171</td><td>要分辨标定差异的量级，得做近 200 组</td></tr>
+  </tbody>
+</table>
+
+<p>反过来读同一个公式也很有用：<strong>给定 $n$，能检出的最小差异是 $\Delta_{\min}=(z_{1-\alpha/2}+z_{1-\beta})\sigma/\sqrt n$。</strong>$n=30$ 时为 $2.80\times1.40/5.477=0.72\ \text{m}$。所以那 30 组数据<strong>根本不可能</strong>发现 $0.3\ \text{m}$ 的改善——不管它有多真实。这个数字比 $p$ 值有用得多，因为它是<strong>事先</strong>就能算的。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>$p$ 值的四个误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>$p$ 值不是「$H_0$ 为真的概率」。</strong>它算的是 $P(\text{数据}\mid H_0)$，不是 $P(H_0\mid\text{数据})$。这两者的混淆有个名字（检察官谬误），也是「$p&lt;0.05$ 却复现不了」的主要原因之一。</li>
+    <li><strong>$p$ 值不衡量效应大小。</strong>同一个数据，均值差 $0.2\ \text{m}$，$n=30$ 时 $p=0.22$，$n=200$ 时 $p=0.022$（同一个 $0.2\ \text{m}$！）。<strong>「显著」只说明「不像巧合」，不说明「重要」。</strong>报告里必须同时给效应量与置信区间（$0.2\pm$ 多少），否则 p 值会骗人。</li>
+    <li><strong>$p&gt;0.05$ 不是「没有差异」。</strong>它是「证据不足」。式 (39) 已经告诉你：$n=30$ 时小于 $0.72\ \text{m}$ 的差异根本测不出来。把「测不出来」写成「没有」，是把工具的局限伪装成世界的性质。</li>
+    <li><strong>$p$ 值不能用来看「趋势」。</strong>「$p=0.06$，接近显著，说明有趋势」是统计报告里的标准病句。$\alpha$ 是事先定的，$0.06$ 与 $0.05$ 之间没有数学上的分界，只有一份约定的合同。</li>
+  </ol>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>检验与区间是同一件事的两面</div>
+  <p>「$\mu_0$ 落在 95% 置信区间内」$\iff$「双侧检验在 $\alpha=0.05$ 下不拒绝 $\mu=\mu_0$」。这不是巧合，因为两个结论都来自同一个不等式 $|\bar x-\mu_0|&lt;t\cdot s/\sqrt n$。</p>
+  <p>所以实践上<strong>优先给区间</strong>：区间同时告诉你「差多少」和「有多准」，而 $p$ 值只有一个数，还容易被误读。</p>
+</div>
+<h2 id="s12"><span class="num">12</span>线性回归：最小二乘的统计版</h2>
+
+<p>前面十一节都在处理「一个变量」。工程上真正的问题是「两个变量怎么一起变」：车速越高制动距离越长、踏板行程越大制动力越强、温度越高传感器漂移越大。这一节给出最基础的工具，同时也是第 11 单元的入口。</p>
+
+<p>先看一组数据。同一辆车，不同初速下测得的制动距离：</p>
+
+<table>
+  <thead><tr><th class="num">$v$ (km/h)</th><th class="num">40</th><th class="num">50</th><th class="num">60</th><th class="num">70</th><th class="num">80</th><th class="num">90</th><th class="num">100</th><th class="num">110</th><th class="num">120</th><th class="num">130</th></tr></thead>
+  <tbody>
+    <tr><td class="num">$d$ (m)</td><td class="num">20.44</td><td class="num">24.15</td><td class="num">30.31</td><td class="num">36.99</td><td class="num">43.58</td><td class="num">52.14</td><td class="num">62.16</td><td class="num">71.59</td><td class="num">83.68</td><td class="num">95.45</td></tr>
+  </tbody>
+</table>
+
+<p>画出来是一条向上弯的曲线——因为制动距离大致正比于 $v^2$（动能 $\frac12mv^2$ 要全部被摩擦功 $Fd$ 消耗掉）。所以模型写成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">d_i=\beta_0+\beta_1 v_i^2+\varepsilon_i,\qquad
+\varepsilon_i\sim\mathcal N(0,\sigma^2)\ \text{独立}.</script>
+<span class="tag">(40)</span>
+</div>
+
+<p>这里有一个必须点破的误解：<strong>「线性回归」的「线性」指的是对参数 $\beta$ 线性，不是对自变量 $v$ 线性。</strong>式 (40) 里的 $v^2$ 完全可以换成 $\ln v$、$\sqrt v$、$v\cdot T$ 或者三个变量的任意组合，模型仍然叫线性回归，因为它在 $(\beta_0,\beta_1)$ 里是一次的。</p>
+
+<p><strong>为什么用最小二乘？</strong>因为它是正态噪声下的 MLE。由式 (21)-(22)，对数似然里唯一含 $\beta$ 的项是 $-\frac{1}{2\sigma^2}\sum(d_i-\beta_0-\beta_1v_i^2)^2$，最大化它等于最小化残差平方和。所以<strong>「最小二乘」不是一个人为的选择，它是「噪声是正态的」这个假设的直接推论</strong>。u11 会从另外两个角度（几何投影、微积分求导）再推一遍，三条路给出同一个答案。</p>
+
+<p>解出来（u11 会给完整推导）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat\beta_1=\frac{S_{xy}}{S_{xx}}
+=\frac{\sum_i(x_i-\bar x)(y_i-\bar y)}{\sum_i(x_i-\bar x)^2},
+\qquad
+\hat\beta_0=\bar y-\hat\beta_1\bar x,
+\qquad x_i=v_i^2.</script>
+<span class="tag">(41)</span>
+</div>
+
+<p>代入数字：$\bar x=8050$、$S_{xx}=2.43705\times10^{8}$、$S_{xy}=1.20068\times10^{6}$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat\beta_1=\frac{1.20068\times10^{6}}{2.43705\times10^{8}}=0.004927,
+\qquad
+\hat\beta_0=52.049-0.004927\times8050=12.388.</script>
+<span class="tag">(42)</span>
+</div>
+
+<p>所以标定关系是 $d\approx12.39+0.004927\,v^2$（$v$ 的单位是 km/h）。代入 $v=100$ 得 $61.66\ \text{m}$——与实测的 $62.16$ 差 $0.50\ \text{m}$，正好在残差量级上。</p>
+
+<h3>统计版：给 $\hat\beta$ 配误差条</h3>
+
+<p>点估计只是开始。统计推断要问的是「$\hat\beta_1$ 有多准」和「$\beta_1$ 真的不为零吗」。这里用的是和均值完全一样的套路，只是把 $S/\sqrt n$ 换成了 $\hat\sigma/\sqrt{S_{xx}}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat\beta_1\sim\mathcal N\Big(\beta_1,\ \frac{\sigma^2}{S_{xx}}\Big)
+\quad\Longrightarrow\quad
+\widehat{\operatorname{se}}(\hat\beta_1)=\frac{\hat\sigma}{\sqrt{S_{xx}}},
+\qquad
+\hat\sigma^2=\frac{\text{RSS}}{n-2}.</script>
+<span class="tag">(43)</span>
+</div>
+
+<p>分母为什么是 $n-2$？因为拟合了两个参数（截距与斜率），残差满足两个线性约束（$\sum r_i=0$ 与 $\sum r_ix_i=0$），所以独立信息只剩 $n-2$ 份——第 9 节的自由度逻辑，原样复用。</p>
+
+<p>代入：$\hat\sigma=0.404$、$\sqrt{S_{xx}}=15611$，所以 $\operatorname{se}(\hat\beta_1)=0.404/15611=2.59\times10^{-5}$。检验 $\beta_1=0$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">t=\frac{0.004927}{2.59\times10^{-5}}=190,\qquad
+\text{df}=8,\qquad p&lt;10^{-15}.</script>
+<span class="tag">(44)</span>
+</div>
+
+<p>$t=190$ 大到荒谬，说明「$d$ 与 $v^2$ 没有线性关系」这个原假设被彻底否定。同时 $\beta_1$ 的 95% 置信区间是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">0.004927\pm2.306\times2.59\times10^{-5}
+=[0.004867,\ 0.004986],</script>
+<span class="tag">(45)</span>
+</div>
+
+<p>相对精度约 $\pm1.2\%$。拟合优度 $R^2=1-\text{RSS}/\text{TSS}=0.9998$：$d$ 的变异有 $99.98\%$ 被 $v^2$ 解释掉了。这三个数（斜率、区间、$R^2$）构成了「标定报告」的最小完整集。</p>
+
+<h3>置信区间与预测区间：那次 $\pm0.32$ 对 $\pm0.98$</h3>
+
+<p>在 $v=100$ 处，$\hat d=61.66$。关于这个点的「95% 区间」有两个，差距很大：</p>
+
+<ul>
+  <li><strong>回归曲线的置信区间</strong>：$61.66\pm0.32$。它回答「真正的标定曲线在这一点的值是多少」，只包含参数的不确定性。</li>
+  <li><strong>单次观测的预测区间</strong>：$61.66\pm0.98$。它回答「下一辆同款车、下一次试验会测到多少」，必须加上单次观测的噪声 $\hat\sigma=0.40$。公式是 $\hat d\pm t\hat\sigma\sqrt{1+\frac1n+\frac{(x_0-\bar x)^2}{S_{xx}}}$。</li>
+</ul>
+
+<p>比值 $0.98/0.32\approx3$。<strong>这就是「我的模型很准」与「我的预测很准」之间的鸿沟</strong>：参数可以准到 $\pm0.5\%$，但单次预测永远带着噪声。工程上这两句话常常被混用——验收规范要的是预测区间（下一辆车会不会超标），而标定报告经常只给置信区间（曲线本身准不准），于是给出过于乐观的保证。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>预告 u11：三条路通向同一个 $\hat\beta$</div>
+  <p>式 (41) 是从「最小化残差平方和」推出来的。u11 会展示另外两条路：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>几何</strong>：把 $d$ 投影到由 $\mathbf{1}$ 与 $\mathbf{v}^2$ 张成的平面上，残差垂直于这个平面（u07 的正交投影）。</li>
+    <li><strong>分析</strong>：对 $\text{RSS}(\beta_0,\beta_1)$ 求偏导令零，得到正规方程 $A^{\mathsf{T}}A\hat\beta=A^{\mathsf{T}}b$。</li>
+    <li><strong>统计</strong>：正态噪声下的 MLE——就是本节这一段。</li>
+  </ul>
+  <p>三条完全不同的路给出同一个式子，这在本课程里是第二次出现（第一次是 u08 的「迹 = 特征值之和」）。它值得被记住，因为它意味着：<strong>当三个视角同时指向一个结论时，那个结论就不太可能是某个视角的错觉。</strong></p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>工程现场：制动距离的三份报告</h2>
+
+<p>现在把前十二节的工具用在一件事上，写成三份可以真的交给评审会的报告。每一份都只用到一个公式，难的是判断该用哪一个。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 三份可以签字的报告</div>
+
+  <p><strong>① 这个 $38.2$ 有多可信？</strong>——$n=30$、$\bar x=38.20$、$s=1.40$，$t_{0.975,29}=2.045$：</p>
+  <script type="text/x-tex" data-display="1">38.20\pm2.045\times\frac{1.40}{\sqrt{30}}=38.20\pm0.52
+  \quad\Longrightarrow\quad
+  \mu\in[37.68,\ 38.72]\ (95\%).</script>
+  <p>报告该怎么写？<strong>「95% 置信区间 $[37.68,\,38.72]$；区间包含设计值 $38.0$，单侧检验（$H_1:\mu&gt;38.0$）$p=0.22$，不拒绝原假设。但这不代表合规——见下文。」</strong></p>
+  <p>关键的下一句，也是这一单元最实用的一个结论：<strong>如果规范要求「均值不超过 $38.0\ \text{m}$」，那么这 30 组数据永远证明不了合规。</strong>因为要证明 $\mu&lt;38.0$，需要单侧 95% 置信上界 $\bar x+1.699s/\sqrt n&lt;38.0$，而 $\bar x=38.20&gt;38.0$ 已经越过了目标线——<em>加大样本量只会让区间收窄到 $38.20$ 附近，不会把它拽回 $38.0$ 以下</em>。</p>
+  <p>这个结论初看反直觉，但它是整个单元的缩影：<strong>样本量能提高精度，不能改变中心。</strong>要把这条曲线压到 38.0 以下，唯一的办法是改硬件（轮胎、卡钳、标定），不是改试验计划。评审会上「再多测几十组看看」这句话，在这里是无效的。</p>
+
+  <p><strong>② A/B 两种标定谁更好？</strong>——12 台车，每台车都装 A、B 两套标定，各测一次。这是<strong>配对设计</strong>：同一台车把「车辆间差异」消掉了，剩下的是纯粹的标定差异。差值（A 减去 B，单位 m）：</p>
+  <p style="font-family:ui-monospace,Consolas,monospace;font-size:.92em">−0.29&nbsp; −0.16&nbsp; −0.03&nbsp; 0.10&nbsp; 0.18&nbsp; 0.27&nbsp; 0.35&nbsp; 0.44&nbsp; 0.52&nbsp; 0.65&nbsp; 0.78&nbsp; 0.91</p>
+  <p>均值 $\bar d=0.310$，标准差 $s_d=0.372$，$\operatorname{se}=0.372/\sqrt{12}=0.107$。检验 $H_0:\mu_d=0$：</p>
+  <script type="text/x-tex" data-display="1">t=\frac{0.310}{0.107}=2.89,\quad \text{df}=11,\quad p=0.0147,\quad
+  \text{95\% CI}=[0.074,\ 0.546]\ \text{m}.</script>
+  <p>结论：<strong>A 的制动距离平均长 $0.31\ \text{m}$，$p=0.015$，显著；但区间下界只有 $0.07\ \text{m}$。</strong>三个工程判断跟着来：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>统计显著不等于工程显著。</strong>$0.31\ \text{m}$ 在 $100\ \text{km/h}$（$27.8\ \text{m/s}$）时相当于 $11\ \text{ms}$ 的时间裕度。这个量值在 AEB 的触发预算里值得计较，在「刹车片磨损」的日常抱怨里毫无意义。要先定「多大才算重要」（最小有意义差，SMD），再看 $p$ 值。</li>
+    <li><strong>区间下界 $0.07$ 意味着「可能几乎没差别」。</strong>如果决策的代价很高（改模具），诚实的话是「证据倾向于 A 更差，但差异可能小到不值得改」。</li>
+    <li><strong>如果忘记配对，结论会完全消失。</strong>把同样 12 对数据当成两个独立样本（车辆间标准差 $1.40$），$\operatorname{se}=1.40\sqrt{2/12}=0.572$，$t=0.31/0.572=0.54$，$p=0.59$——<strong>同一个数据，从「显著」变成「毫无迹象」。</strong>配对不是技巧，它是「把已知的干扰源从误差里删掉」，$t$ 从 $0.54$ 涨到 $2.89$ 全靠这一步。</li>
+  </ul>
+  <p>还有一个必须写进结论的限制：<strong>$n=12$ 只能测出 $0.30\ \text{m}$ 以上的差异</strong>（$\Delta_{\min}=2.80\times0.372/\sqrt{12}=0.30$）。如果真实差异只有 $0.15\ \text{m}$，这套试验根本看不见它（$p=0.19$）；要看见，需要 $49$ 台车。</p>
+
+  <p><strong>③ 要测多少组？</strong>——这个问题有三个不同的答案，取决于你要什么：</p>
+
+  <table>
+    <thead><tr><th style="width:34%">目标</th><th style="width:22%">公式</th><th style="width:16%">答案</th><th>用在哪</th></tr></thead>
+    <tbody>
+      <tr><td>95% 区间半宽 $\le0.5\ \text{m}$</td><td>$n=(1.96\sigma/h)^2$，再用 $t$ 迭代</td><td class="num">33</td><td>标定报告写「$\pm0.5$」</td></tr>
+      <tr><td>95% 区间半宽 $\le0.1\ \text{m}$</td><td>同上</td><td class="num">753</td><td>写「$\pm0.1$」——成本是 23 倍</td></tr>
+      <tr><td>检出 $\Delta=0.5\ \text{m}$ 的差异（功效 80%，单样本口径）</td><td>$n=(z_{1-\alpha/2}+z_{0.8})^2\sigma^2/\Delta^2$</td><td class="num">62</td><td>判断「有没有变差」</td></tr>
+    </tbody>
+  </table>
+
+  <p>三个数为什么差这么多？因为问的问题不同。<strong>前两个问「估计得多准」，第三个问「差异能不能被发现」</strong>——后者要同时控制两类错误，所以更贵。第一个与第二个之间差 23 倍，则纯粹是「精度提高 5 倍，样本量涨 25 倍」的 $1/\sqrt n$ 定律。</p>
+  <p>第三个数字还依赖设计：上面那 62 是<strong>单样本口径</strong>。若换成两组独立比较（各一组），要乘 2（每组 124 台）；若换成配对设计且 $\sigma_d=0.372$，则只要 $(2.80\times0.372/0.5)^2=4.3$，即 <strong>5 对</strong>。<em>同一个「检出 0.5 m 的差异」，答案可以是 5、62 或 124，全看你把什么算进了误差。</em></p>
+  <p>工程上还有一个坑：上面的公式都用「已知 $\sigma=1.4$」算。<strong>$\sigma$ 本身是从数据估的，而你为了估 $\sigma$ 已经花了样本。</strong>标准做法是先做一次小规模预试验（pilot study），用它的 $s$ 代入公式，再留 $10\%$ 的余量。否则你会得到一个「刚好不够」的样本量——第 14 节的覆盖率模拟会显示，$n=30$ 的实际覆盖率是 $93.8\%$ 而不是 $95\%$，就是这种「用估计值算样本量」带来的小偏差。</p>
+</div>
+
+<p>三份报告放在一起，能看出统计推断在工程里的真实位置：<strong>它不告诉你「哪个方案对」，它告诉你「这个结论能扛住多少质疑」。</strong>评审会上最难回答的问题从来不是「均值多少」，而是「换一批数据，你的结论还成立吗」——而那个问题有一个可以算出来的答案。</p>
+<h2 id="s14"><span class="num">14</span>LAB：用 1000 次模拟验证置信区间</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 置信区间到底盖不盖得住真值</div>
+  <p>三件事：① 生成 30 组制动距离，算均值、标准差、95% 区间；② 重复 1000 次，数一数有几个区间盖住了真值；③ 算「半宽压到 $0.5\ \text{m}$ 与 $0.1\ \text{m}$ 各需要多少组」，顺便看看小样本时用 $z$ 而不用 $t$ 会发生什么。</p>
+  <p>环境里没有 scipy，所以 $t$ 临界值用一个手写的小表（实际项目里用 <code>scipy.stats.t.ppf</code>）。表里每个值都可以用第 6 节的密度公式数值积分得到，也可以查任何一本统计表。</p>
+
+<pre><code>import numpy as np
+
+MU, SIGMA = 38.0, 1.4          # 真实值（模拟里我们假装不知道）
+T975 = {4: 2.7764, 9: 2.2622, 19: 2.0930, 29: 2.0452, 30: 2.0423, 32: 2.0369}
+
+
+def ci95(x):
+    n = len(x)
+    m = float(np.mean(x))
+    s = float(np.std(x, ddof=1))
+    h = T975[n - 1] * s / np.sqrt(n)
+    return m, s, m - h, m + h
+
+
+rng = np.random.default_rng(2024)
+x = rng.normal(MU, SIGMA, 30)
+m, s, lo, hi = ci95(x)
+print("30 组制动距离: 均值 %.3f m, 标准差 %.3f m" % (m, s))
+print("95%% CI = [%.3f, %.3f], 半宽 %.3f m" % (lo, hi, (hi - lo) / 2))
+
+
+def coverage(n, reps=1000, seed=2024):
+    r = np.random.default_rng(seed)
+    X = r.normal(MU, SIGMA, size=(reps, n))
+    M = X.mean(axis=1)
+    S = X.std(axis=1, ddof=1)
+    H_t = T975[n - 1] * S / np.sqrt(n)
+    H_z = 1.96 * S / np.sqrt(n)
+    cov_t = np.mean((M - H_t &lt;= MU) &amp; (MU &lt;= M + H_t))
+    cov_z = np.mean((M - H_z &lt;= MU) &amp; (MU &lt;= M + H_z))
+    return cov_t, cov_z, float(H_t.mean()), float(H_z.mean())
+
+
+print("\n重复 %d 次, 看 95%% 区间盖住真值的比例" % 1000)
+for n in (5, 10, 30):
+    ct, cz, ht, hz = coverage(n)
+    print("n=%2d  t 区间 %.3f  z 区间 %.3f   平均半宽 t=%.3f z=%.3f"
+          % (n, ct, cz, ht, hz))
+
+r2 = np.random.default_rng(2024)
+X = r2.normal(MU, SIGMA, size=(1000, 30))
+M = X.mean(axis=1)
+S = X.std(axis=1, ddof=1)
+H = T975[29] * S / np.sqrt(30)
+print("\n首次抽样: 均值 %.4f, s %.4f" % (M[0], S[0]))
+print("均值超出 [37.7, 38.3] 的次数: %d" % int(np.sum(np.abs(M - MU) &gt; 0.3)))
+print("半宽 &gt; 0.7 m 的次数: %d" % int(np.sum(H &gt; 0.7)))
+
+print("\n半宽 h 与所需样本量（z 近似）")
+for h in (0.5, 0.3, 0.1):
+    n0 = (1.96 * SIGMA / h) ** 2
+    print("h=%.1f m: n = %.1f -&gt; %d" % (h, n0, int(np.ceil(n0))))
+
+print("\n小样本要用 t 修正：从 n=30 出发迭代到自洽")
+n = 30
+for _ in range(4):
+    n = int(np.ceil((T975[n - 1] * SIGMA / 0.5) ** 2))
+print("h=0.5 m: n = %d" % n)
+
+print("\n若数据其实是偏态分布（对数正态，均值 38、标准差 1.4）")
+r3 = np.random.default_rng(99)
+mu_ln = np.log(MU ** 2 / np.sqrt(MU ** 2 + SIGMA ** 2))
+sd_ln = np.sqrt(np.log(1 + (SIGMA / MU) ** 2))
+X3 = r3.lognormal(mu_ln, sd_ln, size=(1000, 30))
+M3 = X3.mean(axis=1)
+S3 = X3.std(axis=1, ddof=1)
+H3 = T975[29] * S3 / np.sqrt(30)
+print("覆盖率 = %.3f, 均值的中位数 = %.3f" % (np.mean((M3 - H3 &lt;= MU) &amp; (MU &lt;= M3 + H3)), np.median(M3)))
+</code></pre>
+
+  <p><strong>预期输出</strong>（你的机器上最后一位可能不同；<code>default_rng</code> 的算法是固定的，所以数值应当一致）：</p>
+
+<pre><code>30 组制动距离: 均值 38.041 m, 标准差 1.338 m
+95% CI = [37.542, 38.541], 半宽 0.500 m
+
+重复 1000 次, 看 95% 区间盖住真值的比例
+n= 5  t 区间 0.960  z 区间 0.888   平均半宽 t=1.626 z=1.148
+n=10  t 区间 0.961  z 区间 0.928   平均半宽 t=0.968 z=0.839
+n=30  t 区间 0.938  z 区间 0.927   平均半宽 t=0.512 z=0.491
+
+首次抽样: 均值 38.0413, s 1.3378
+均值超出 [37.7, 38.3] 的次数: 271
+半宽 &gt; 0.7 m 的次数: 1
+
+半宽 h 与所需样本量（z 近似）
+h=0.5 m: n = 30.1 -&gt; 31
+h=0.3 m: n = 83.7 -&gt; 84
+h=0.1 m: n = 753.0 -&gt; 753
+
+小样本要用 t 修正：从 n=30 出发迭代到自洽
+h=0.5 m: n = 33
+
+若数据其实是偏态分布（对数正态，均值 38、标准差 1.4）
+覆盖率 = 0.956, 均值的中位数 = 37.996
+</code></pre>
+
+  <p><strong>怎么读这四段：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><strong>第一段。</strong>注意这个模拟样本的均值是 $38.041$、$s=1.338$，区间 $[37.542,38.541]$，半宽恰好 $0.500$。它和第 1 节的实测数据（$38.20\pm0.52$）不一样——<strong>这正是要点：同一个真值，不同的样本，不同的区间。</strong>真实均值 $38.0$ 落在这条区间里（运气不错）。</li>
+    <li><strong>第二段，这是全 LAB 的核心。</strong>$n=30$ 时 $t$ 区间的覆盖率是 $93.8\%$，不是 $95\%$。差的那 $1.2$ 个百分点是蒙特卡洛抖动（1000 次的二项标准差是 $\sqrt{0.95\times0.05/1000}=0.7\%$），$93.8\%$ 落在 $95\%$ 的 $2\sigma$ 边界附近，属于正常。<strong>重要的是 $n=5$ 那一行：$t$ 区间 $96.0\%$，$z$ 区间只有 $88.8\%$。</strong>在 $n$ 小时用 $1.96$ 代替 $t$，你的「95% 区间」实际只有 $89\%$ 的可信度。</li>
+    <li><strong>第三段。</strong>1000 次模拟里有 271 次的均值偏离真值超过 $0.3\ \text{m}$（$27\%$）；只有 1 次的半宽超过 $0.7\ \text{m}$。前者说明<strong>单次估计可以偏得不少</strong>，后者说明<strong>误差条的宽度本身很稳定</strong>。这两件事不矛盾：中心在抖，宽度不怎么抖。</li>
+    <li><strong>第四段。</strong>半宽 $0.5\ \text{m}$ 要 33 组（$z$ 给 31，$t$ 迭代后 33）；$0.1\ \text{m}$ 要 753 组——差 $23$ 倍，对应精度差 $5$ 倍（$5^2=25$）。最后那个偏态实验里，覆盖率反而是 $0.956$：因为均值的中位数 $37.996$ 几乎没有偏，而 $n=30$ 的 CLT 已经把均值的分布拉得很正态。<strong>但这个「侥幸」不能推广</strong>：把样本量降到 10、或者把偏度加大，$t$ 区间就会开始漏。</li>
+  </ul>
+
+  <p><strong>自己动手改四处：</strong>① 把 <code>SIGMA</code> 改成 $3.0$，看半宽怎么变（应当按比例放大，因为公式里 $h\propto\sigma$）；② 把 <code>coverage</code> 的 <code>reps</code> 提到 $20000$，看 $n=30$ 的覆盖率是否收敛到 $0.95$ 附近（抖动会从 $0.7\%$ 降到 $0.15\%$）；③ 把正态换成 <code>r.exponential</code>（均值 $38$，标准差也是 $38$），看 $n=5$ 时 $t$ 区间的覆盖率掉到多少——你会看到 $t$ 区间对偏态毫无抵抗力；④ 把 <code>T975</code> 换成 $z=1.96$ 硬编码，把 $n=5$ 那行改成 $n=5$ 用 $z$，验证 $88.8\%$ 这个数能不能复现。</p>
+</div>
+
+<h2 id="s15"><span class="num">15</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 设 $X\sim\mathcal N(38.2,\ 1.4^2)$（制动距离）。
+    <br>（1）求 $P(X&gt;40.0)$ 与 $P(36.0&lt;X&lt;40.0)$。
+    <br>（2）求 $X$ 的 95 分位数 $x_{0.95}$，并判断：若规范要求「95 分位不超过 $40\ \text{m}$」，这辆车是否合格？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>标准化：$z=(40.0-38.2)/1.4=1.2857$。查表 $\Phi(1.2857)=0.9007$，所以</p>
+      <script type="text/x-tex" data-display="1">P(X&gt;40.0)=1-\Phi(1.2857)=0.0993\approx9.9\%.</script>
+      <p>第二个：$z_1=(36.0-38.2)/1.4=-1.5714$、$z_2=1.2857$，于是</p>
+      <script type="text/x-tex" data-display="1">P(36.0&lt;X&lt;40.0)=\Phi(1.2857)-\Phi(-1.5714)=0.9007-0.0580=0.8427.</script>
+      <p>注意负的 $z$ 要用对称性：$\Phi(-1.5714)=1-\Phi(1.5714)=1-0.9420=0.0580$。</p>
+      <p><strong>（2）</strong>$x_{0.95}=\mu+1.645\sigma=38.2+1.645\times1.4=40.50\ \text{m}$。</p>
+      <p>规范要求 $\le40\ \text{m}$，而 $40.50&gt;40$，所以<strong>不合格</strong>。差 $0.5\ \text{m}$，相当于要再压缩 $0.36\sigma$。</p>
+      <p><strong>这道题真正的教训：</strong>用均值 38.2 去判断，会得出「还有 1.8 m 余量，很安全」的结论；用 95 分位去判断，才发现已经超标。<strong>规范的「95 分位」两个字，把整条曲线右半边都算进去了</strong>，这不是保守，而是「每 20 次制动允许有 1 次超标」的另一种说法。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 设 $X$ 如上，令 $Y=2X-3$。
+    <br>（1）求 $\mathbb{E}[Y]$、$\operatorname{Var}(Y)$、标准差 $\sigma_Y$。
+    <br>（2）求 $P(Y&gt;76.2)$。
+    <br>（3）若 $Z=(X-38.2)/1.4$，求 $\mathbb{E}[Z]$ 与 $\operatorname{Var}(Z)$，并说明为什么这个结果让「标准化」可以查同一张表。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>由线性性：$\mathbb{E}[Y]=2\mathbb{E}[X]-3=2\times38.2-3=73.4$。由 $\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X)$：</p>
+      <script type="text/x-tex" data-display="1">\operatorname{Var}(Y)=4\times1.96=7.84,\qquad \sigma_Y=\sqrt{7.84}=2.80.</script>
+      <p>注意平移（$-3$）不影响方差，缩放（$\times2$）让标准差乘 $2$、方差乘 $4$。</p>
+      <p><strong>（2）</strong>$76.2=73.4+2.80$，正好是 $\mu_Y+1\sigma_Y$，所以 $P(Y&gt;76.2)=1-\Phi(1)=0.1587$。也可以直接换回 $X$：$Y&gt;76.2\iff X&gt;39.6=\mu+\sigma$。</p>
+      <p><strong>（3）</strong>$\mathbb{E}[Z]=(38.2-38.2)/1.4=0$，$\operatorname{Var}(Z)=1.4^2/1.4^2=1$。所以 $Z\sim\mathcal N(0,1)$，与 $\mu,\sigma$ 的取值无关——这就是「一张表算所有正态概率」的原因。第 5 节式 (10)(11) 是它的完整证明（用分布函数与链式法则），这里只是用矩的性质做了一次核对。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $X_1,\dots,X_n$ 独立同分布，服从指数分布 $\text{Exp}(\lambda)$，密度 $f(x)=\lambda e^{-\lambda x}$（$x&gt;0$），$\mathbb{E}[X]=1/\lambda$。
+    <br>（1）写出似然函数与对数似然，求 $\lambda$ 的 MLE，并用二阶导数验证是最大值。
+    <br>（2）若 6 次测量的平均等待时间是 $4.5\ \text{min}$，求 $\hat\lambda$。
+    <br>（3）$\hat\lambda$ 是无偏的吗？$\mathbb{E}[1/\bar X]$ 等于 $1/\mathbb{E}[\bar X]$ 吗？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>似然是 $n$ 个密度的乘积，指数相加：</p>
+      <script type="text/x-tex" data-display="1">L(\lambda)=\prod_{i=1}^{n}\lambda e^{-\lambda x_i}
+      =\lambda^{n}\exp\Big(-\lambda\sum_{i=1}^{n}x_i\Big),\qquad
+      \ell(\lambda)=n\ln\lambda-\lambda\sum_{i=1}^{n}x_i.</script>
+      <p>求导：$\ell'(\lambda)=\dfrac{n}{\lambda}-\sum x_i=0\Longrightarrow\hat\lambda=\dfrac{n}{\sum x_i}=\dfrac{1}{\bar x}$。</p>
+      <p>二阶导：$\ell''(\lambda)=-\dfrac{n}{\lambda^2}&lt;0$，所以 $\ell$ 严格凹，驻点即全局最大。$\blacksquare$</p>
+      <p><strong>（2）</strong>$\hat\lambda=1/4.5=0.222\ \text{min}^{-1}$，即平均每 $4.5$ 分钟发生一次。若这是 DTC 的出现间隔，则发生率约 $13.3$ 次/小时。</p>
+      <p><strong>（3）</strong>不是无偏的。由 Jensen 不等式（$g(x)=1/x$ 在 $x&gt;0$ 上是凸函数，回指 u04），</p>
+      <script type="text/x-tex" data-display="1">\mathbb{E}\Big[\frac{1}{\bar X}\Big]&gt;\frac{1}{\mathbb{E}[\bar X]}=\frac{1}{1/\lambda}=\lambda.</script>
+      <p>所以 $\hat\lambda$ 平均而言<strong>偏大</strong>（高估发生率），$n$ 越小偏得越多。这是「MLE 不一定无偏」的第二个例子（第一个是正态的 $\hat\sigma^2$，方向相反）。</p>
+      <p>工程含义：用 $\hat\lambda=1/\bar x$ 估计故障率会系统性偏保守（偏高），在安全项里这是「错得安全」的方向；但在寿命预测里会让你过早更换零件。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $X_1,\dots,X_n$ 独立同分布，$\mathbb{E}[X_i]=\mu$、$\operatorname{Var}(X_i)=\sigma^2$。逐条证明：
+    <br>（1）$\operatorname{Var}(\bar X)=\sigma^2/n$；
+    <br>（2）$\mathbb{E}\big[\sum_{i=1}^n(X_i-\mu)^2\big]=n\sigma^2$；
+    <br>（3）用引理 $\sum(X_i-\bar X)^2=\sum(X_i-\mu)^2-n(\bar X-\mu)^2$ 证明 $\mathbb{E}[S^2]=\sigma^2$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>$\bar X=\frac1n\sum X_i$。由独立性，和的方差等于方差之和：</p>
+      <script type="text/x-tex" data-display="1">\operatorname{Var}(\bar X)=\frac{1}{n^2}\sum_{i=1}^{n}\operatorname{Var}(X_i)
+      =\frac{1}{n^2}\cdot n\sigma^2=\frac{\sigma^2}{n}.</script>
+      <p><strong>独立性在这里不可省</strong>：一般地 $\operatorname{Var}(\sum X_i)=\sum\operatorname{Var}(X_i)+2\sum_{i&lt;j}\operatorname{Cov}(X_i,X_j)$，交叉项要靠独立（或至少不相关）才为零。</p>
+      <p><strong>（2）</strong>期望的线性性，逐项：$\mathbb{E}[(X_i-\mu)^2]=\operatorname{Var}(X_i)=\sigma^2$，$n$ 项相加得 $n\sigma^2$。</p>
+      <p><strong>（3）</strong>对引理两边取期望，用 (1)(2)：</p>
+      <script type="text/x-tex" data-display="1">\mathbb{E}\Big[\sum(X_i-\bar X)^2\Big]=n\sigma^2-n\cdot\frac{\sigma^2}{n}=n\sigma^2-\sigma^2=(n-1)\sigma^2.</script>
+      <p>两边除以 $n-1$ 得 $\mathbb{E}[S^2]=\sigma^2$，即 $S^2$ 无偏。除以 $n$ 则得 $\frac{n-1}{n}\sigma^2$，偏低。</p>
+      <p><strong>每一步用了什么：</strong>(1) 用独立性 + 方差的性质；(2) 只用定义；(3) 用引理的代数恒等式 + 期望线性性。<strong>整个证明没有用到正态假设</strong>——$S^2$ 的无偏性对任何有限方差的分布都成立，这是它比 $\chi^2$ 结构更普遍的地方。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 某传感器 16 次标定读数：$\bar x=6.40$、$s=0.80$（单位 V）。
+    <br>（1）求均值的 95% 置信区间。
+    <br>（2）若要求区间半宽不超过 $0.20\ \text{V}$，需要多少次？先用 $z$ 估，再用 $t$ 迭代到自洽，比较两个答案。
+    <br>（3）若这 16 次读数的分布明显右偏，上面的区间还可信吗？说明理由。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>$\operatorname{se}=0.80/\sqrt{16}=0.20$，$t_{0.975,15}=2.1314$：</p>
+      <script type="text/x-tex" data-display="1">6.40\pm2.1314\times0.20=6.40\pm0.4263
+      \quad\Longrightarrow\quad[5.974,\ 6.826].</script>
+      <p><strong>（2）</strong>用 $z$：$n=(1.96\times0.8/0.2)^2=61.5$，取 $62$。但 $n=62$ 时应该用 $t_{0.975,61}=2.000$，于是 $n=(2.000\times0.8/0.2)^2=64.0$，取 $64$；再查 $t_{0.975,63}=1.998$，得 $63.9$，稳定在 $64$。</p>
+      <p>所以答案是 <strong>$64$ 次</strong>，$z$ 的估计低了 $3\%$。这个差别在工程预算里就是一个「多测两台」的问题，值得迭代两步。</p>
+      <p><strong>（3）</strong>不可信（至少不可全信）。$t$ 区间的前提是「$\bar X$ 近似正态」，而 $\bar X$ 的正态性靠 CLT，$n=16$ 时 CLT 还不够强。右偏分布下，$\bar X$ 的抽样分布也右偏，$t$ 区间的左右两侧覆盖概率不对称——通常<strong>左侧漏得多</strong>（真值偏小时区间盖不住）。第 14 节的 LAB 里，$n=30$ 的偏态数据覆盖率还有 $0.956$，但那是偏度很小的情况；把偏度加大或把 $n$ 降下来，覆盖率会明显低于 $0.95$。</p>
+      <p>工程上的稳妥做法：先画直方图看形状；若明显偏斜，用对数变换后再做区间，或者直接用自助法（bootstrap）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 制动规范：设计均值 $\mu_0=38.0\ \text{m}$，噪声 $\sigma=1.4\ \text{m}$，可以做 $n=30$ 组试验，标准误 $\operatorname{se}=0.2556$。假设「真正的坏车」均值是 $\mu_1=38.6\ \text{m}$（超 $0.6\ \text{m}$）。
+    <br>（1）取单侧 $\alpha=0.05$ 时，判定阈值 $c$ 是多少？$\beta$（漏检率）与功效各是多少？
+    <br>（2）若漏检的代价是误检的 $10$ 倍，你会把 $\alpha$ 调到多少？重算 $\beta$。
+    <br>（3）若要求 $\beta\le0.10$（同时 $\alpha=0.05$），需要多少组？
+    <br>（4）用一句话说清「调阈值」与「加样本」的区别。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>单侧检验的阈值是 $\mu_0+z_{0.95}\operatorname{se}=38.0+1.645\times0.2556=38.421$。也就是说，均值超过 $38.42\ \text{m}$ 就判超标。</p>
+      <p>漏检率：坏车的均值是 $38.6$，它<strong>没有</strong>越过阈值才会被漏掉：</p>
+      <script type="text/x-tex" data-display="1">\beta=P(\bar X&lt;38.421\mid\mu=38.6)
+      =\Phi\Big(\frac{38.421-38.6}{0.2556}\Big)=\Phi(-0.70)=0.242.</script>
+      <p>功效 $1-\beta=0.758$。<strong>读法：一辆真的超标 $0.6\ \text{m}$ 的车，有 $24\%$ 的概率被判为合格。</strong></p>
+      <p><strong>（2）</strong>要让漏检更少，就得放松误检：取 $\alpha=0.10$，$z_{0.90}=1.282$，阈值降到 $38.0+1.282\times0.2556=38.328$。此时</p>
+      <script type="text/x-tex" data-display="1">\beta=\Phi\Big(\frac{38.328-38.6}{0.2556}\Big)=\Phi(-1.06)=0.144.</script>
+      <p>漏检从 $24\%$ 降到 $14\%$，代价是误检从 $5\%$ 升到 $10\%$。这个交换是否值得，取决于「返工一台车」与「放过一辆刹车偏软的车」的代价比——<strong>这是工程决策，不是统计决策。</strong>统计只负责把交换率算清楚：$\alpha$ 每放宽 $5$ 个点，$\beta$ 大约降 $10$ 个点（在这个具体参数下）。</p>
+      <p><strong>（3）</strong>用功效公式，$\Delta=0.6$、$\alpha=0.05$、$\beta=0.10$：</p>
+      <script type="text/x-tex" data-display="1">n=\frac{(z_{0.95}+z_{0.90})^2\sigma^2}{\Delta^2}
+      =\frac{(1.645+1.282)^2\times1.96}{0.36}=\frac{8.57\times1.96}{0.36}=46.6
+      \;\Longrightarrow\;47.</script>
+      <p>所以要把漏检压到 $10\%$，试验次数要从 $30$ 加到 $47$（多 $57\%$）。</p>
+      <p><strong>（4）</strong>「调阈值」是在两类错误之间<strong>重新分配</strong>代价，总风险不变；「加样本」是<strong>同时降低</strong>两类错误，因为它把两条曲线都变窄了。<strong>前者是政治，后者是工程。</strong></p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 工程任务：要判断一种新卡钳能否把制动距离缩短 $0.4\ \text{m}$。现有数据表明 $\sigma=1.4\ \text{m}$（车与车、次与次之间合计）。预算只够 $40$ 组。
+    <br>（1）若按「两组独立、各 $20$ 组」做，能检出 $0.4\ \text{m}$ 吗？$40$ 组时能检出的最小差异是多少？
+    <br>（2）若要求均值差的 95% 区间半宽 $\le0.20\ \text{m}$，需要多少组？
+    <br>（3）如果改成「同一台车装两种卡钳各测一次」的配对设计，且差值标准差是 $\sigma_d=0.372\ \text{m}$，需要多少台车才能检出 $0.4\ \text{m}$？与（1）差多少倍？
+    <br>（4）为什么配对设计能省这么多？它付了什么代价？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>两独立样本、每组 $20$，均值差的标准误是</p>
+      <script type="text/x-tex" data-display="1">\operatorname{se}(\bar X_A-\bar X_B)=\sigma\sqrt{\frac{2}{20}}=1.4\times0.316=0.443.</script>
+      <p>检出 $\Delta=0.4$ 的功效由 $\Delta/\operatorname{se}=0.90$ 决定：功效 $=\Phi(0.90-1.96)=\Phi(-1.06)=0.145$——<strong>只有 $15\%$ 的把握</strong>。用公式反算（两组各 $m$ 台）：</p>
+      <script type="text/x-tex" data-display="1">m=\frac{2(z_{0.975}+z_{0.80})^2\sigma^2}{\Delta^2}
+      =\frac{2\times(1.96+0.842)^2\times1.96}{0.16}=192.4
+      \;\Longrightarrow\;\text{每组 }193\ \text{台（共 }386\text{ 次）}.</script>
+      <p>注意那个因子 $2$：<strong>两组比较的标准误是 $\sigma\sqrt{2/m}$，所以样本量要乘 $2$。</strong>漏掉它，算出来的方案会只有一半的功效——这是功效计算最常见的错误。</p>
+      <p>$40$ 组（每组 $20$）能检出的最小差异是 $(1.96+0.842)\sigma\sqrt{2/20}=2.802\times1.4\times0.3162=1.24\ \text{m}$——比目标大 $3$ 倍。</p>
+      <p><strong>（2）</strong>$h=z\sigma\sqrt{2/n}\le0.2$，解出 $n\ge2(1.96\times1.4/0.2)^2=376.5$，即两组各 $377$ 组，共 $754$ 次试验。这个数与第 13 节的 $753$ 几乎一样（那里是单样本、$h=0.1$），说明<b>「两组各 377 次」与「单组 753 次」携带的信息量是同一个东西</b>。</p>
+      <p><strong>（3）</strong>配对后要看的是差值 $\bar d$，它的标准误是 $\sigma_d/\sqrt m$（$m$ 是车辆数）。要检出 $\Delta=0.4$：</p>
+      <script type="text/x-tex" data-display="1">m=\frac{(1.96+0.842)^2\times0.372^2}{0.16}=6.8\;\Longrightarrow\;7\ \text{台}.</script>
+      <p>$193$ 台对 $7$ 台，<strong>差 $27$ 倍</strong>。等效地，$40$ 台车的配对设计能检出的最小差异是 $2.802\times0.372/\sqrt{40}=0.165\ \text{m}$，比目标的 $0.4$ 还小得多。</p>
+      <p><strong>（4）</strong>因为配对把「车辆之间」的差异从误差里<strong>减掉</strong>了。$\sigma^2=\sigma^2_{\text{车间}}+\sigma^2_{\text{次间}}$，而两个卡钳的差值只受 $\sigma^2_{\text{次间}}$ 影响。本例 $1.4^2=1.96$ 里有 $1.82$ 来自车与车之间（$0.372^2=0.138$ 是次间），占了 $93\%$——把这一项删掉，$\sigma^2$ 小了 $14$ 倍，在两组比较的框架下就是样本量小了 $28$ 倍。</p>
+      <p>代价有三条：① 每台车要拆装两次，工时翻倍；② 拆装顺序会引入漂移，必须<strong>随机化</strong>（一半车先 A 后 B，一半先 B 后 A），否则「第二次测试」这个系统效应会冒充标定差异；③ 配对只在「同一个体可以做两种处理」时可行，跨车型对比就没法配对。</p>
+      <p><strong>这道题的方法论：</strong>样本量不够时，<strong>先想办法改设计</strong>（配对、分层、减少测量噪声），再考虑加样本。把 $\sigma$ 从 $1.4$ 降到 $0.372$，效果相当于把试验次数乘近 $30$——而这不需要多测一次。</p>
+    </div></details>
+  </li>
+</ol>
+<h2 id="s16"><span class="num">16</span>自测与速查</h2>
+
+<div class="quiz" data-answer="C">
+  <div class="q">30 组数据得到 $\bar x=38.20$、$s=1.40$，$t$ 区间是 $[37.68,\,38.72]$。下面哪个解释是正确的？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>真实均值有 95% 的概率落在 $[37.68,38.72]$ 里</button>
+  <button class="opt" data-k="B"><span class="key">B</span>这 30 个数据里有 95% 落在 $[37.68,38.72]$ 里</button>
+  <button class="opt" data-k="C"><span class="key">C</span>若重复做同样的 30 组试验，约 95% 的区间会盖住真实均值</button>
+  <button class="opt" data-k="D"><span class="key">D</span>下一次制动距离有 95% 的概率落在 $[37.68,38.72]$ 里</button>
+  <div class="fb">C 正确。95% 描述的是<b>方法</b>的长期表现，不是这一次结果的属性；真实均值是固定的数，要么在区间里要么不在。A 是典型的「把 $\mu$ 当随机变量」；B 把置信区间与数据的分位数混为一谈（区间半宽 0.52 m，远窄于数据的 $\pm1.4$ m）；D 把置信区间当成了预测区间——单次观测要宽得多，是 $38.2\pm2.91$。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">样本方差为什么除以 $n-1$ 而不是 $n$？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>为了让方差算得更大一些，避免低估</button>
+  <button class="opt" data-k="B"><span class="key">B</span>因为 $\sum_i(X_i-\bar X)^2$ 的期望是 $(n-1)\sigma^2$，除以 $n-1$ 才等于 $\sigma^2$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>因为 $\bar X$ 是随机的，除以 $n$ 可能得到负数</button>
+  <button class="opt" data-k="D"><span class="key">D</span>因为 $n-1$ 能让方差估计的均方误差最小</button>
+  <div class="fb">B 正确，这是无偏性的定义式（第 9 节式 (29)(30)）。根源在于 $\bar X$ 恰好使 $\sum(x_i-c)^2$ 最小，所以用它代替 $\mu$ 会让平方和系统性偏小，期望少了 $\sigma^2$，除以 $n-1$ 正好补回来。A 的方向说反了——除以 $n-1$ 才是让数变大；C 错得明显（平方和不可能是负的）；D 恰好相反：按 MSE 比较，<b>除以 $n$ 的版本 MSE 更小</b>（$n=30$ 时小 5%），选 $n-1$ 是为了无偏性与 $\chi^2$／$t$ 的结构，不是为了 MSE。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">中心极限定理说的是什么？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>样本量足够大时，原始数据就会变成正态分布</button>
+  <button class="opt" data-k="B"><span class="key">B</span>独立同分布、方差有限时，标准化后的样本均值趋于 $\mathcal N(0,1)$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>任何分布的样本均值都等于总体均值</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$n\ge30$ 时样本方差等于总体方差</button>
+  <div class="fb">B 正确。两个条件缺一不可：<b>独立同分布</b>与<b>方差有限</b>——柯西分布就是反例，它的样本均值永远是柯西，n 再大也不会正态。A 是最常见的误读：CLT 讲的是「均值」这个新随机变量，不是原始数据（第 7 节的 $n=1$ 图就是平顶的）。C 是弱大数定律的内容，而且只是「依概率收敛」，不是「等于」。D 混淆了估计量与参数——样本方差围绕 $\sigma^2$ 抖动，永远不会「等于」它。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:24%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>分布函数</td><td>$F(x)=P(X\le x)$；单调不减、右连续、$F(-\infty)=0$、$F(+\infty)=1$；$P(a&lt;X\le b)=F(b)-F(a)$</td></tr>
+    <tr><td>密度</td><td>$F(x)=\int_{-\infty}^{x}f$，$f=F'$；面积才是概率，密度可以大于 1；$\int f=1$</td></tr>
+    <tr><td>期望</td><td>$\mathbb{E}[X]=\int xf(x)\,dx$；线性性 $\mathbb{E}[aX+b]=a\mathbb{E}[X]+b$，$\mathbb{E}[X+Y]=\mathbb{E}[X]+\mathbb{E}[Y]$（无条件）</td></tr>
+    <tr><td>方差</td><td>$\operatorname{Var}(X)=\mathbb{E}[X^2]-\mu^2$；$\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X)$；独立时方差可加</td></tr>
+    <tr><td>正态</td><td>$f=\frac{1}{\sqrt{2\pi}\sigma}e^{-(x-\mu)^2/2\sigma^2}$；$Z=(X-\mu)/\sigma\sim\mathcal N(0,1)$；$F(x)=\Phi\big(\frac{x-\mu}{\sigma}\big)$</td></tr>
+    <tr><td>常用分位</td><td>$1.645\to90\%$（单侧），$1.96\to95\%$，$2.576\to99\%$；$\pm1\sigma=68.3\%$，$\pm2\sigma=95.4\%$，$\pm3\sigma=99.7\%$</td></tr>
+    <tr><td>标准误</td><td>$\operatorname{se}(\bar X)=\sigma/\sqrt n$，估计时用 $s/\sqrt n$；<strong>与 $s$ 差一个 $\sqrt n$</strong></td></tr>
+    <tr><td>CLT</td><td>$\dfrac{\bar X-\mu}{\sigma/\sqrt n}\to\mathcal N(0,1)$；误差 $O(1/\sqrt n)$（Berry–Esseen 上界 $\le C\rho/\sigma^3\sqrt n$）</td></tr>
+    <tr><td>矩估计</td><td>令样本矩 $=$ 总体矩解方程；可能越界，不保证合理</td></tr>
+    <tr><td>正态 MLE</td><td>$\hat\mu=\bar x$，$\hat\sigma^2=\frac1n\sum(x_i-\bar x)^2$；$\hat\sigma^2$ 有偏，$\mathbb{E}[\hat\sigma^2]=\frac{n-1}{n}\sigma^2$</td></tr>
+    <tr><td>伯努利 MLE</td><td>$\hat p=k/n$；$\operatorname{se}\approx\sqrt{\hat p(1-\hat p)/n}$（$k$ 很小时要改用精确区间）</td></tr>
+    <tr><td>无偏性</td><td>$\mathbb{E}[S^2]=\sigma^2$，其中 $S^2=\frac{1}{n-1}\sum(X_i-\bar X)^2$；关键引理 $\sum(X_i-\bar X)^2=\sum(X_i-\mu)^2-n(\bar X-\mu)^2$</td></tr>
+    <tr><td>$\chi^2$</td><td>$\sum_{i=1}^{\nu}Z_i^2\sim\chi^2_\nu$，$\mathbb{E}=\nu$，$\operatorname{Var}=2\nu$；$\dfrac{(n-1)S^2}{\sigma^2}\sim\chi^2_{n-1}$（用于 $\sigma$ 的区间）</td></tr>
+    <tr><td>$t$</td><td>$Z/\sqrt{V/\nu}\sim t_\nu$；$\dfrac{\bar X-\mu}{S/\sqrt n}\sim t_{n-1}$；$\nu\to\infty$ 时趋正态；$t_\nu^2=F_{1,\nu}$</td></tr>
+    <tr><td>$F$</td><td>$\dfrac{V_1/\nu_1}{V_2/\nu_2}\sim F_{\nu_1,\nu_2}$；两组方差比较、回归整体检验</td></tr>
+    <tr><td>置信区间</td><td>$\bar x\pm t_{1-\alpha/2,n-1}\dfrac{s}{\sqrt n}$；半宽 $\propto1/\sqrt n$；<strong>不能解释为「$\mu$ 有 95% 概率在里面」</strong></td></tr>
+    <tr><td>预测区间</td><td>$\bar x\pm t\,s\sqrt{1+1/n}$；比置信区间宽约 $\sqrt n$ 倍量级（$n=30$ 时约 5.6 倍）</td></tr>
+    <tr><td>检验</td><td>$t=\dfrac{\bar x-\mu_0}{s/\sqrt n}$；$p$ 值 $=P(\text{更极端}\mid H_0)$；不拒绝 $\ne$ 接受</td></tr>
+    <tr><td>两类错误</td><td>$\alpha$：误检（冤枉合格）；$\beta$：漏检（放过超标）；功效 $=1-\beta$；阈值只能转移两者，加样本才能同时降</td></tr>
+    <tr><td>样本量</td><td>区间精度：$n=(z\sigma/h)^2$（再用 $t$ 迭代）；检验功效：$n=(z_{1-\alpha/2}+z_{1-\beta})^2\sigma^2/\Delta^2$</td></tr>
+    <tr><td>回归</td><td>$\hat\beta_1=S_{xy}/S_{xx}$，$\widehat{\operatorname{se}}(\hat\beta_1)=\hat\sigma/\sqrt{S_{xx}}$，$\hat\sigma^2=\text{RSS}/(n-2)$；$R^2=1-\text{RSS}/\text{TSS}$</td></tr>
+    <tr><td>配对</td><td>对差值做单样本 $t$；把个体间差异从误差里删掉，$\operatorname{se}$ 可从 $\sigma\sqrt{2/n}$ 降到 $\sigma_d/\sqrt n$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>估计量是随机变量。</strong>一旦这么看，误差条（置信区间）、判断（假设检验）、设计（样本量）就都变成同一件事：看它的抽样分布。「38.2」不是一个事实，是一个随机变量的一个实现。</li>
+    <li><strong>中心极限定理是「平均」这件事的说明书。</strong>它说：不管原始分布长什么样，只要独立同分布、方差有限，均值的抖动就是 $\sigma/\sqrt n$、形状就是正态，而且这个极限是唯一的。它解释了正态为什么无处不在，也解释了为什么精度每提高一倍，样本量就要翻四倍。</li>
+    <li><strong>统计显著不等于工程重要，不确定性必须和结论一起报告。</strong>同一个 $0.31\ \text{m}$ 的差异，配对时 $p=0.015$，不配对时 $p=0.59$；同一个 $0.2\ \text{m}$ 的偏差，$n=30$ 时 $p=0.22$，$n=200$ 时 $p=0.022$。<strong>只给 $p$ 值、不给区间与效应量的报告，读起来像是在说真话，其实什么也没说。</strong></li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元进入<strong>最小二乘与最优化</strong>。你会看到，本单元第 8 节那句「最大化似然等价于最小化离差平方和」不是巧合，而是一条三条路交汇的十字路口：几何上它是投影（u07），分析上它是导数为零（u04），统计上它是正态噪声下的 MLE（本单元）。那三条路会在 u11 里合成一个式子——正规方程 $A^{\mathsf{T}}A\hat x=A^{\mathsf{T}}b$——然后立刻被推到极限：加权、非线性、带约束、凸与不凸。而本单元给你的两件工具（$\hat\sigma^2=\text{RSS}/(n-p)$ 与 $\hat\beta$ 的标准误）会在那里变成「这个标定结果到底可不可信」的判决书。</p>
+
+<script type="application/json" class="objectives">
+[
+  "由密度求区间概率，并区分密度值与概率",
+  "用标准化 $Z=(X-\\mu)/\\sigma$ 查表计算任意正态概率",
+  "叙述中心极限定理的两个条件，并解释为什么它只关于均值",
+  "写出正态与伯努利的似然函数并求出 MLE",
+  "证明 $S^2$ 无偏，并解释自由度 $n-1$ 的来源",
+  "构造均值的 $t$ 置信区间并正确解释它的含义",
+  "计算两类错误与功效，并用公式估算所需样本量",
+  "写出回归斜率的标准误，并区分置信区间与预测区间"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

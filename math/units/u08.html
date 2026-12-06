@@ -1,0 +1,1583 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>线性代数 II：特征值 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u08" data-root="../">
+
+<p class="kicker">第一阶段 · 地基 · 第 8 单元</p>
+<h1>线性代数 II：特征值</h1>
+<p class="lede">一根悬臂梁的振动、一个 RLC 电路的响应、一辆车的横摆、一个 PI 控制器的闭环——四件毫不相干的事，最后都归结成同一个方程 $A\mathbf{v}=\lambda\mathbf{v}$。这一单元要回答的不是"特征值怎么算"，而是：为什么"只伸缩、不旋转的方向"能决定一个系统会不会失控。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">四个故事，一个方程</a></li>
+    <li><a href="#s2">最简单的方向：$A\mathbf{v}=\lambda\mathbf{v}$</a></li>
+    <li><a href="#s3">特征多项式：把"存在"变成"能算"</a></li>
+    <li><a href="#s4">对角化：给矩阵换一副眼镜</a></li>
+    <li><a href="#s5">当特征值是复数：旋转、螺旋与振荡</a></li>
+    <li><a href="#s6">对称矩阵：宇宙偏爱正交</a></li>
+    <li><a href="#s7">二次型与正定性：椭球的三种读法</a></li>
+    <li><a href="#s8">SVD：连"坏矩阵"也有好骨架</a></li>
+    <li><a href="#s9">矩阵指数：时间进入线性代数</a></li>
+    <li><a href="#s10">条件数：病态与丢失的有效数字</a></li>
+    <li><a href="#s11">工程现场：把特征值装到车上</a></li>
+    <li><a href="#s12">LAB：扫描一辆车的稳定边界</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<p>先给你四件同时发生的事。它们来自四个专业，用四套语言描述，但在纸上会合成同一个式子。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 四件毫不相干的事</div>
+  <p><strong>其一，一根悬臂梁。</strong>车身上焊了一个 0.6 m 长的支架，末端挂着一个 2 kg 的控制器。路试时敲一下支架，加速度计上是一条 42 Hz 的衰减振荡——它不会以别的频率振，也不会自己停下来。</p>
+  <p><strong>其二，一个 RLC 电路。</strong>某传感器的电源滤波用 $L=1\ \text{mH}$、$C=10\ \mu\text{F}$、$R=10\ \Omega$。给它一个方波，示波器上是一条约 $1.38\ \text{kHz}$ 的衰减振荡，衰减到一半用掉约 $0.14\ \text{ms}$。</p>
+  <p><strong>其三，一辆车。</strong>同一辆车，90 km/h 打方向，车尾跟得住；120 km/h 打同样的方向，车尾开始慢慢甩出去，需要反打才能救回来。中间存在一个速度，跨过去性质就变了。</p>
+  <p><strong>其四，一个 PI 控制器。</strong>被控对象是 $G(s)=\dfrac{1}{0.1s+1}$，取 $K_p=2$、$K_i=10$。阶跃响应会过冲，然后稳定；把 $K_i$ 提到 $40$，它开始明显地来回摆动，过冲大得多。</p>
+  <p>四个现象，四种物理，四套公式。但它们有一个共同的数学结构——而且正是这个结构，让"42 Hz"、"1.38 kHz"、"120 km/h 甩尾"、"过冲多少"这四个问题变成同一道题。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>四个故事，一个方程</h2>
+
+<p>上面四件事的入口都是微分方程。我们不动物理，只做一件事：把它们写成标准形式，然后看它们长得多像。</p>
+
+<table>
+  <thead><tr><th style="width:17%">现象</th><th style="width:15%">状态</th><th style="width:30%">运动方程</th><th>化成特征值问题</th></tr></thead>
+  <tbody>
+    <tr><td>悬臂梁</td><td>位移 $\mathbf{q}$</td><td>$M\ddot{\mathbf{q}}+C\dot{\mathbf{q}}+K\mathbf{q}=\mathbf{0}$</td><td>$(\lambda^2M+\lambda C+K)\mathbf{v}=\mathbf{0}$</td></tr>
+    <tr><td>RLC 电路</td><td>电荷 $q$</td><td>$L\ddot q+R\dot q+q/C=0$</td><td>$\lambda^2+\dfrac{R}{L}\lambda+\dfrac{1}{LC}=0$</td></tr>
+    <tr><td>汽车横摆</td><td>$\mathbf{x}=(v_y,r)$</td><td>$\dot{\mathbf{x}}=A\mathbf{x}$</td><td>$A\mathbf{v}=\lambda\mathbf{v}$</td></tr>
+    <tr><td>PI 闭环</td><td>误差、积分器</td><td>$\dot{\mathbf{x}}=A\mathbf{x}$</td><td>$\det(A-\lambda I)=0$</td></tr>
+  </tbody>
+</table>
+
+<h3>关键的一步：把 $e^{\lambda t}$ 代进去</h3>
+
+<p>看第二个方程，一行就能算完。设 $q(t)=v\,e^{\lambda t}$（$v$ 是常数振幅）。求导两次，$\dot q=\lambda v e^{\lambda t}$、$\ddot q=\lambda^2 v e^{\lambda t}$。代进去：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda^2L\,v e^{\lambda t}+\lambda R\,v e^{\lambda t}+\frac{1}{C}v e^{\lambda t}
+=\Big(\lambda^2L+\lambda R+\frac{1}{C}\Big)v\,e^{\lambda t}=0.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>因为 $e^{\lambda t}$ 永远不为零，所以括号里必须为零。一个微分方程，就这么变成了一个<strong>代数方程</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda^2+\frac{R}{L}\lambda+\frac{1}{LC}=0.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>代入 $L=1\ \text{mH}$、$C=10\ \mu\text{F}$、$R=10\ \Omega$：$R/L=10^4$，$1/(LC)=10^8$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda^2+10^4\lambda+10^8=0
+\quad\implies\quad
+\lambda=-5000\pm 8660\,i.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>两个数，$8660$ 与 $-5000$，就把这条曲线的一生说完了：<strong>虚部 $8660\ \text{rad/s}$ 决定它每秒振几次</strong>（$8660/2\pi\approx1378\ \text{Hz}$），<strong>实部 $-5000$ 决定它衰多快</strong>（包络 $e^{-5000t}$，半衰期 $\ln2/5000=0.139\ \text{ms}$）。这正是开头那两个数字。</p>
+
+<p>再看悬臂梁。那里 $M,C,K$ 是矩阵而不是数，$e^{\lambda t}$ 的代入照样成立，只是每一行都变成"某个矩阵乘 $\mathbf{v}$ 等于零"。要求 $\mathbf{v}$ 不是零向量，那个矩阵就必须奇异——于是我们又回到行列式。这就是<strong>广义特征值问题</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\big(\lambda^2M+\lambda C+K\big)\mathbf{v}=\mathbf{0},\quad \mathbf{v}\ne\mathbf{0}
+\quad\Leftrightarrow\quad
+\det\big(\lambda^2M+\lambda C+K\big)=0.</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>实际计算时不会这样硬解（那是 $2n$ 次多项式）。工程上把二阶系统改写成状态空间：令 $\mathbf{x}=(\mathbf{q},\dot{\mathbf{q}})$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot{\mathbf{x}}=
+\begin{bmatrix} 0 & I\\ -M^{-1}K & -M^{-1}C\end{bmatrix}\mathbf{x}
+\;=\;A\,\mathbf{x},</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>于是问题统一成 $A\mathbf{v}=\lambda\mathbf{v}$，矩阵从 $n$ 阶变成 $2n$ 阶，但形式干净了。有限元把支架离散成几百个自由度，就得到几百阶的 $A$；但只有前几阶模态会被路面激励起来，所以工程上只关心最靠近激励频率的那几个 $\lambda$。</p>
+
+<p>汽车横摆与 PI 闭环更直接，它们天然是一阶向量方程 $\dot{\mathbf{x}}=A\mathbf{x}$。横摆那台车的 $A$ 在第 11 节会具体写出来，它的两个特征值在 20 m/s 时是 $-8.13$ 与 $-1.81$。PI 闭环的特征方程是 $0.1s^2+3s+10=0$，除以 $0.1$ 得 $s^2+30s+100=0$，根为</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">s=-15\pm\sqrt{125}=-3.82,\ -26.18.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>两个负实数。负意味着"误差会消掉"，实数意味着"不振荡"——所以那条阶跃响应是过冲后单调爬回来的，不是来回摆。如果把 $K_i$ 提到 $40$，特征方程变成 $s^2+30s+400=0$，根是 $-15\pm15.8i$：实部还是负，但出现了虚部，于是它<strong>一边衰减一边振荡</strong>——阶跃响应会明显过冲、来回摆几下才收敛，而不再是单调爬升。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>对一个线性、定常的系统，<strong>它的全部长期行为都由一组数（特征值）和一组方向（特征向量）决定</strong>。特征值的实部管"长还是消"，虚部管"振不振"，模长管"快还是慢"；特征向量管"沿着哪些方向"。</p>
+  <p>所以求特征值不是一种计算练习，而是一次<strong>体检</strong>：把系统拆成若干个互不干扰的独立通道，每个通道只看一个数。</p>
+</div>
+
+<p>这也解释了为什么第 4 单元讲的"线性化"那么重要。非线性系统在平衡点附近近似成 $\dot{\mathbf{x}}=J\mathbf{x}$（$J$ 是雅可比矩阵），于是平衡点稳定不稳定，完全由 $J$ 的特征值实部的符号决定。你可能觉得"局部线性化"是个粗糙的近似，但在稳定性这个定性问题上，它给出的结论是<strong>严格</strong>的：只要没有特征值落在虚轴上，非线性系统的局部稳定性与线性化完全一致。这件事我们会在第 9 节末尾再提一次。</p>
+
+<h2 id="s2"><span class="num">2</span>最简单的方向：$A\mathbf{v}=\lambda\mathbf{v}$</h2>
+
+<p>先把"方向"这个词较真一下。矩阵 $A$ 是一个动作：它把每个向量搬到别处。对绝大多数向量，搬完之后长度变了、方向也变了，两个分量互相污染——你没法说"$A$ 把它怎么了"，只能说"它变成了另一个东西"。</p>
+
+<p>但总有例外。有些方向，$A$ 碰它的时候<strong>只伸缩，不转弯</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 特征值与特征向量 <em>EIGENVALUE / EIGENVECTOR</em></div>
+  <p>设 $A$ 是 $n\times n$ 实矩阵。若存在数 $\lambda$（可以是复数）与非零向量 $\mathbf{v}\in\mathbb{R}^n$（或 $\mathbb{C}^n$），使</p>
+  <script type="text/x-tex" data-display="1">A\mathbf{v}=\lambda\mathbf{v},\qquad \mathbf{v}\ne\mathbf{0},</script>
+  <p>则称 $\lambda$ 是 $A$ 的<strong>特征值</strong>（eigenvalue），$\mathbf{v}$ 是<strong>属于</strong> $\lambda$ 的<strong>特征向量</strong>（eigenvector）。</p>
+  <p>把右边移到左边：$(A-\lambda I)\mathbf{v}=\mathbf{0}$。这是一个齐次方程，它<strong>有非零解</strong>当且仅当 $A-\lambda I$ 不可逆，即</p>
+  <script type="text/x-tex" data-display="1">\det(A-\lambda I)=0.</script>
+  <p>这个方程叫<strong>特征方程</strong>，左边叫<strong>特征多项式</strong> $p(\lambda)$。对固定的 $\lambda$，所有满足 $(A-\lambda I)\mathbf{v}=\mathbf{0}$ 的向量（连同零向量）构成一个子空间，叫<strong>特征空间</strong>，记作 $E_\lambda=\ker(A-\lambda I)$。</p>
+</div>
+
+<p>定义里有三处值得停下来：</p>
+
+<ul>
+  <li><strong>$\mathbf{v}\ne\mathbf{0}$ 不是技术细节，是全部要点。</strong>若允许 $\mathbf{v}=\mathbf{0}$，那么 $A\mathbf{0}=\lambda\mathbf{0}$ 对任何 $\lambda$ 都成立，特征值就失去了意义。我们要找的是"被 $A$ 特殊对待的<strong>方向</strong>"，而零向量没有方向。</li>
+  <li><strong>$\lambda$ 允许是复数。</strong>实矩阵也可以有复特征值，第 5 节专门讲。那时特征向量也是复向量。</li>
+  <li><strong>"特征向量"这个词有点误导。</strong>任意非零倍数 $c\mathbf{v}$ 仍是特征向量，所以真正被确定的是一个<strong>方向</strong>（一维子空间），不是一个具体的箭头。习惯上我们会归一化（取 $\|\mathbf{v}\|=1$），但那只是为了让数字好看。</li>
+</ul>
+
+<h3>五个矩阵，五种"特殊方向"</h3>
+
+<table>
+  <thead><tr><th style="width:26%">$A$</th><th style="width:16%">特征值</th><th style="width:24%">特征向量</th><th>几何</th></tr></thead>
+  <tbody>
+    <tr><td>$\begin{bmatrix}3 & 0\\ 0 & -1\end{bmatrix}$</td><td>$3,\ -1$</td><td>$\mathbf{e}_1,\ \mathbf{e}_2$</td><td>沿坐标轴各自伸缩：$3$ 倍与 $-1$ 倍（反向）</td></tr>
+    <tr><td>$\dfrac12\begin{bmatrix}1 & 1\\ 1 & 1\end{bmatrix}$</td><td>$1,\ 0$</td><td>$(1,1),\ (1,-1)$</td><td>投影到直线 $y=x$：线上不动，垂直方向被压成零</td></tr>
+    <tr><td>$\begin{bmatrix}0 & 1\\ 1 & 0\end{bmatrix}$</td><td>$1,\ -1$</td><td>$(1,1),\ (1,-1)$</td><td>镜面方向不动，法向翻向</td></tr>
+    <tr><td>$\begin{bmatrix}1 & 1\\ 0 & 1\end{bmatrix}$</td><td>$1$（二重）</td><td>只有 $\mathbf{e}_1$</td><td>剪切：只有一条不变方向，另一个方向被"带着跑"</td></tr>
+    <tr><td>$\begin{bmatrix}0 & -1\\ 1 & 0\end{bmatrix}$</td><td>$\pm i$</td><td>$(1,\mp i)$（复）</td><td>$90^\circ$ 旋转：<strong>没有</strong>实的不变方向</td></tr>
+  </tbody>
+</table>
+
+<p>注意第二行：投影矩阵有一个特征值 $0$。这初看奇怪——矩阵不是零矩阵，怎么会有"零特征值"？但它的含义极其清楚：<strong>存在一个非零方向，被 $A$ 压成了零</strong>。那正是 $\ker A$ 非平凡、$A$ 不可逆、$\det A=0$ 的几何翻译。所以"$\lambda=0$ 是特征值"不是退化情形，它是一个关于"信息丢失"的精确陈述。</p>
+
+<p>第四行更值得记住：剪切矩阵的特征多项式是 $(1-\lambda)^2$，$1$ 是二重根，但特征空间只有一维。它<strong>没有</strong>第二个独立的不变方向，这会让它在第 4 节成为"不可对角化"的标准反例。</p>
+
+<h3>为什么这是"最简单的作用方向"</h3>
+
+<p>因为在这个方向上，$A$ 退化成了<strong>一个标量的乘法</strong>。这句话的技术含义有三层，一层比一层深。</p>
+
+<p><strong>第一层：反复作用只需一次乘法。</strong>若 $A\mathbf{v}=\lambda\mathbf{v}$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^2\mathbf{v}=A(\lambda\mathbf{v})=\lambda A\mathbf{v}=\lambda^2\mathbf{v},
+\qquad A^k\mathbf{v}=\lambda^k\mathbf{v}.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>这里没有矩阵乘法，只有一个数的 $k$ 次方。$A$ 施一亿次和 $\lambda$ 乘一亿次是同一件事。<strong>迭代的动力系统（$x_{k+1}=Ax_k$）之所以简单，就是因为沿特征方向它只是等比数列。</strong></p>
+
+<p><strong>第二层：一般向量可以拆成特征向量之和。</strong>如果 $A$ 有 $n$ 个线性无关的特征向量 $\mathbf{v}_1,\dots,\mathbf{v}_n$（它们构成一组基），那么任何 $\mathbf{x}$ 都能写成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{x}=c_1\mathbf{v}_1+\cdots+c_n\mathbf{v}_n
+\quad\implies\quad
+A\mathbf{x}=c_1\lambda_1\mathbf{v}_1+\cdots+c_n\lambda_n\mathbf{v}_n,</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>于是 $A$ 这个"动作"被彻底解剖了：<strong>把输入拆成 $n$ 份，每份按自己的 $\lambda_i$ 缩放，再拼回去</strong>。$n$ 个数加 $n$ 个方向，就描述了一个 $n^2$ 个元素的矩阵。这就是对角化（第 4 节）要做的事。</p>
+
+<p><strong>第三层：微分方程的解就是这些方向的叠加。</strong>把 $\mathbf{x}(t)=e^{\lambda t}\mathbf{v}$ 代入 $\dot{\mathbf{x}}=A\mathbf{x}$，两边都得到 $\lambda e^{\lambda t}\mathbf{v}$，恒等成立。所以每一个特征对 $(\lambda,\mathbf{v})$ 给出一个"基本运动模式"：沿 $\mathbf{v}$ 方向、按 $e^{\lambda t}$ 演化的解。系统的通解是这些模式的线性组合（第 9 节）。</p>
+
+<p>现在看那张图。它把"特征方向 = 只伸缩"画了出来：单位圆在 $A$ 的作用下变成一个椭圆，而椭圆的长轴、短轴方向恰好就是 $A$ 的两个特征方向。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.5,3.5], "y":[-3.5,3.5], "w":520, "h":470, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"y", "title":"单位圆 → 椭圆：长短轴方向就是特征向量方向，半轴长就是 |λ|",
+  "series":[
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"muted", "dash":1, "width":1.6},
+    {"param":["2*cos(t)+sin(t)","cos(t)+2*sin(t)",0,6.2832], "color":"indigo", "width":2.4},
+    {"arrow":[0,0,0.7071,0.7071], "color":"ink", "width":1.6},
+    {"arrow":[0,0,2.1213,2.1213], "color":"gold", "width":2.6},
+    {"arrow":[0,0,0.7071,-0.7071], "color":"crimson", "width":2.6},
+    {"points":[[2.1213,2.1213],[0.7071,-0.7071]], "mark":"dot", "color":"ink", "size":3.5},
+    {"text":[1.9,2.6,"A v₁ = 3 v₁"], "color":"gold", "size":11.5},
+    {"text":[1.05,-1.05,"A v₂ = 1·v₂"], "color":"crimson", "size":11,"anchor":"start"},
+    {"text":[0.42,0.62,"v₁"], "color":"ink", "size":11.5},
+    {"text":[0.5,-0.62,"v₂"], "color":"ink", "size":11.5},
+    {"text":[-2.55,2.5,"虚线：单位圆"], "color":"muted", "size":10.5,"anchor":"start"},
+    {"text":[-2.55,2.05,"实线：A 的像"], "color":"indigo", "size":10.5,"anchor":"start"},
+    {"text":[-2.55,-2.35,"A = [2 1; 1 2]"], "color":"muted", "size":10.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">$A=\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}$。虚线是单位圆（所有长度为 $1$ 的向量），实线是它在 $A$ 下的像。</p>
+    <p>沿 $\mathbf{v}_1=(1,1)/\sqrt2$ 方向的点，半径从 $1$ 变成 $3$；沿 $\mathbf{v}_2=(1,-1)/\sqrt2$，半径仍是 $1$（这个特征值等于 $1$，所以那一对点原地不动）。椭圆的长半轴 $=3$、短半轴 $=1$，正好是 $|\lambda_1|,|\lambda_2|$。</p>
+    <p><strong>这张图是整个单元的地图：</strong>一个矩阵对"所有方向"做的事看起来很复杂，但它可以分解成"沿两个特殊方向各自缩放"。复杂是表象，缩放是本质。</p>
+  </div>
+</div>
+
+<p>顺便得到一条实用结论：<strong>椭圆的面积等于圆面积乘以 $|\det A|$</strong>。这里 $\det A=3$，所以椭圆面积是 $\pi\cdot3$，而 $\pi\cdot1\cdot3$ 也正好是 $\pi|\lambda_1\lambda_2|$。这不是巧合，第 3 节会给出 $\det A=\lambda_1\lambda_2$。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>五个真实出现过的误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"对角元就是特征值。"</strong>只对三角矩阵（含对角矩阵）成立。$\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}$ 的对角元是 $2,2$，特征值却是 $3,1$。这个误解如此普遍，以至于它值得单独占一道自测题。</li>
+    <li><strong>"特征向量唯一。"</strong>不唯一。$\mathbf{v}$ 是特征向量，$7\mathbf{v}$ 与 $-\mathbf{v}$ 也是。真正唯一的是一维方向（当特征空间恰好一维时）。</li>
+    <li><strong>"$\lambda$ 一定是实数。"</strong>实矩阵的特征多项式是实系数多项式，它的根可以是复数。旋转矩阵就是例子。</li>
+    <li><strong>"$\lambda=0$ 说明矩阵是零矩阵。"</strong>$\lambda=0$ 只说明 $A$ 奇异，存在被压成零的非零方向。</li>
+    <li><strong>"有特征值就能对角化。"</strong>不能。剪切矩阵有两个（重根的）特征值，却只有一条特征方向。第 4 节会说清条件。</li>
+  </ol>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>一个词源上的巧合，也是理解上的捷径</div>
+  <p>eigen 在德语里是"自己的、固有的"。特征值就是"矩阵自己的值"——它不随你选哪组坐标而变（第 4 节会证明相似矩阵有相同的特征值）。这一点很像质量：你换个坐标系称它，它还是那个数。</p>
+  <p>所以以后看到"特征"两个字，可以把它读成"<strong>这个对象固有的</strong>"：特征方向是映射固有的方向，特征值是映射固有的伸缩率。它们属于映射，不属于你写下来的那张数字表。</p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>特征多项式：把"存在"变成"能算"</h2>
+
+<p>定义说的是"存在 $\mathbf{v}\ne\mathbf{0}$ 使 $(A-\lambda I)\mathbf{v}=\mathbf{0}$"。这句话不能直接算，因为你不知道怎么在所有向量里找。但第 7 单元的最后一条等价链救了我们：<strong>齐次方程有非零解 $\iff$ 矩阵奇异 $\iff$ 行列式为零</strong>。于是"存在性"变成了一条方程。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 特征多项式 <em>CHARACTERISTIC POLYNOMIAL</em></div>
+  <p>设 $A$ 是 $n\times n$ 矩阵，定义</p>
+  <script type="text/x-tex" data-display="1">p(\lambda)=\det(A-\lambda I).</script>
+  <p>则 $p$ 是 $\lambda$ 的 $n$ 次多项式，首项为 $(-1)^n\lambda^n$；$A$ 的特征值恰好是 $p(\lambda)=0$ 的 $n$ 个根（按重数计，可以是复数）。</p>
+  <div class="proof">
+    <p>行列式是 $n$ 个元素的乘积之和，每一项从每一行每一列各取一个元素。$A-\lambda I$ 只在<strong>对角位置</strong>含 $\lambda$（第 $i$ 行第 $i$ 列的元素是 $a_{ii}-\lambda$），所以只有"全取对角元"那一项含 $\lambda^n$：</p>
+    <script type="text/x-tex" data-display="1">(a_{11}-\lambda)(a_{22}-\lambda)\cdots(a_{nn}-\lambda)=(-\lambda)^n+\cdots</script>
+    <p>其余每一项至多取 $n-1$ 个对角元，含 $\lambda$ 的次数至多 $n-1$。所以 $p$ 的次数是 $n$，首项系数是 $(-1)^n$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>由代数基本定理，$n$ 次复系数多项式在 $\mathbb{C}$ 中恰好有 $n$ 个根（计重数）。所以一个 $n$ 阶矩阵<strong>永远</strong>有 $n$ 个特征值——只是可能重复、可能不是实数。这句话消解了一个常见的不安："旋转矩阵没有特征向量"是错的，它只是没有<strong>实</strong>特征向量。</p>
+
+<h3>$2\times2$：一行公式，两个恒等式</h3>
+
+<p>对 $A=\begin{bmatrix}a & b\\ c & d\end{bmatrix}$，</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p(\lambda)=\det\begin{bmatrix}a-\lambda & b\\ c & d-\lambda\end{bmatrix}
+=(a-\lambda)(d-\lambda)-bc
+=\lambda^2-(a+d)\lambda+(ad-bc).</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>把它和 $(\lambda-\lambda_1)(\lambda-\lambda_2)=\lambda^2-(\lambda_1+\lambda_2)\lambda+\lambda_1\lambda_2$ 逐项对比，立刻得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda_1+\lambda_2=\operatorname{tr}A=a+d,
+\qquad
+\lambda_1\lambda_2=\det A=ad-bc.</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>这就是"迹 = 特征值之和、行列式 = 特征值之积"在 $2\times2$ 情形下的<strong>完整证明</strong>：不用任何技巧，展开再对比即可。它也给出求根公式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda_{1,2}=\frac{\operatorname{tr}A\pm\sqrt{(\operatorname{tr}A)^2-4\det A}}{2}.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>例：$A=\begin{bmatrix}3 & 1\\ 1 & 3\end{bmatrix}$，$\operatorname{tr}A=6$、$\det A=8$，$\lambda^2-6\lambda+8=0$，两根 $\lambda=4,2$。验算：$4+2=6$ ✓，$4\times2=8$ ✓。对应的特征向量：</p>
+
+<ul>
+  <li>$\lambda=4$：解 $(A-4I)\mathbf{v}=\mathbf{0}$，即 $\begin{bmatrix}-1 & 1\\ 1 & -1\end{bmatrix}\mathbf{v}=\mathbf{0}$，得 $v_1=v_2$，取 $\mathbf{v}_1=(1,1)$。</li>
+  <li>$\lambda=2$：解 $\begin{bmatrix}1 & 1\\ 1 & 1\end{bmatrix}\mathbf{v}=\mathbf{0}$，得 $v_1=-v_2$，取 $\mathbf{v}_2=(1,-1)$。</li>
+</ul>
+
+<p>注意这两个方向正交。这不是运气——$A$ 是对称矩阵，第 6 节会证明对称矩阵的特征向量必然正交。</p>
+
+<h3>$3\times3$：展开，但要用一点技巧</h3>
+
+<p>对 $B=\begin{bmatrix}2 & 1 & 1\\ 1 & 2 & 1\\ 1 & 1 & 2\end{bmatrix}$，直接按第一行展开也能做，但会很啰嗦。注意它有一个结构：<strong>每一行的和都等于 $4$</strong>，而且非对角元全相同。这种矩阵有一个现成的技巧——先试着提取公因子。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p(\lambda)=\det(B-\lambda I)
+=\det\begin{bmatrix}2-\lambda & 1 & 1\\ 1 & 2-\lambda & 1\\ 1 & 1 & 2-\lambda\end{bmatrix}</script>
+</div>
+
+<p>按第一行展开，然后提取公因子：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{aligned}
+p(\lambda)&=(2-\lambda)\big[(2-\lambda)^2-1\big]-1\big[(2-\lambda)-1\big]+1\big[1-(2-\lambda)\big]\\
+&=(2-\lambda)(1-\lambda)(3-\lambda)-(1-\lambda)+(\lambda-1)\\
+&=(1-\lambda)\big[(2-\lambda)(3-\lambda)-2\big]\\
+&=(1-\lambda)(\lambda^2-5\lambda+4)=-(1-\lambda)^2(\lambda-4).
+\end{aligned}</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>所以 $B$ 的特征值是 $\lambda=1,1,4$。核对两个恒等式：$\operatorname{tr}B=2+2+2=6=1+1+4$ ✓；$\det B=4=1\cdot1\cdot4$ ✓。（$\det B$ 可以直接算：$B=I+J$，$J$ 是全 $1$ 矩阵，$\det B$ 用第 7 单元的方法算得 $4$。）</p>
+
+<p>再看 $\lambda=1$ 的特征空间。$B-I=J$，它的零空间是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E_1=\ker J=\{(x_1,x_2,x_3): x_1+x_2+x_3=0\},</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>这是一个<strong>二维</strong>平面（法向量 $(1,1,1)$），所以 $\lambda=1$ 虽然重根，却有两个独立的特征向量，比如 $(1,-1,0)$ 与 $(1,0,-1)$。加上 $\lambda=4$ 的 $(1,1,1)$，一共三个线性无关的特征向量——$B$ 可对角化。这个例子说明：<strong>重根不等于不可对角化</strong>，关键看特征空间的维数够不够（第 4 节）。</p>
+
+<h3>一般的 $n$：为什么恒等式总成立</h3>
+
+<p>对一般的 $n$，同样逐项对比 $p(\lambda)$ 与 $\prod(\lambda-\lambda_i)$ 的系数即可，只是需要知道 $p$ 的系数是什么。展开 $\det(A-\lambda I)$ 时：</p>
+
+<ul>
+  <li>$\lambda^n$ 的系数是 $(-1)^n$（上面已证）。</li>
+  <li>$\lambda^{n-1}$ 的系数来自"全取对角元"那一项里的次高项，等于 $(-1)^{n-1}(a_{11}+\cdots+a_{nn})=(-1)^{n-1}\operatorname{tr}A$。</li>
+  <li>常数项是 $p(0)=\det A$。</li>
+</ul>
+
+<p>于是 $p(\lambda)=(-1)^n\big[\lambda^n-(\operatorname{tr}A)\lambda^{n-1}+\cdots+(-1)^n\det A\big]$。而 $\prod_{i=1}^n(\lambda-\lambda_i)=\lambda^n-(\sum\lambda_i)\lambda^{n-1}+\cdots+(-1)^n\prod\lambda_i$。两边的 $\lambda^{n-1}$ 系数与常数项必须相等，得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sum_{i=1}^{n}\lambda_i=\operatorname{tr}A,
+\qquad
+\prod_{i=1}^{n}\lambda_i=\det A.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>这两个式子是你在工程里最常用的"验算器"：算完特征值，先加一遍、乘一遍，对不上就是算错了。</p>
+
+<h3>$2\times2$ 的稳定性速判表</h3>
+
+<p>因为 $\lambda_{1,2}$ 完全由 $\operatorname{tr}$ 与 $\det$ 决定，$2\times2$ 系统的稳定性可以只查符号。这张表在汽车横摆、一阶机电系统、二状态观测器里天天用：</p>
+
+<table>
+  <thead><tr><th style="width:24%">条件</th><th style="width:26%">特征值</th><th>几何与稳定性</th></tr></thead>
+  <tbody>
+    <tr><td>$\det A&lt;0$</td><td>一正一负（实）</td><td><strong>鞍点</strong>：有一个方向发散。永远不稳定</td></tr>
+    <tr><td>$\det A&gt;0,\ \operatorname{tr}A&lt;0,\ \operatorname{tr}^2&gt;4\det$</td><td>两个负实根</td><td><strong>稳定结点</strong>：单调收敛，不过冲</td></tr>
+    <tr><td>$\det A&gt;0,\ \operatorname{tr}A&lt;0,\ \operatorname{tr}^2&lt;4\det$</td><td>共轭复根，实部为负</td><td><strong>稳定焦点</strong>：衰减振荡</td></tr>
+    <tr><td>$\det A&gt;0,\ \operatorname{tr}A&gt;0$</td><td>实部为正</td><td><strong>不稳定</strong>：发散（单调或振荡）</td></tr>
+    <tr><td>$\det A&gt;0,\ \operatorname{tr}A=0$</td><td>纯虚 $\pm i\omega$</td><td><strong>中心</strong>：等幅振荡，临界</td></tr>
+  </tbody>
+</table>
+
+<p>用第 11 节的横摆模型对照：20 m/s 时 $\operatorname{tr}A=-9.94$、$\det A=14.74$，$\operatorname{tr}^2=98.9&gt;4\det=59.0$，所以是两个负实根（$-1.81$ 与 $-8.13$），属于稳定结点——车尾慢慢收敛，不振荡。而速度升到 40 m/s 时 $\det A=-3.52&lt;0$，掉进了第一行：<strong>鞍点，不稳定</strong>。临界点就是 $\det A=0$ 的那一点，也就是 31.84 m/s（114.6 km/h）。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>迹与行列式能告诉你什么、不能告诉你什么</div>
+  <p>它们只给出<strong>两个</strong>方程。对 $2\times2$，两个方程解两个未知数，所以特征值被唯一确定；对 $n\ge3$，$n$ 个未知数只有两个方程，<strong>远不足以确定</strong>。</p>
+  <p>反例：$B$ 的特征值是 $\{1,1,4\}$，$\operatorname{tr}=6$、$\det=4$；而 $\operatorname{diag}(2,\,2+\sqrt2,\,2-\sqrt2)$ 的特征值是 $\{2,\,3.414,\,0.586\}$，迹也是 $6$、行列式也是 $4$。两个不同的系统，同样的迹与行列式。</p>
+  <p>更常见的误用是<strong>把痕迹当成"平均特征值"</strong>。$\operatorname{tr}A/n$ 是特征值的算术平均，这没错；但"$A$ 的行为由这个平均值决定"是错的。三个特征值 $\{-10,-10,100\}$ 的迹是 $80$，系统却因为那个 $100$ 而爆炸。</p>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>特征多项式与第 7 单元的行列式是同一件事</div>
+  <p>这里没有引入新的运算：$\det(A-\lambda I)$ 就是一个普通的行列式，只是矩阵里含一个符号 $\lambda$。你在第 7 单元学过的所有性质（按行展开、$\det(AB)=\det A\det B$、$\det$ 是体积伸缩因子）在这里全部可用。</p>
+  <p>唯一的新意是：<strong>我们把 $\lambda$ 当成变量，去问"$\det$ 什么时候等于零"。</strong>第 7 单元问的是"这个矩阵奇异吗"，这里问的是"<em>把它减掉 $\lambda I$ 之后</em>，什么时候奇异"。一个参数化的奇异问题，答案就是特征值。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>对角化：给矩阵换一副眼镜</h2>
+
+<p>第 2 节式 (8) 说：如果 $A$ 有 $n$ 个线性无关的特征向量，那么任意向量拆成它们之后，$A$ 的作用就只是"每份乘一个数"。这个观察可以写成一个漂亮的矩阵等式，而这个等式是整本线性代数里最有用的一条。</p>
+
+<h3>把"拆开—缩放—拼回"写成矩阵</h3>
+
+<p>把特征向量按列排成矩阵 $P=[\mathbf{v}_1\ \cdots\ \mathbf{v}_n]$。由 $A\mathbf{v}_i=\lambda_i\mathbf{v}_i$，</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">AP=A[\mathbf{v}_1\ \cdots\ \mathbf{v}_n]
+=[\lambda_1\mathbf{v}_1\ \cdots\ \lambda_n\mathbf{v}_n]
+=P\begin{bmatrix}\lambda_1 & & \\ & \ddots & \\ & & \lambda_n\end{bmatrix}
+=P\Lambda.</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>若 $P$ 可逆（即 $\mathbf{v}_i$ 线性无关），两边右乘 $P^{-1}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=P\Lambda P^{-1},\qquad \Lambda=\operatorname{diag}(\lambda_1,\dots,\lambda_n).</script>
+<span class="tag">(16)</span>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · 可对角化的充要条件 <em>DIAGONALIZABILITY</em></div>
+  <p>设 $A$ 是 $n\times n$ 矩阵。下列三件事等价：</p>
+  <ol style="margin:.3rem 0">
+    <li>$A$ 有 $n$ 个<strong>线性无关</strong>的特征向量；</li>
+    <li>$A$ 可对角化：存在可逆 $P$ 与对角 $\Lambda$ 使 $A=P\Lambda P^{-1}$；</li>
+    <li>每个特征值的<strong>几何重数</strong>（$\dim E_\lambda$）等于它的<strong>代数重数</strong>（在特征多项式里的重数）。</li>
+  </ol>
+  <div class="proof">
+    <p><strong>(1)$\Rightarrow$(2)</strong>：上面的推导。$P$ 的列线性无关，故可逆，且 $AP=P\Lambda$ 给出 $A=P\Lambda P^{-1}$。</p>
+    <p><strong>(2)$\Rightarrow$(1)</strong>：若 $A=P\Lambda P^{-1}$，则 $AP=P\Lambda$。比较第 $i$ 列：$A\mathbf{v}_i=\lambda_i\mathbf{v}_i$，其中 $\mathbf{v}_i$ 是 $P$ 的第 $i$ 列。$\mathbf{v}_i\ne\mathbf{0}$（$P$ 可逆），且因 $P$ 可逆，这 $n$ 列线性无关。</p>
+    <p><strong>(3) 的等价性</strong>：几何重数永远 $\le$ 代数重数（这是线性代数的一条标准事实：$E_\lambda$ 的基可以扩充成整个空间的一组基，在这个基下 $A$ 呈分块上三角，$\lambda$ 至少在特征多项式里出现 $\dim E_\lambda$ 次）。于是"每个特征值都取等"等价于各特征空间的维数之和 $\sum\dim E_\lambda=n$，也就是能凑出 $n$ 个线性无关的特征向量。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理的实用读法：<strong>可对角化是"特征向量够不够用"的问题，不是"特征值有几个不同值"的问题。</strong>剪切矩阵 $\begin{bmatrix}1 & 1\\0 & 1\end{bmatrix}$ 的特征多项式是 $(1-\lambda)^2$，代数重数 $2$，但</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">E_1=\ker(A-I)=\ker\begin{bmatrix}0 & 1\\0 & 0\end{bmatrix}
+=\operatorname{span}\{(1,0)\},\qquad \dim E_1=1<2.</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>一维的特征空间撑不起二维的平面，所以它不可对角化。这种矩阵叫<strong>亏损</strong>（defective）矩阵。它的几何图像很清楚：一个方向不动，另一个方向被"斜着拉走"，你找不到第二条固定方向。</p>
+
+<h3>$A^k$ 为什么变简单</h3>
+
+<div class="theorem">
+  <div class="head">命题 · 对角化让幂变成标量幂 <em>POWERS</em></div>
+  <p>若 $A=P\Lambda P^{-1}$，则对一切正整数 $k$，</p>
+  <script type="text/x-tex" data-display="1">A^k=P\Lambda^kP^{-1},\qquad \Lambda^k=\operatorname{diag}(\lambda_1^k,\dots,\lambda_n^k).</script>
+  <div class="proof">
+    <p>$k=2$ 时，$A^2=P\Lambda P^{-1}P\Lambda P^{-1}=P\Lambda^2P^{-1}$（中间的 $P^{-1}P=I$ 全部消掉）。对 $k$ 归纳：若 $A^k=P\Lambda^kP^{-1}$，则</p>
+    <script type="text/x-tex" data-display="1">A^{k+1}=A\cdot A^k=P\Lambda P^{-1}\cdot P\Lambda^kP^{-1}=P\Lambda^{k+1}P^{-1}.\qquad\square</script>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明只有一行，但它的分量很重：<strong>计算 $A^{1000}$ 从"999 次矩阵乘法"变成了"3 次矩阵乘法 + 1000 次标量乘方"</strong>。而更深刻的是它揭示的<strong>定性</strong>事实：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^k\mathbf{x}_0=\sum_{i=1}^{n}c_i\lambda_i^k\,\mathbf{v}_i,
+\qquad c_i\ \text{由}\ \mathbf{x}_0\ \text{决定}.</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>一个迭代系统的长期行为，就是若干个等比数列的加权和。谁主导？<strong>$|\lambda_i|$ 最大的那一项。</strong>其他项相对它指数级地变小，于是"系统最终长成什么形状"由主特征向量决定，"增长多快"由主特征值决定。这条结论会在数值线性代数里变成<strong>幂迭代</strong>（power iteration），在谷歌的 PageRank 里变成"随机矩阵的主特征向量"，在汽车上变成"振动的主模态"。</p>
+
+<h3>例：斐波那契数列的封闭形式</h3>
+
+<p>这个例子值得完整走一遍，因为它是"离散动力系统 + 对角化"的最小模型。令 $F_0=0,F_1=1,F_{k+2}=F_{k+1}+F_k$。把它写成两个一阶递推：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{bmatrix}F_{k+2}\\ F_{k+1}\end{bmatrix}
+=\begin{bmatrix}1 & 1\\ 1 & 0\end{bmatrix}
+\begin{bmatrix}F_{k+1}\\ F_k\end{bmatrix},
+\qquad A=\begin{bmatrix}1 & 1\\ 1 & 0\end{bmatrix}.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>$A$ 的特征多项式是 $\lambda^2-\lambda-1=0$，两根为</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\varphi=\frac{1+\sqrt5}{2}=1.618034,\qquad
+\psi=\frac{1-\sqrt5}{2}=-0.618034.</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>由式 (18)，$F_k=c_1\varphi^k+c_2\psi^k$。用初值定常数：$F_0=0\Rightarrow c_1+c_2=0$；$F_1=1\Rightarrow c_1\varphi+c_2\psi=1$。解得 $c_1=1/\sqrt5,\ c_2=-1/\sqrt5$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F_k=\frac{\varphi^k-\psi^k}{\sqrt5}.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>验证 $F_{10}$：$\varphi^{10}=122.9919$，$|\psi|^{10}=0.00813$（注意 $|\psi|&lt;1$，十次方已经很小），$(122.9919-0.0081)/2.2361=55.00$。答案是 $55$，与逐项递推一致。</p>
+
+<p>直接验算 $A^{10}$ 也能对上：</p>
+
+<pre><code>A^10 = [[89, 55],
+        [55, 34]]</code></pre>
+
+<p>而 $A^{10}(1,0)=(89,55)=(F_{11},F_{10})$ ✓。注意 $\psi^k$ 这一项衰减得极快，所以</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{F_{k+1}}{F_k}\to\varphi=1.618\ldots\quad(k\to\infty),</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>这就是黄金比。它不是被"设计"出来的，而是主特征值<strong>自己浮出来</strong>的：副特征值 $|\psi|&lt;1$ 的贡献被时间抹平，只剩主特征值。这个机制在工程里叫"主模态占优"，在算法里叫"幂迭代收敛"。</p>
+
+<h3>相似：同一出戏，不同的字幕</h3>
+
+<p>式 (16) 里的关系 $A=P\Lambda P^{-1}$ 可以改写成 $\Lambda=P^{-1}AP$。更一般地，若 $B=P^{-1}AP$（$P$ 可逆），称 $A$ 与 $B$ <strong>相似</strong>（similar）。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>相似到底在说什么</div>
+  <p>设 $A$ 是线性映射 $\mathcal{L}$ 在标准基下的矩阵。换一组基，同一个 $\mathcal{L}$ 的矩阵就变成 $B=P^{-1}AP$，其中 $P$ 的列是新基向量在旧基下的坐标。</p>
+  <p>所以：<strong>相似 = 同一个映射的两种写法</strong>。$A$ 与 $B$ 不是两个映射，是一个映射的两张照片。对角化就是去找那种"让照片最简单"的基。</p>
+</div>
+
+<p>既然只是换写法，那些"属于映射本身"的量就不该变。它们确实不变：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\det(B-\lambda I)=\det\big(P^{-1}(A-\lambda I)P\big)
+=\det(P^{-1})\det(A-\lambda I)\det(P)=\det(A-\lambda I).</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>这一个等式就同时给出了三件事：相似矩阵有<strong>相同的特征多项式</strong>、相同的特征值（含重数）、相同的迹与行列式（因为它们是特征多项式的系数）。另外 $\operatorname{rank}$ 也不变（$P$ 可逆不改变像的维数）。注意<strong>特征向量会变</strong>：$A\mathbf{v}=\lambda\mathbf{v}$ 变成 $B(P^{-1}\mathbf{v})=\lambda(P^{-1}\mathbf{v})$，同一个几何方向，换了坐标描述。</p>
+
+<h3>例：把 $A=\begin{bmatrix}3 & 1\\ 1 & 3\end{bmatrix}$ 对角化</h3>
+
+<p>第 3 节已求得 $\lambda_1=4$（方向 $(1,1)$）、$\lambda_2=2$（方向 $(1,-1)$）。取</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">P=\begin{bmatrix}1 & 1\\ 1 & -1\end{bmatrix},\quad
+P^{-1}=\frac{1}{-2}\begin{bmatrix}-1 & -1\\ -1 & 1\end{bmatrix}
+=\begin{bmatrix}0.5 & 0.5\\ 0.5 & -0.5\end{bmatrix},\quad
+\Lambda=\begin{bmatrix}4 & 0\\ 0 & 2\end{bmatrix}.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>验算 $A=P\Lambda P^{-1}$：先算 $P\Lambda=\begin{bmatrix}4 & 2\\ 4 & -2\end{bmatrix}$，再右乘 $P^{-1}$，得 $\begin{bmatrix}3 & 1\\ 1 & 3\end{bmatrix}$ ✓。于是 $A^{10}=P\Lambda^{10}P^{-1}$，其中 $\Lambda^{10}=\operatorname{diag}(1048576,\,1024)$。</p>
+
+<p>把数字代进去：$4^{10}=1048576$、$2^{10}=1024$，两者相差一千倍。于是 $A^{10}$ 几乎是一个纯的"沿 $(1,1)$ 放大"的矩阵，直接算出它是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^{10}=\begin{bmatrix}524800 & 523776\\ 523776 & 524800\end{bmatrix},
+\qquad 523776=524800-1024.</script>
+</div>
+
+<p>两个对角元与非对角元只差 $1024$，相对差 $0.2\%$。所以 $A^{10}\mathbf{x}$ 对几乎所有的 $\mathbf{x}$ 都会<strong>几乎平行于 $(1,1)$</strong>——主特征方向又一次自己浮出来。这也解释了为什么"对矩阵反复求幂"在数值上会迅速损失秩：$A^{10}$ 的有效秩已经接近 $1$。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：特征分解是给线性映射找一副"好眼镜"</div>
+  <p>在标准基下看 $A=\begin{bmatrix}3 & 1\\ 1 & 3\end{bmatrix}$，你看到的是"两个分量互相污染"：$x_1$ 的变化会影响 $x_2$ 的结果，$x_2$ 又反过来影响 $x_1$。这是四个数字，看不出任何结构。</p>
+  <p>在基 $\{(1,1),(1,-1)\}$ 下，同一个映射是 $\begin{bmatrix}4 & 0\\ 0 & 2\end{bmatrix}$：<strong>两个方向各走各的，各自乘一个数，互不干扰</strong>。所有的复杂，都来自你选错了基；换对了基，$A$ 只是沿两条轴缩放。这就是"好眼镜"的含义——它没有改变任何东西，只是让你的眼睛终于对上了这个映射的骨架。</p>
+  <p>而更美的是：<strong>这副眼镜不是从外面借来的，它由 $A$ 自己决定。</strong>$\det(A-\lambda I)=0$ 这个方程，问的是"$A-\lambda I$ 什么时候不可逆"，也就是"$A$ 在哪个方向上把某个非零向量压成零"——换句话说，"$A$ 在哪些方向上只伸缩、不旋转"。一个关于<em>失去信息</em>的问题（什么时候不可逆），给出了<em>结构</em>的答案（怎么分解）。这是数学里反复出现的一种反转：<strong>最负面的问题，往往给出最正面的定理。</strong></p>
+  <p>还有一层：$\lambda$ 是相似不变量。所以特征值不是"你写下的那张数字表"的性质，是<strong>映射本身</strong>的性质。你现在可以把"矩阵"和"线性映射"彻底分开了：矩阵是坐标下的影子，特征值是物体的尺寸。</p>
+  <p>最后一层，留给第 6 节：如果 $A$ 恰好是对称的，这副好眼镜还额外是<strong>正交</strong>的——它不歪曲长度，也不歪曲角度。找结构居然不需要付出变形的代价。这是谱定理的内容，也是为什么物理学家的世界里到处都是对称矩阵。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于可对角化的四个坑</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"有 $n$ 个不同特征值"是可对角化的充分条件，不是必要条件。</strong>它保证了 $n$ 个无关特征向量（不同特征值的特征向量必线性无关），所以够用；但它不是唯一的路。单位矩阵只有一个特征值，却已经是对角矩阵。$\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}$ 有两个不同特征值，可对角化；$\begin{bmatrix}1 & 1\\ 1 & 1\end{bmatrix}$ 有 $\{2,0\}$ 两个不同特征值，也可对角化。</li>
+    <li><strong>重根不代表不可对角化，关键看几何重数。</strong>第 3 节的 $3\times3$ 矩阵 $B$ 有重根 $\lambda=1$，但 $\dim E_1=2$，照样可对角化。反过来，剪切矩阵的二重根只能配出一维特征空间，就不行。</li>
+    <li><strong>$P$ 的列顺序必须与 $\Lambda$ 的对角元顺序一致。</strong>这是手算时最常见的错误：算对了特征值，却把 $\lambda_1$ 配到了 $\mathbf{v}_2$ 上。</li>
+    <li><strong>实矩阵可能只能"复对角化"。</strong>旋转矩阵的特征值 $\pm i$ 不是实数，$P$ 的列必须是复向量。若坚持在实数范围内工作，就只能做到分块对角（第 5 节）。</li>
+  </ol>
+</div>
+
+<h2 id="s5"><span class="num">5</span>当特征值是复数：旋转、螺旋与振荡</h2>
+
+<p>第 2 节的表里，旋转矩阵 $\begin{bmatrix}0 & -1\\ 1 & 0\end{bmatrix}$ 的特征值是 $\pm i$。当时我们说"它没有实的不变方向"。现在把这句话说透，因为<strong>复特征值是工程里最重要的那一类</strong>：所有振荡都来自它。</p>
+
+<h3>为什么旋转没有实特征方向</h3>
+
+<p>几何上很明显：旋转把每条过原点的直线都转到另一条直线上，没有任何一条直线被映到自身（除非转角是 $0$ 或 $180^\circ$）。既然特征方向就是"被映到自身的直线"，它当然不存在。</p>
+
+<p>代数上也明显：$p(\lambda)=\det\begin{bmatrix}-\lambda & -1\\ 1 & -\lambda\end{bmatrix}=\lambda^2+1$，判别式 $\Delta=0-4=-4&lt;0$，没有实根。两条路说的是同一件事。</p>
+
+<p>但方程在 $\mathbb{C}$ 里有根：$\lambda=\pm i$。对应 $\lambda=i$ 的特征向量解 $(A-iI)\mathbf{v}=\mathbf{0}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{bmatrix}-i & -1\\ 1 & -i\end{bmatrix}\begin{bmatrix}v_1\\ v_2\end{bmatrix}=\mathbf{0}
+\;\implies\; v_2=-iv_1
+\;\implies\; \mathbf{v}=\begin{bmatrix}1\\ -i\end{bmatrix}.</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>验算：$A\mathbf{v}=(i,\,1)$，而 $i\mathbf{v}=(i,\,1)$ ✓。这个复向量不是"物理上不存在的方向"，它是"旋转在复平面上的本征描述"——第 12 单元讲复数和相量时会再遇到它。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-1.5,1.5], "y":[-1.5,1.5], "w":470, "h":440, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"y", "title":"旋转 90°：圆映成自己，但没有任何方向留在原地",
+  "series":[
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"muted", "dash":1, "width":1.4},
+    {"arrow":[0,0,1,0], "color":"ink", "width":1.8},
+    {"arrow":[0,0,0,1], "color":"gold", "width":2.6},
+    {"arrow":[0,0,-1,0], "color":"crimson", "width":2.6},
+    {"points":[[0,1],[-1,0]], "mark":"dot", "color":"ink", "size":3.5},
+    {"text":[0.55,-0.13,"e₁"], "color":"ink", "size":11.5},
+    {"text":[0.14,0.55,"e₂ = A e₁"], "color":"gold", "size":11,"anchor":"start"},
+    {"text":[-0.6,-0.13,"A e₂ = −e₁"], "color":"crimson", "size":11,"anchor":"end"},
+    {"text":[0,1.12,"i"], "color":"muted", "size":11},
+    {"text":[-1.42,-1.34,"圆映成自己，但每个点都换了位置"], "color":"muted", "size":10,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">$A=\begin{bmatrix}0 & -1\\ 1 & 0\end{bmatrix}$。$A\mathbf{e}_1=\mathbf{e}_2$，$A\mathbf{e}_2=-\mathbf{e}_1$：每个向量都被转了 $90^\circ$。</p>
+    <p>如果某条直线是特征方向，那么它上面的所有向量旋转后必须还在同一条直线上——即旋转只把长度改成 $|\lambda|$ 倍。但长度没变（$|\lambda|=1$），方向却转了 $90^\circ$，矛盾。</p>
+    <p><strong>所以"没有实特征向量"不是缺陷，是旋转的本质描述。</strong>特征值 $\pm i$ 的模为 $1$，正是"长度不变"的代数记录。</p>
+  </div>
+</div>
+
+<h3>$2\times2$ 的复特征值：伸缩 $a$ 与角速度 $b$</h3>
+
+<p>设实矩阵 $A$ 的特征值是共轭对 $a\pm bi$（$b\ne0$）。实系数多项式的复根必然成对出现，所以这总是成立的。此时 $A$ 相似于</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{bmatrix}a & -b\\ b & a\end{bmatrix}
+=a\,I+b\,J,\qquad J=\begin{bmatrix}0 & -1\\ 1 & 0\end{bmatrix},\quad J^2=-I.</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>这个分解把两件事拆开了：$a I$ 是纯伸缩（把每个向量乘 $a$ 倍），$bJ$ 是纯旋转（转 $90^\circ$ 再乘 $b$）。它们的和就是"边转边缩"。写成极坐标：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda=a+bi=r e^{i\theta},\qquad r=\sqrt{a^2+b^2},\quad \theta=\arctan\frac{b}{a}.</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>$r$ 是每一步的<strong>伸缩倍数</strong>，$\theta$ 是每一步的<strong>转角</strong>。所以"每走一步转 $\theta$"这句话，在连续时间里就是"角速度 $b$"；在离散时间里就是"每步转 $\theta$"。这就是复特征值的全部几何含义：<strong>实部管大小，虚部管转角。</strong></p>
+
+<p>看一个具体的：$D=\begin{bmatrix}-0.5 & -3\\ 3 & -0.5\end{bmatrix}$，$\operatorname{tr}D=-1$、$\det D=9.25$，$\lambda=-0.5\pm3i$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_n=|\lambda|=\sqrt{9.25}=3.041\ \text{rad/s},\qquad
+\zeta=\frac{-\operatorname{Re}\lambda}{|\lambda|}=\frac{0.5}{3.041}=0.164.</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>物理读数：固有频率 $3.041\ \text{rad/s}=0.484\ \text{Hz}$（每秒约半次），阻尼比 $0.164$（很欠阻尼，会明显振荡），每转一圈 $2\pi/3=2.09\ \text{s}$，包络按 $e^{-0.5t}$ 衰减、半衰期 $\ln2/0.5=1.39\ \text{s}$。这四个数字全部来自两个复数。第 9 节会把这条读数规则写成通用公式。</p>
+
+<h3>复特征值的三条纪律</h3>
+
+<ul>
+  <li><strong>虚部不是"虚假的部分"，它是振荡的频率。</strong>看到 $\pm 3i$ 就该想到"3 rad/s 的振荡"，而不是"数学上不存在"。</li>
+  <li><strong>实部决定包络，不是频率。</strong>同一个 $3\ \text{rad/s}$ 的振荡，实部 $-0.5$ 是缓慢衰减，实部 $-20$ 是急速衰减，实部 $+0.5$ 是发散。</li>
+  <li><strong>共轭对意味着两个"模式"其实是一个实振荡。</strong>$\mathbf{v}$ 与 $\bar{\mathbf{v}}$ 给出的两个复解组合起来，就是 $\cos$ 与 $\sin$ 的一对实解。物理上只有一个振型。</li>
+</ul>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>这就是 u12 与 u13 的伏笔</div>
+  <p>把 $\lambda=a+bi$ 代回 $e^{\lambda t}$，用第 6 单元的欧拉公式：</p>
+  <script type="text/x-tex" data-display="1">e^{(a+bi)t}=e^{at}\big(\cos bt+i\sin bt\big).</script>
+  <p>一句话：<strong>$e^{at}$ 是包络，$\cos bt$ 是振荡。</strong>所有"二阶系统的阶跃响应"、"RLC 的振铃"、"结构的模态"都是这一行。u12 讲微分方程时，这会是通解的基本砖块；u13 讲拉普拉斯变换时，你会发现"极点"就是这里的 $\lambda$——<strong>极点在左半平面则稳定，落在虚轴上则等幅振荡，跑到右半平面就发散</strong>。那张著名的"极点分布图"，其实就是复平面上特征值的位置图。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>对称矩阵：宇宙偏爱正交</h2>
+
+<p>上一节说，一般的矩阵不一定能对角化，即使能，$P$ 也可能是"歪"的。但如果 $A$ 是<strong>对称</strong>的（$A^{\mathsf{T}}=A$），两件好事同时发生，而且还有第三件作为奖赏——这三条几乎支撑起了整个应用数学。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 实对称矩阵的两个基本性质 <em>SYMMETRIC MATRICES</em></div>
+  <p>设 $A$ 是实对称矩阵。则</p>
+  <ol style="margin:.3rem 0">
+    <li>它的<strong>全部特征值都是实数</strong>；</li>
+    <li>属于<strong>不同</strong>特征值的特征向量必然<strong>正交</strong>。</li>
+  </ol>
+  <div class="proof">
+    <p><strong>性质 1（$2\times2$ 情形）</strong>：设 $A=\begin{bmatrix}a & b\\ b & c\end{bmatrix}$。特征多项式为 $\lambda^2-(a+c)\lambda+(ac-b^2)$，判别式</p>
+    <script type="text/x-tex" data-display="1">\Delta=(a+c)^2-4(ac-b^2)=a^2+2ac+c^2-4ac+4b^2=(a-c)^2+4b^2\ge0.</script>
+    <p>两个平方之和，永远非负，所以两根都是实数。$\square$</p>
+    <p><strong>性质 2</strong>：设 $A\mathbf{u}=\lambda\mathbf{u}$，$A\mathbf{w}=\mu\mathbf{w}$，$\lambda\ne\mu$。计算 $\langle A\mathbf{u},\mathbf{w}\rangle$ 两种方式：一方面它等于 $\lambda\langle\mathbf{u},\mathbf{w}\rangle$；另一方面，用对称性 $\langle A\mathbf{u},\mathbf{w}\rangle=\langle\mathbf{u},A^{\mathsf{T}}\mathbf{w}\rangle=\langle\mathbf{u},A\mathbf{w}\rangle=\mu\langle\mathbf{u},\mathbf{w}\rangle$。两式相减：</p>
+    <script type="text/x-tex" data-display="1">(\lambda-\mu)\langle\mathbf{u},\mathbf{w}\rangle=0.</script>
+    <p>因为 $\lambda\ne\mu$，只能是 $\langle\mathbf{u},\mathbf{w}\rangle=0$，即正交。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>性质 2 的证明只用了一个事实：<strong>对称意味着"可以搬到内积的另一边"</strong>。这个动作 $\langle A\mathbf{u},\mathbf{w}\rangle=\langle\mathbf{u},A\mathbf{w}\rangle$ 有个名字，叫<strong>自伴</strong>（self-adjoint）；在有限维实空间里，自伴与"矩阵对称"是同一件事。它是"转置"这个概念最有用的一种表现。</p>
+
+<p>而性质 1 对一般的 $n$ 也成立，只是需要复向量。证明的思路极其干净：设 $A\mathbf{v}=\lambda\mathbf{v}$（$\mathbf{v}$ 可以是复向量），在两边左乘 $\mathbf{v}^{\mathsf{H}}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{v}^{\mathsf{H}}A\mathbf{v}=\lambda\,\mathbf{v}^{\mathsf{H}}\mathbf{v}.</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>关键是把左边取共轭转置，看它变什么：因为 $\mathbf{v}^{\mathsf{H}}A\mathbf{v}$ 是一个<strong>标量</strong>，它的共轭转置等于它的共轭；而 $(A\mathbf{v})^{\mathsf{H}}\mathbf{v}=\mathbf{v}^{\mathsf{H}}A^{\mathsf{T}}\mathbf{v}=\mathbf{v}^{\mathsf{H}}A\mathbf{v}$，说明这个标量<strong>等于自己的共轭</strong>，即它是实数。于是右边 $\lambda\|\mathbf{v}\|^2$ 是实数，而 $\|\mathbf{v}\|^2&gt;0$，所以 $\lambda$ 是实数。这个论证完整写出来就是 C 组第 1 题。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 谱定理 <em>SPECTRAL THEOREM</em></div>
+  <p>设 $A$ 是 $n\times n$ 实对称矩阵。则存在<strong>正交矩阵</strong> $Q$（$Q^{\mathsf{T}}Q=I$）与实对角矩阵 $\Lambda$，使</p>
+  <script type="text/x-tex" data-display="1">A=Q\Lambda Q^{\mathsf{T}}=\sum_{i=1}^{n}\lambda_i\mathbf{q}_i\mathbf{q}_i^{\mathsf{T}},</script>
+  <p>其中 $\mathbf{q}_i$ 是 $Q$ 的第 $i$ 列（一组标准正交的特征向量）。等价地：实对称矩阵一定可以<strong>正交对角化</strong>。</p>
+</div>
+
+<p>谱定理比"可对角化"强了两处。第一，$P$ 可以取成正交矩阵，于是 $P^{-1}=P^{\mathsf{T}}$——求逆变成了免费的转置。第二，即使有重特征值，特征空间也总能取到正交基（因为在重特征值的特征空间内部，$A$ 限制上去仍是自伴的，可以继续正交化）。所以"特征向量够不够"这个问题对对称矩阵永远答"够"。</p>
+
+<p>把 $A=Q\Lambda Q^{\mathsf{T}}$ 逐项读出来，会看到一个非常漂亮的分解：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\lambda_1\mathbf{q}_1\mathbf{q}_1^{\mathsf{T}}+\lambda_2\mathbf{q}_2\mathbf{q}_2^{\mathsf{T}}+\cdots+\lambda_n\mathbf{q}_n\mathbf{q}_n^{\mathsf{T}}.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>每一项 $\mathbf{q}_i\mathbf{q}_i^{\mathsf{T}}$ 是一个<strong>到 $\mathbf{q}_i$ 方向上的投影矩阵</strong>（第 7 单元讲过：$P^2=P$、$P^{\mathsf{T}}=P$）。所以：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>对称矩阵 = 一组互相垂直的投影，各自加权</div>
+  <p>对称矩阵做的事，可以分解成 $n$ 个独立动作：<strong>把输入投影到第 $i$ 条正交轴上，乘上 $\lambda_i$，再全部加起来。</strong></p>
+  <p>这就是为什么它"不歪曲"：投影到正交轴上不会把一个方向的成分泄漏到另一个方向。$A$ 在哪个方向"软"、哪个方向"硬"，完全由 $\lambda_i$ 的符号与大小决定。</p>
+</div>
+
+<p>用第 3 节那个矩阵验证一下：$S=\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}$，$\lambda_1=3$、$\mathbf{q}_1=(1,1)/\sqrt2$；$\lambda_2=1$、$\mathbf{q}_2=(1,-1)/\sqrt2$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S=3\cdot\frac12\begin{bmatrix}1 & 1\\ 1 & 1\end{bmatrix}
++1\cdot\frac12\begin{bmatrix}1 & -1\\ -1 & 1\end{bmatrix}
+=\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}\ \checkmark</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>这两个投影矩阵相加等于 $I$（两个正交方向覆盖整个平面），加权相加等于 $S$。你可以直接读出 $S$ 的"软硬"：沿 $(1,1)$ 它把东西放大 $3$ 倍，沿 $(1,-1)$ 它不变。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么"宇宙偏爱对称矩阵"</div>
+  <p>因为自然界里大多数"成对出现、可以互换"的量，组装出来就是对称矩阵：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>协方差矩阵</strong> $\Sigma$：$\Sigma_{ij}=\operatorname{Cov}(x_i,x_j)=\Sigma_{ji}$。第 9 单元的入口。</li>
+    <li><strong>刚度矩阵</strong> $K$：节点 $i$ 对 $j$ 的作用与 $j$ 对 $i$ 的作用由同一个弹簧常数决定（Maxwell 互等定理）。</li>
+    <li><strong>惯性张量</strong> $I$：$I_{xy}=I_{yx}$。</li>
+    <li><strong>Hessian 矩阵</strong>：$\partial^2f/\partial x_i\partial x_j=\partial^2f/\partial x_j\partial x_i$（Clairaut 定理）。它决定多元函数极值点的"碗形"。</li>
+    <li><strong>$A^{\mathsf{T}}A$</strong>：不管 $A$ 长什么样，$A^{\mathsf{T}}A$ 永远对称，而且永远半正定。下一节的 SVD 就建在它上面。</li>
+  </ul>
+  <p>所以"对称矩阵有实特征值、有正交特征向量"不是一条冷门定理，它是这些物理量之所以"能被人读懂"的原因。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>二次型与正定性：椭球的三种读法</h2>
+
+<p>对称矩阵最常出现的地方，不是"变换"，而是"能量"或"代价"。一个二次型就是一个关于 $\mathbf{x}$ 的二次齐次多项式，写成矩阵就是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">f(\mathbf{x})=\mathbf{x}^{\mathsf{T}}A\mathbf{x}=\sum_{i,j}a_{ij}x_ix_j
+=\sum_{i}a_{ii}x_i^2+2\sum_{i<j}a_{ij}x_ix_j.</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>注意只有 $A$ 的<strong>对称部分</strong>起作用：$\mathbf{x}^{\mathsf{T}}A\mathbf{x}=\mathbf{x}^{\mathsf{T}}\big(\frac{A+A^{\mathsf{T}}}{2}\big)\mathbf{x}$，因为 $\mathbf{x}^{\mathsf{T}}A\mathbf{x}$ 是标量，等于自己的转置 $\mathbf{x}^{\mathsf{T}}A^{\mathsf{T}}\mathbf{x}$。所以谈二次型时，我们可以不失一般性地假设 $A$ 对称——这也正是第 6 节那些好性质得以使用的理由。</p>
+
+<h3>谱定理给二次型一个标准形</h3>
+
+<p>把 $\mathbf{x}=Q\mathbf{y}$ 代进去（$Q$ 是正交矩阵，$\mathbf{y}$ 是新坐标），用 $A=Q\Lambda Q^{\mathsf{T}}$ 与 $Q^{\mathsf{T}}Q=I$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{x}^{\mathsf{T}}A\mathbf{x}
+=\mathbf{y}^{\mathsf{T}}Q^{\mathsf{T}}AQ\,\mathbf{y}
+=\mathbf{y}^{\mathsf{T}}\Lambda\mathbf{y}
+=\lambda_1y_1^2+\lambda_2y_2^2+\cdots+\lambda_ny_n^2.</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>这是一个关键的结构性结论：<strong>任何二次型，经过一次正交的坐标旋转，都变成"平方项的加权和"，没有交叉项。</strong>而权重就是特征值。于是"这个二次型长什么样"这个问题，完全由 $\lambda_i$ 的符号和大小回答。</p>
+
+<table>
+  <thead><tr><th style="width:22%">类型</th><th style="width:26%">条件</th><th>$f(\mathbf{x})=1$ 的形状</th></tr></thead>
+  <tbody>
+    <tr><td><strong>正定</strong>（positive definite）</td><td>所有 $\lambda_i&gt;0$</td><td>椭球（有界、封闭）</td></tr>
+    <tr><td><strong>半正定</strong>（positive semidefinite）</td><td>$\lambda_i\ge0$，且有零</td><td>扁平的椭球（某个方向无限延伸）</td></tr>
+    <tr><td><strong>不定</strong>（indefinite）</td><td>有正有负</td><td>鞍面（双曲线 / 双曲面）</td></tr>
+    <tr><td><strong>负定</strong></td><td>所有 $\lambda_i&lt;0$</td><td>椭球（但 $f=1$ 无解，$f=-1$ 才有）</td></tr>
+  </tbody>
+</table>
+
+<p>判定的两条路，一条"高级"一条"便宜"：</p>
+
+<ul>
+  <li><strong>看特征值</strong>：全正即正定。这是定义式的直接翻译，但要求解多项式。</li>
+  <li><strong>看顺序主子式</strong>（Sylvester 准则）：$A$ 正定 $\iff$ 左上角 $1\times1$、$2\times2$、…、$n\times n$ 的行列式全为正。这条路只做行列式，不碰特征值，实际计算里更便宜。</li>
+</ul>
+
+<p>对 $S=\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}$：主子式 $2&gt;0$、$\det S=3&gt;0$，所以正定（与 $\lambda=3,1$ 一致）。对 $T=\begin{bmatrix}1 & 2\\ 2 & 1\end{bmatrix}$：主子式 $1&gt;0$ 但 $\det T=1-4=-3&lt;0$，所以<strong>不定</strong>（$\lambda=3,-1$）。而 $T$ 的所有元素都是正的——这就是最常见的误判来源。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>"元素全正"与"正定"毫无关系</div>
+  <p>$T=\begin{bmatrix}1 & 2\\ 2 & 1\end{bmatrix}$ 的元素全正，但它不定：取 $\mathbf{x}=(1,-1)$，$f=1-2-2+1=-2&lt;0$。反过来，$\begin{bmatrix}2 & -1\\ -1 & 2\end{bmatrix}$ 有个负元素，它却是正定的（$\lambda=3,1$）。</p>
+  <p>正定讲的是<strong>所有方向上的二次型取值</strong>，不是"每个矩阵元素"的符号。一个正定矩阵在某个方向上的"投影"可以是负的，只要加权之后总和为正。</p>
+</div>
+
+<h3>几何：椭球的长短轴就是特征向量</h3>
+
+<p>令 $f(\mathbf{x})=1$，在特征坐标下是 $\lambda_1y_1^2+\cdots+\lambda_ny_n^2=1$，即</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{y_1^2}{1/\lambda_1}+\cdots+\frac{y_n^2}{1/\lambda_n}=1
+\quad\implies\quad \text{第 }i\text{ 条半轴长}=\frac{1}{\sqrt{\lambda_i}}.</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>所以：<strong>轴的方向 = 特征向量，轴的长度 = $1/\sqrt{\lambda_i}$</strong>。这里有一个必须点破的反直觉：<strong>最长的轴，对应最小的特征值。</strong>因为半轴是 $1/\sqrt{\lambda}$，$\lambda$ 越小，半轴越长。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-2.6,2.6], "y":[-2.6,2.6], "w":500, "h":470, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"y", "title":"xᵀAx 的等高线：轴方向 = 特征向量，半轴 = 1/√λ",
+  "series":[
+    {"param":["0.4082*cos(t)+0.7071*sin(t)","0.4082*cos(t)-0.7071*sin(t)",0,6.2832], "color":"teal", "width":2.2},
+    {"param":["0.8165*cos(t)+1.4142*sin(t)","0.8165*cos(t)-1.4142*sin(t)",0,6.2832], "color":"gold", "width":2.2},
+    {"arrow":[0,0,0.4082,0.4082], "color":"indigo", "width":2.4},
+    {"arrow":[0,0,0.7071,-0.7071], "color":"crimson", "width":2.4},
+    {"text":[1.15,1.35,"λ=3：轴长 0.58"], "color":"indigo", "size":11},
+    {"text":[0.95,-1.12,"λ=1：轴长 1"], "color":"crimson", "size":11},
+    {"text":[-1.0,-1.85,"内圈 xᵀAx = 1"], "color":"teal", "size":10.5},
+    {"text":[-1.95,1.85,"外圈 xᵀAx = 4"], "color":"gold", "size":10.5},
+    {"text":[-2.42,-2.35,"A = [2 1; 1 2]"], "color":"muted", "size":10.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">等高线 $f(\mathbf{x})=1$ 与 $f(\mathbf{x})=4$。它们是同心椭圆，长短轴方向相同（$(1,1)$ 与 $(1,-1)$），只是长度按 $\sqrt{c}$ 放大。</p>
+    <p>沿 $(1,1)$ 方向 $f$ 增长得快（$f=3t^2$，$\lambda=3$），所以到达同一高度只需走很短的路——那一侧的轴就短（$1/\sqrt3=0.577$）。沿 $(1,-1)$ 方向 $f$ 增长得慢（$f=t^2$），所以轴长（$1$）。</p>
+    <p><strong>记住这个反比关系。</strong>它会在两处反复出现：优化里，梯度下降在"碗"的最优点附近的收敛速度由 $\lambda_{\max}/\lambda_{\min}$ 决定，最慢的方向就是最小特征值对应的方向（那个方向最"平"）；协方差椭圆里，最长轴 $=$ 方差最大 $=$ 不确定度最大。</p>
+  </div>
+</div>
+
+<h3>三个工程名字：能量、代价、不确定度</h3>
+
+<p>同一个 $\mathbf{x}^{\mathsf{T}}A\mathbf{x}$，在不同领域有三个不同的名字，而数学内容完全一样：</p>
+
+<ul>
+  <li><strong>能量</strong>：弹簧系统的势能是 $\frac12\mathbf{q}^{\mathsf{T}}K\mathbf{q}$。$K$ 正定 $\iff$ 任何非零位移都储存正的能量 $\iff$ 系统不会自己飞走。这是李雅普诺夫稳定性理论的起点。</li>
+  <li><strong>代价</strong>：优化里的二次代价 $\frac12\mathbf{x}^{\mathsf{T}}H\mathbf{x}+\mathbf{b}^{\mathsf{T}}\mathbf{x}$。$H$ 正定 $\iff$ 这个碗是"向上开口"的 $\iff$ 唯一的极小点存在。第 11 单元最小二乘的正规方程 $A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$ 里，$A^{\mathsf{T}}A$ 永远半正定，列满秩时正定。</li>
+  <li><strong>不确定度</strong>：误差协方差 $\Sigma$ 正定 $\iff$ 每个方向都有有限的不确定度（没有"完全不知道"的方向）。$\Sigma$ 的半正定（有零特征值）意味着存在一个方向上"完全没有误差"——这通常说明你的模型把某个量的自由度消掉了。</li>
+</ul>
+
+<p>于是"判断 $A$ 是否正定"这个抽象问题，在工程里读作："这个弹簧系统稳定吗"、"这个优化问题有唯一解吗"、"这份融合结果可信吗"。<strong>三个问题，一条主子式判据。</strong></p>
+
+<h2 id="s8"><span class="num">8</span>SVD：连"坏矩阵"也有好骨架</h2>
+
+<p>第 4 节的对角化有两个苛刻的前提：矩阵得是方阵，而且得有 $n$ 个线性无关的特征向量。现实里的矩阵经常两条都不满足：传感器数据矩阵是 $2000\times 6$ 的，标定矩阵可能亏损，噪声让它更亏损。</p>
+
+<p>奇异值分解（singular value decomposition, SVD）说：<strong>这些都不要紧。</strong>任何矩阵，不管形状、不管能不能对角化，都能写成三个"好矩阵"的乘积。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 奇异值分解 <em>SVD</em></div>
+  <p>设 $A$ 是 $m\times n$ 实矩阵，$r=\operatorname{rank}A$。则存在正交矩阵 $U$（$m\times m$）、$V$（$n\times n$）与"对角"矩阵 $\Sigma$（$m\times n$，只有前 $r$ 个对角元非零），使</p>
+  <script type="text/x-tex" data-display="1">A=U\Sigma V^{\mathsf{T}}=\sum_{i=1}^{r}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\mathsf{T}},
+  \qquad \sigma_1\ge\sigma_2\ge\cdots\ge\sigma_r&gt;0.</script>
+  <p>$\sigma_i$ 称为<strong>奇异值</strong>，$\mathbf{u}_i$ 称为左奇异向量，$\mathbf{v}_i$ 称为右奇异向量。</p>
+</div>
+
+<div class="theorem">
+  <div class="head">定理 · SVD 的构造（也是证明） <em>CONSTRUCTION</em></div>
+  <p>按下列四步构造，每一步都可直接验证。</p>
+  <div class="proof">
+    <p><strong>第一步：$A^{\mathsf{T}}A$ 对称半正定。</strong>对称显然（$(A^{\mathsf{T}}A)^{\mathsf{T}}=A^{\mathsf{T}}A$）。半正定因为</p>
+    <script type="text/x-tex" data-display="1">\mathbf{x}^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{x}=\|A\mathbf{x}\|^2\ge0.</script>
+    <p>由谱定理，存在正交 $V$ 使 $A^{\mathsf{T}}A=V\Lambda V^{\mathsf{T}}$，其中 $\lambda_1\ge\cdots\ge\lambda_n\ge0$。令 $\sigma_i=\sqrt{\lambda_i}$。</p>
+    <p><strong>第二步：定义 $\mathbf{u}_i=A\mathbf{v}_i/\sigma_i$（对 $\sigma_i&gt;0$）。</strong>它的长度是</p>
+    <script type="text/x-tex" data-display="1">\|\mathbf{u}_i\|^2=\frac{\mathbf{v}_i^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{v}_i}{\sigma_i^2}
+    =\frac{\lambda_i}{\lambda_i}=1.</script>
+    <p>正交性：对 $i\ne j$，$\langle\mathbf{u}_i,\mathbf{u}_j\rangle=\dfrac{\mathbf{v}_i^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{v}_j}{\sigma_i\sigma_j}=\dfrac{\lambda_j\langle\mathbf{v}_i,\mathbf{v}_j\rangle}{\sigma_i\sigma_j}=0$。所以 $\{\mathbf{u}_i\}$ 是一组标准正交集。</p>
+    <p><strong>第三步：验证 $A\mathbf{v}_i=\sigma_i\mathbf{u}_i$。</strong>对 $\sigma_i&gt;0$ 这是定义；对 $\sigma_i=0$，有 $\|A\mathbf{v}_i\|^2=\mathbf{v}_i^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{v}_i=0$，故 $A\mathbf{v}_i=\mathbf{0}=\sigma_i\mathbf{u}_i$（此时 $\mathbf{u}_i$ 任取，只要与已选的正交）。把未用到的 $\mathbf{u}$ 补全成 $\mathbb{R}^m$ 的标准正交基，$U$ 就正交。</p>
+    <p><strong>第四步：写成矩阵。</strong>$AV=U\Sigma$ 逐列成立，右乘 $V^{\mathsf{T}}$（$V$ 正交，$VV^{\mathsf{T}}=I$）得 $A=U\Sigma V^{\mathsf{T}}$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个构造给出了 SVD 与特征值之间最根本的关系：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sigma_i^2=\lambda_i(A^{\mathsf{T}}A)=\lambda_i(AA^{\mathsf{T}}).</script>
+<span class="tag">(35)</span>
+</div>
+
+<p>第二个等号值得说一句：$A^{\mathsf{T}}A$ 与 $AA^{\mathsf{T}}$ 形状不同（$n\times n$ 与 $m\times m$），但它们的<strong>非零特征值完全一样</strong>。所以奇异值的个数恰好是秩 $r$，剩下的都是零。这也解释了为什么 SVD 能"自动告诉你秩是多少"：数一数有几个非零 $\sigma$。</p>
+
+<h3>几何：旋转 → 伸缩 → 旋转</h3>
+
+<p>因为 $U,V$ 正交（保长度、保角度），$\Sigma$ 只是沿坐标轴缩放，所以 $A=U\Sigma V^{\mathsf{T}}$ 的几何含义是：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>任何线性映射 = 旋转 · 沿轴伸缩 · 旋转</div>
+  <p>先把输入转一下（$V^{\mathsf{T}}$），再把每个坐标轴按 $\sigma_i$ 单独拉长或压短（$\Sigma$），最后再转一下送到输出空间（$U$）。</p>
+  <p>注意这里<strong>没有"错切"</strong>。任何看起来"又转又扭"的矩阵，都能被拆成这三步；而"扭"这件事，只是因为你没有站在 $V$ 的坐标系里看它。</p>
+</div>
+
+<div class="cards">
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.4,3.4], "y":[-3.4,3.4], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"indigo", "width":2},
+    {"arrow":[0,0,0.7071,0.7071], "color":"crimson", "width":2},
+    {"text":[0,-3.05,"① 单位圆 + 方向 v₁"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p>输入：所有长度 $1$ 的向量，加上一个标记方向 $\mathbf{v}_1$（$45^\circ$）。</p>
+  </div>
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.4,3.4], "y":[-3.4,3.4], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["cos(t)","sin(t)",0,6.2832], "color":"indigo", "width":2},
+    {"seg":[[-3.2,0],[3.2,0]], "color":"muted", "dash":1, "width":1},
+    {"seg":[[0,-3.2],[0,3.2]], "color":"muted", "dash":1, "width":1},
+    {"arrow":[0,0,1,0], "color":"crimson", "width":2},
+    {"text":[0,-3.05,"② Vᵀ：圆不变，方向转到轴上"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p>正交矩阵保长度，所以圆还是圆；但 $\mathbf{v}_1$ 被转到 $x$ 轴上，成为"第一个坐标轴"。</p>
+  </div>
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.4,3.4], "y":[-3.4,3.4], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["3*cos(t)","sin(t)",0,6.2832], "color":"teal", "width":2.2},
+    {"arrow":[0,0,3,0], "color":"crimson", "width":2.4},
+    {"arrow":[0,0,0,1], "color":"gold", "width":2.4},
+    {"text":[0,-3.05,"③ Σ：3 倍 / 1 倍"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p>沿两条轴各自缩放，圆变成轴对齐的椭圆：半轴 $\sigma_1=3$、$\sigma_2=1$。</p>
+  </div>
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3.4,3.4], "y":[-3.4,3.4], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["2.598*cos(t)-0.5*sin(t)","1.5*cos(t)+0.866*sin(t)",0,6.2832], "color":"gold", "width":2.2},
+    {"arrow":[0,0,2.598,1.5], "color":"crimson", "width":2.4},
+    {"text":[0,-3.05,"④ U：转到最终姿态"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p>再转 $30^\circ$（正交变换），椭圆到了最终位置。这就是 $A$ 对单位圆的全部作用。</p>
+  </div>
+</div>
+
+<p>四格连起来读：<strong>任何矩阵对单位圆的作用，都是一个椭圆</strong>；椭圆的半轴长就是奇异值，方向由 $U$ 决定，而输入侧对应的方向由 $V$ 决定。第 2 节那张图是对称矩阵的特例：那时左右奇异基可以取同一组特征向量，椭圆半轴就是 $|\lambda_i|$。SVD 是它的推广，对<strong>任何</strong>矩阵成立。</p>
+
+<h3>例：一个 $2\times2$ 的完整账本</h3>
+
+<p>取 $A=\begin{bmatrix}1.4836 & -2.1907\\ 1.6730 & -0.4483\end{bmatrix}$（它就是先转 $45^\circ$、按 $3:1$ 拉伸、再转 $30^\circ$ 的结果）。直接算 $A^{\mathsf{T}}A$：</p>
+
+<pre><code>A^T A = [[5, -4],
+         [-4, 5]]</code></pre>
+
+<p>这个矩阵的迹是 $10$、行列式是 $25-16=9$，所以特征值是 $9$ 与 $1$，奇异值是 $\sigma_1=3$、$\sigma_2=1$。三个恒等式顺手验证：</p>
+
+<ul>
+  <li>$\sigma_1\sigma_2=3=|\det A|$：面积伸缩因子等于奇异值之积。</li>
+  <li>$\sigma_1^2+\sigma_2^2=10=\|A\|_F^2$（所有元素平方和：$2.20+4.80+2.80+0.20=10.0$）：Frobenius 范数的平方等于奇异值平方和。</li>
+  <li>$\lambda_i(A^{\mathsf{T}}A)=\sigma_i^2$：$9,1$ ✓。</li>
+</ul>
+
+<p>这三条不是巧合，它们分别对应"体积 = 各方向伸缩之积"、"范数 = 各方向伸缩的平方和"、"SVD 由 $A^{\mathsf{T}}A$ 的谱决定"。</p>
+
+<h3>低秩近似：丢掉小奇异值，只损失一点点</h3>
+
+<p>SVD 最值钱的用法不是分解，而是<strong>截断</strong>。把 SVD 定理里的展开式只留前 $k$ 项：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A_k=\sum_{i=1}^{k}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\mathsf{T}},
+\qquad
+\|A-A_k\|_F^2=\sigma_{k+1}^2+\cdots+\sigma_r^2.</script>
+<span class="tag">(36)</span>
+</div>
+
+<p>后一个等式是 <strong>Eckart–Young 定理</strong>：在所有秩不超过 $k$ 的矩阵里，$A_k$ 是 Frobenius 范数意义下<strong>最好</strong>的近似，误差正好是被丢掉的奇异值的平方和。也就是说，SVD 不只给你一个近似，它给你<strong>最优</strong>的那个近似，并且告诉你误差是多少。</p>
+
+<p>看一个具体的例子。取 $M=\begin{bmatrix}1 & 2 & 3\\ 4 & 5 & 6\\ 7 & 8 & 9\end{bmatrix}$，它的奇异值是</p>
+
+<pre><code>sigma = [16.8481, 1.0684, 0.0000]</code></pre>
+
+<p>第三个是零（数值上是 $10^{-16}$ 量级），因为三行成等差数列，秩为 $2$。丢掉 $\sigma_2$ 只留 $\sigma_1$，得到的秩 1 近似相对误差是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\|M-M_1\|_F}{\|M\|_F}=\frac{\sigma_2}{\sqrt{\sigma_1^2+\sigma_2^2}}
+=\frac{1.0684}{16.88}=6.3\%.</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>$3\times3$ 矩阵有 $9$ 个数字，而秩 1 近似只有 $5$ 个自由参数（$\mathbf{u}$ 三个、$\mathbf{v}$ 三个、$\sigma$ 一个，再扣掉两处归一化的自由度）——压掉近一半，只丢 $6.3\%$ 的 Frobenius 能量。这就是图像压缩、PCA 降维、推荐系统、潜语义分析的共同原理：<strong>真实数据矩阵的奇异值谱通常衰减得极快，前几个 $\sigma$ 抓住几乎全部结构，后面几百个只装噪声。</strong></p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：任何矩阵都有一个"最好的骨架"</div>
+  <p>对角化是奢侈的：要求方阵、要求特征向量够用、要求 $P$ 可逆。SVD 把这些要求全部去掉——$2000\times6$ 的数据矩阵有 SVD，秩亏损的矩阵有 SVD，满是噪声的矩阵也有 SVD。而它给出的东西比对角化更强：<strong>两边的基都是正交的</strong>，所以伸缩是"干干净净"的，没有任何方向的互相污染。</p>
+  <p>更美的是那个截断定理。它说的不是"你可以近似"，而是"<strong>在所有同秩的近似里，这是最好的一个</strong>"。数学很少给出这么干脆的答案：一个算法、一个误差公式、一个最优性保证，三件事同时到位。</p>
+  <p>而这一切的来源，只是把第 7 单元的一句话反过来用：<strong>四个基本子空间。</strong>$V$ 的前 $r$ 列张成行空间，后 $n-r$ 列张成零空间；$U$ 的前 $r$ 列张成列空间，后 $m-r$ 列张成左零空间。SVD 不只是"一个分解"，它是把四个子空间同时算出来的<strong>唯一</strong>分解。你在第 7 单元画过的那张四个子空间的图，它的正交性在这里得到了最终解释。</p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>矩阵指数：时间进入线性代数</h2>
+
+<p>到这里为止，特征值还只是"某个矩阵的性质"。现在让它动起来：$\dot{\mathbf{x}}=A\mathbf{x}$。这是全站最重要的一条方程，因为所有线性系统——电路、悬架、电机、横摆、控制器——都能写成它。</p>
+
+<h3>从标量到矩阵，只差一个级数</h3>
+
+<p>标量方程 $\dot x=ax$ 的解是 $x(t)=e^{at}x_0$。矩阵版本照抄：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">e^{At}:=I+At+\frac{(At)^2}{2!}+\frac{(At)^3}{3!}+\cdots
+=\sum_{k=0}^{\infty}\frac{A^kt^k}{k!}.</script>
+<span class="tag">(38)</span>
+</div>
+
+<p>这个级数对任何矩阵、任何 $t$ 都绝对收敛（因为 $\|A^k\|\le\|A\|^k$，而标量级数 $\sum\|A\|^k|t|^k/k!$ 收敛）。逐项求导，$\frac{\mathrm{d}}{\mathrm{d}t}e^{At}=Ae^{At}=e^{At}A$，所以 $\mathbf{x}(t)=e^{At}\mathbf{x}_0$ 确实是解，而且由解的唯一性它是<strong>唯一</strong>的解。</p>
+
+<p>如果 $A$ 可对角化，这个级数就塌缩成一行：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">e^{At}=\sum_k\frac{(P\Lambda P^{-1})^kt^k}{k!}
+=P\Big(\sum_k\frac{\Lambda^kt^k}{k!}\Big)P^{-1}
+=P\,e^{\Lambda t}P^{-1},</script>
+<span class="tag">(39)</span>
+</div>
+
+<p>而 $e^{\Lambda t}=\operatorname{diag}(e^{\lambda_1t},\dots,e^{\lambda_nt})$。于是解就是式 (18) 的连续版本：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{x}(t)=e^{At}\mathbf{x}_0=\sum_{i=1}^{n}c_i\,e^{\lambda_it}\,\mathbf{v}_i.</script>
+<span class="tag">(40)</span>
+</div>
+
+<p><strong>一句话：解是一堆指数函数的加权和，指数就是特征值。</strong>系统的命运，从此只取决于 $\lambda_i$ 落在复平面的哪一半。</p>
+
+<h3>稳定性：只看实部的符号</h3>
+
+<table>
+  <thead><tr><th style="width:30%">特征值的位置</th><th style="width:26%">$e^{\lambda t}$ 的行为</th><th>系统的命运</th></tr></thead>
+  <tbody>
+    <tr><td>$\operatorname{Re}\lambda&lt;0$</td><td>指数衰减</td><td><strong>渐近稳定</strong>：扰动最终归零</td></tr>
+    <tr><td>$\operatorname{Re}\lambda&gt;0$</td><td>指数增长</td><td><strong>不稳定</strong>：微小扰动被放大</td></tr>
+    <tr><td>$\operatorname{Re}\lambda=0,\ \lambda=\pm i\omega$（单根）</td><td>等幅振荡</td><td><strong>临界</strong>：不消不长，靠初值维持</td></tr>
+    <tr><td>$\operatorname{Re}\lambda=0$（重根）</td><td>$t^ke^{i\omega t}$，多项式增长</td><td><strong>不稳定</strong>（弱发散）</td></tr>
+  </tbody>
+</table>
+
+<p>最后一行是个容易被忽略的细节：$\lambda=0$ 是二重根时，$e^{At}$ 里会出现 $I+At$ 这样的项，解按 $t$ 线性增长。所以"实部为零"并不自动等于"稳定"，还要看是否为重根。<strong>工程上更实用的说法是：只要实部接近零，你就已经在悬崖边上了</strong>——模型误差、未建模的动态、温度漂移，随便哪个都能把它推到右边。</p>
+
+<h3>二阶系统：从两个数读出固有频率与阻尼比</h3>
+
+<p>这是控制与振动里最常用的一张换算表。二阶系统 $\ddot y+2\zeta\omega_n\dot y+\omega_n^2y=0$ 的特征方程是 $\lambda^2+2\zeta\omega_n\lambda+\omega_n^2=0$，两根为</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda_{1,2}=-\zeta\omega_n\pm i\,\omega_n\sqrt{1-\zeta^2}.</script>
+<span class="tag">(41)</span>
+</div>
+
+<p>反过来，从一个 $2\times2$ 的 $A$ 直接读出这两个参数（对照式 (10)）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_n=\sqrt{\det A},\qquad
+\zeta=\frac{-\operatorname{tr}A}{2\sqrt{\det A}}
+=\frac{-\operatorname{Re}\lambda}{|\lambda|}.</script>
+<span class="tag">(42)</span>
+</div>
+
+<p>于是四种情形有了名字：$\zeta&gt;1$ 过阻尼（两个负实根，单调回来）、$\zeta=1$ 临界阻尼（重根，最快不振荡）、$0&lt;\zeta&lt;1$ 欠阻尼（共轭复根，振荡衰减）、$\zeta=0$ 无阻尼（纯虚，等幅）。$\zeta&lt;0$ 就是负阻尼——系统从环境里"吸"能量，振幅越来越大。</p>
+
+<p>用在车上：20 m/s 时那台车的 $\operatorname{tr}A=-9.944$、$\det A=14.736$，所以 $\omega_n=3.839\ \text{rad/s}$、$\zeta=1.295$。$\zeta&gt;1$ 说明它是<strong>过阻尼</strong>的：车尾不会来回摆，而是单调地收敛回直线。这符合直觉——民用车的横摆响应通常被调得偏迟钝。而把速度升到 40 m/s，$\det A=-3.516$ 变负，$\omega_n$ 失去意义（那是鞍点，不是振荡），系统已经不稳定了。</p>
+
+<h3>相图：三种命运，三张画</h3>
+
+<p>把 $(x_1,x_2)$ 当成平面上的点，$\dot{\mathbf{x}}=A\mathbf{x}$ 给每一点指定一个速度，于是整个平面成了一张"流场图"。轨道的形状由特征值决定，只有三种基本形态（加它们的边界情形）：</p>
+
+<div class="cards">
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3], "y":[-3,3], "w":310, "h":290, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["1.9*exp(-t)","2.4*exp(-2*t)",0,4], "color":"indigo", "width":1.8},
+    {"param":["-1.9*exp(-t)","2.4*exp(-2*t)",0,4], "color":"indigo", "width":1.8},
+    {"param":["1.9*exp(-t)","-2.4*exp(-2*t)",0,4], "color":"indigo", "width":1.8},
+    {"param":["-1.9*exp(-t)","-2.4*exp(-2*t)",0,4], "color":"indigo", "width":1.8},
+    {"arrow":[0,0,1.9,0], "color":"crimson", "width":1.8},
+    {"arrow":[0,0,0,1.9], "color":"gold", "width":1.8},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4},
+    {"text":[0,-2.8,"稳定结点：λ = −1, −2"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p><strong>稳定结点</strong>：两个负实根。所有轨道都进原点，快的方向（$-2$）先收，慢的方向（$-1$）拖在后面。</p>
+  </div>
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3], "y":[-3,3], "w":310, "h":290, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["0.45*exp(t)","2.2*exp(-t)",-1.6,1.6], "color":"indigo", "width":1.8},
+    {"param":["-0.45*exp(t)","-2.2*exp(-t)",-1.6,1.6], "color":"indigo", "width":1.8},
+    {"param":["1.1*exp(t)","-1.4*exp(-t)",-1.6,1.6], "color":"teal", "width":1.8},
+    {"param":["-1.1*exp(t)","1.4*exp(-t)",-1.6,1.6], "color":"teal", "width":1.8},
+    {"arrow":[-2.9,0,2.9,0], "color":"crimson", "width":1.6},
+    {"arrow":[0,-2.9,0,2.9], "color":"gold", "width":1.6},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4},
+    {"text":[0,-2.8,"鞍点：λ = +1, −1"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p><strong>鞍点</strong>：一正一负。多数轨道先被吸过来，再沿不稳定方向（红）甩出去。$\det A&lt;0$ 就是它。</p>
+  </div>
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3], "y":[-3,3], "w":310, "h":290, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["1.9*exp(-0.3*t)*cos(2*t)","1.9*exp(-0.3*t)*sin(2*t)",0,9], "color":"indigo", "width":1.8},
+    {"param":["1.3*exp(-0.3*t)*cos(2*t+1.6)","1.3*exp(-0.3*t)*sin(2*t+1.6)",0,9], "color":"teal", "width":1.8},
+    {"param":["0.75*exp(-0.3*t)*cos(2*t+3.1)","0.75*exp(-0.3*t)*sin(2*t+3.1)",0,9], "color":"gold", "width":1.8},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4},
+    {"text":[0,-2.8,"稳定焦点：λ = −0.3 ± 2i"], "color":"muted", "size":10.5}
+  ]
+}
+</script></div>
+    <p><strong>稳定焦点</strong>：共轭复根。轨道是向内旋的螺旋；虚部决定转多快，实部决定缩多快。</p>
+  </div>
+</div>
+
+<p>三张图放在一起看，会发现一个统一的读法：<strong>特征值就是"沿哪些方向、以多快的速度进/出原点"。</strong>负实部 = 进，正实部 = 出，虚部 = 绕着转。第 2 节说的"特征方向是最简单的方向"，在相图上就是那两条过原点的不变直线：轨道一旦落在上面，就永远不离开。</p>
+
+<h3>离散系统：把左半平面换成单位圆</h3>
+
+<p>控制器是采样运行的，所以真正跑在 ECU 里的是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{x}_{k+1}=A_d\,\mathbf{x}_k
+\quad\implies\quad
+\mathbf{x}_k=A_d^k\mathbf{x}_0.</script>
+<span class="tag">(43)</span>
+</div>
+
+<p>由式 (18)，稳定性判据从"实部为负"变成"<strong>模小于 $1$</strong>"：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{离散系统稳定}\iff |\lambda_i(A_d)|<1\ \text{对一切 }i
+\iff \text{全部特征值落在单位圆内}.</script>
+<span class="tag">(44)</span>
+</div>
+
+<p>两者是同一件事的两种坐标：以周期 $T$ 采样连续系统，$A_d=e^{AT}$，特征值按 $\lambda_d=e^{\lambda_cT}$ 映射。这个映射把左半平面<strong>卷</strong>进单位圆：$\operatorname{Re}\lambda_c&lt;0$ 对应 $|\lambda_d|&lt;1$；虚轴对应单位圆周；右半平面对应圆外。虚轴上的 $\pm i\omega$ 映射到圆周上 $e^{\pm i\omega T}$ 的两点，所以"连续时间的等幅振荡"变成"离散时间的等幅振荡"。</p>
+
+<p>用那台车验算：$T=10\ \text{ms}$，$\lambda_c=-8.132$ 与 $-1.812$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda_d=e^{-0.08132}=0.9219,\qquad e^{-0.01812}=0.9820.</script>
+<span class="tag">(45)</span>
+</div>
+
+<p>两个都在单位圆内，离散系统稳定 ✓。注意它们<strong>非常靠近</strong>圆边界（$0.982$ 离 $1$ 只有 $0.018$）。这不是巧合：慢模态的衰减时间常数是 $1/1.812=0.55\ \text{s}$，相对于 $10\ \text{ms}$ 的采样周期非常慢，所以它的离散特征值几乎贴在圆上。<strong>采样越快，离散特征值越挤在 $1$ 附近，数值上越难分辨"稳定"与"临界"</strong>——这是实车上做稳定性判断时的一个真实困难。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">↻</span>回到 u04：为什么雅可比矩阵的特征值能判定稳定性</div>
+  <p>第 4 单元讲线性化时说：$f(x)\approx f(x_0)+f'(x_0)(x-x_0)$。对多维系统，$f'(x_0)$ 就是雅可比矩阵 $J$，线性化后是 $\dot{\mathbf{x}}=J\mathbf{x}$。</p>
+  <p>于是 u04 那句"$f'&lt;0$ 则稳定"在这里升级成"$J$ 的所有特征值实部为负则稳定"。这不是类比，是同一条定理的高维版本。而且它是<strong>严格</strong>的：只要没有特征值落在虚轴上（双曲平衡点），非线性系统在平衡点附近的稳定性与线性化完全一致。工程上"在平衡点附近做小扰动分析"之所以可靠，根子在这里。</p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>稳定性分析的三条纪律</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>不要只看一个特征值。</strong>"主特征值决定响应快慢"是对的，但"稳定"要求<strong>全部</strong>特征值实部为负。一个 $+0.01$ 的实部足以让系统在几秒后失稳，而另外五个 $-100$ 的实部完全救不了它。</li>
+    <li><strong>不要相信"恰好等于零"。</strong>$\operatorname{Re}\lambda=0$ 的结论对模型误差极度敏感。工程上要留裕度：相位裕度、增益裕度、阻尼比下限，本质都是"离虚轴远一点"。</li>
+    <li><strong>不要混淆连续与离散的判据。</strong>左半平面 $\leftrightarrow$ 单位圆内是一一对应的，但"$\operatorname{Re}\lambda&lt;-3$"与"$|\lambda_d|&lt;0.9$"的对应关系依赖采样周期 $T$。$T$ 一变，同一个连续系统的离散判据就变了。</li>
+  </ol>
+</div>
+
+<h2 id="s10"><span class="num">10</span>条件数：病态与丢失的有效数字</h2>
+
+<p>假设你要解 $A\mathbf{x}=\mathbf{b}$，而 $\mathbf{b}$ 是从传感器读来的，带一点误差 $\delta\mathbf{b}$。解会差多少？这个问题有一个漂亮的答案，而且答案里的那个量，可以直接从奇异值读出来。</p>
+
+<p>设 $\mathbf{x}+\delta\mathbf{x}$ 是扰动后方程的解：$A(\mathbf{x}+\delta\mathbf{x})=\mathbf{b}+\delta\mathbf{b}$。两式相减得 $A\,\delta\mathbf{x}=\delta\mathbf{b}$，即 $\delta\mathbf{x}=A^{-1}\delta\mathbf{b}$。取范数：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\|\delta\mathbf{x}\|\le\|A^{-1}\|\,\|\delta\mathbf{b}\|,
+\qquad
+\|\mathbf{b}\|=\|A\mathbf{x}\|\le\|A\|\,\|\mathbf{x}\|.</script>
+<span class="tag">(46)</span>
+</div>
+
+<p>把第二个式子代入第一个（用它把 $\|\delta\mathbf{b}\|$ 换成相对量），得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\|\delta\mathbf{x}\|}{\|\mathbf{x}\|}
+\;\le\;
+\underbrace{\|A\|\,\|A^{-1}\|}_{\kappa(A)}
+\;\frac{\|\delta\mathbf{b}\|}{\|\mathbf{b}\|}.</script>
+<span class="tag">(47)</span>
+</div>
+
+<div class="theorem">
+  <div class="head">定义 · 条件数 <em>CONDITION NUMBER</em></div>
+  <p>可逆矩阵 $A$ 的<strong>条件数</strong>定义为</p>
+  <script type="text/x-tex" data-display="1">\kappa(A)=\|A\|\,\|A^{-1}\|.</script>
+  <p>取 2-范数时，$\|A\|_2=\sigma_{\max}$、$\|A^{-1}\|_2=1/\sigma_{\min}$，于是</p>
+  <script type="text/x-tex" data-display="1">\kappa_2(A)=\frac{\sigma_{\max}}{\sigma_{\min}}.</script>
+  <p>$\kappa$ 是"相对输入误差被放大多少倍"的上界。<strong>$\kappa$ 越大，问题越病态</strong>（ill-conditioned）。约定：正交矩阵 $\kappa=1$（最完美），奇异矩阵 $\kappa=\infty$。</p>
+</div>
+
+<p>这个定义值得多看一眼：$\kappa$ 是<strong>最大伸缩与最小伸缩之比</strong>。一个矩阵如果在某个方向上放大 $1000$ 倍、在另一个方向上缩小 $1000$ 倍，它的 $\kappa$ 就是 $10^6$——它把输入误差里"沿最敏感方向的成分"放大到面目全非。这也解释了为什么 $\kappa$ 与特征值有关但不是同一回事：条件数看的是<strong>奇异值</strong>，对称正定时两者才一致。</p>
+
+<h3>一个 $2\times2$ 的现场演示</h3>
+
+<p>取 $P=\begin{bmatrix}1 & 1\\ 1 & 1.0001\end{bmatrix}$。它的两行几乎相同，所以几乎奇异。$\sigma_{\max}\approx2.0001$、$\sigma_{\min}\approx5\times10^{-5}$，$\kappa_2\approx4.0\times10^4$。</p>
+
+<p>现在解两个只差一点点的方程：</p>
+
+<pre><code>P x = (1, 1)        ->  x = (1, 0)
+P x = (1, 1.0001)    ->  x = (0, 1)</code></pre>
+
+<p>右边只动了第 2 个分量的第 4 位小数（相对变化 $7.1\times10^{-5}$），解却从 $(1,0)$ <strong>整个跳到</strong> $(0,1)$，相对变化 $141\%$。放大约两万倍——正好是 $\kappa/2$ 的量级（最坏方向上能跑满 $\kappa$）。</p>
+
+<p>这个例子不是人为构造的病态。任何"用两个几乎相同的方程去解两个未知数"的场景都长这样：多点标定的法方程、共线的三个传感器、时间上挨得太近的两次采样。</p>
+
+<h3>有效数字是怎么丢的</h3>
+
+<p>由式 (47)，若输入有 $s$ 位有效数字，则解大约只能保证 $s-\log_{10}\kappa$ 位：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{解的有效位数}\approx s-\log_{10}\kappa(A).</script>
+<span class="tag">(48)</span>
+</div>
+
+<p>双精度浮点约 $16$ 位十进制有效数字。$\kappa=4\times10^4$ 时 $\log_{10}\kappa=4.6$，解只剩约 $11$ 位——还够用。但 $\kappa=10^{12}$ 时只剩 $4$ 位，$\kappa=10^{16}$ 时<strong>一位都不剩</strong>。这就是为什么"用双精度算就没问题"是个危险的信念：问题本身可以把精度吃干。</p>
+
+<p>Hilbert 矩阵是这条规律的标准试验品，$H_{ij}=1/(i+j-1)$：</p>
+
+<table>
+  <thead><tr><th class="num">$n$</th><th class="num">$\kappa_2(H_n)$</th><th class="num">$\log_{10}\kappa$</th><th>双精度下剩余有效位数（约）</th></tr></thead>
+  <tbody>
+    <tr><td class="num">3</td><td class="num">$5.2\times10^2$</td><td class="num">2.7</td><td class="num">13</td></tr>
+    <tr><td class="num">4</td><td class="num">$1.55\times10^4$</td><td class="num">4.2</td><td class="num">12</td></tr>
+    <tr><td class="num">5</td><td class="num">$4.77\times10^5$</td><td class="num">5.7</td><td class="num">10</td></tr>
+    <tr><td class="num">6</td><td class="num">$1.50\times10^7$</td><td class="num">7.2</td><td class="num">9</td></tr>
+  </tbody>
+</table>
+
+<p>$n$ 只增加到 $6$，条件数就涨了五个数量级。<strong>这不是算法的问题，是问题本身的问题</strong>——换更聪明的解法也救不回来，只能换基、加正则化、或者多测几个点。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>"残差小"不等于"解准"</div>
+  <p>设 $\hat{\mathbf{x}}$ 是算出来的解，残差 $\mathbf{r}=\mathbf{b}-A\hat{\mathbf{x}}$。残差小只说明 $A\hat{\mathbf{x}}$ 接近 $\mathbf{b}$，而误差本身是 $\delta\mathbf{x}=A^{-1}\mathbf{r}$——被 $\|A^{-1}\|$ <strong>放大</strong>之后才落到解上。</p>
+  <p>用那个 $P$ 试一下：取 $\hat{\mathbf{x}}=(0.5,0.5)$，残差是 $(1-1,\,1-1.00005)=(0,-5\times10^{-5})$，看起来"几乎为零"；但真解是 $(1,0)$，误差是 $(0.5,-0.5)$，相对误差约 $71\%$。<strong>病态系统里，残差可以任意小，误差可以任意大。</strong>所以工程上报告结果，要么给条件数，要么给独立的验证数据，不能只给残差。</p>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>条件数可以被"人为"改善</div>
+  <p>$\kappa$ 依赖范数，也依赖<strong>单位</strong>。同一个方程组，把第一行乘以 $10^6$（相当于把某个方程的单位从 m 改成 µm），$\kappa$ 会变——因为 $\|A\|$ 与 $\|A^{-1}\|$ 的乘积对行缩放敏感。</p>
+  <p>这不是数学游戏：多点标定时，如果一列是温度（$0$–$100$）、另一列是压力（$10^5$ Pa），量纲差五个数量级，法方程的条件数就会被量纲污染。标准做法是<strong>先归一化每一列</strong>（减均值、除标准差），再解方程。这件事在 u11 最小二乘里会正式做一遍，叫<strong>特征缩放</strong>（feature scaling）。</p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>工程现场：把特征值装到车上</h2>
+
+<p>这一节把前面所有工具用在一辆具体的车上。你会看到：同一个 $\lambda$，在六个不同的问题里扮演六个角色，但读法始终是那三条——实部管稳定、虚部管振荡、模长管快慢。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一辆车的六份体检报告</div>
+
+  <p><strong>① 横摆稳定性：临界车速 114.6 km/h。</strong>二自由度车辆模型取状态 $\mathbf{x}=(v_y,r)$（侧向速度、横摆角速度），参数 $m=1500\ \text{kg}$、$I_z=2500\ \text{kg}\cdot\text{m}^2$、$a=1.2\ \text{m}$、$b=1.4\ \text{m}$、前轴侧偏刚度 $C_f=90\ \text{kN/rad}$、后轴 $C_r=60\ \text{kN/rad}$。在 $u=20\ \text{m/s}$ 时：</p>
+  <script type="text/x-tex" data-display="1">A=\begin{bmatrix}-\dfrac{C_f+C_r}{mu} & \dfrac{bC_r-aC_f}{mu}-u\\ \dfrac{bC_r-aC_f}{I_zu} & -\dfrac{a^2C_f+b^2C_r}{I_zu}\end{bmatrix}
+  =\begin{bmatrix}-5.000 & -20.800\\ -0.480 & -4.944\end{bmatrix}.</script>
+  <p>$\operatorname{tr}A=-9.944$、$\det A=14.736$，两个特征值 $-1.812$ 与 $-8.132$，实部全负，稳定。而稳定性在 $\det A=0$ 处翻转，解出</p>
+  <script type="text/x-tex" data-display="1">u_{cr}=\sqrt{\frac{(C_f+C_r)(a^2C_f+b^2C_r)-(aC_f-bC_r)^2}{m\,(aC_f-bC_r)}}=31.84\ \text{m/s}=114.6\ \text{km/h}.</script>
+  <p>超过这个速度，$\det A&lt;0$，出现一个正实根——车尾会单调地甩出去，反打才能救。分子里的 $aC_f-bC_r$ 是关键：<strong>它大于零（后轴相对偏软）才会失稳</strong>；若把 $C_r$ 提到 $90\ \text{kN/rad}$，这个量变成 $-18\ \text{kN}\cdot\text{m}$，$\det A$ 恒正，车在任何速度都稳定（不足转向）。这就是"过度转向 / 不足转向"在特征值语言里的定义。<em>一个符号，决定了一辆车是稳还是飘。</em></p>
+
+  <p><strong>② 悬架模态：避开路面激励。</strong>某车车身模态 $1.2\ \text{Hz}$、车轮跳振模态 $12\ \text{Hz}$。$20\ \text{m/s}$ 时它们对应的路面波长是 $20/1.2=16.7\ \text{m}$ 与 $20/12=1.67\ \text{m}$——长波激励激起车身，短波激励激起轮跳。设计要求车身模态阻尼比 $\ge0.25$（否则过坎后晃三四下才停），而轮跳频率要避开制动抖动带 $10$–$15\ \text{Hz}$。<strong>做法就是把 $\lambda$ 的位置挪开，而不是靠后期滤波。</strong>模态是系统的内禀性质（相似不变量），改它只能改结构或阻尼，改不了软件。</p>
+
+  <p><strong>③ 离散实现：单位圆。</strong>上面那台车在 $u=20\ \text{m/s}$ 的连续特征值是 $-8.132$ 与 $-1.812$。若控制器以 $10\ \text{ms}$ 采样，离散特征值是 $e^{-0.0813}=0.9219$ 与 $e^{-0.0181}=0.9820$，都在单位圆内。但 $0.9820$ 离 $1$ 只有 $0.018$——<strong>慢模态几乎贴在圆上</strong>。这意味着采样周期稍有变化、或者模型参数漂移 $2\%$，判断"稳定"与"临界"就会翻。所以实车上做稳定性监控时，不能只看"模是否小于 1"，还要看"离 1 有多远"（这叫稳定裕度）。</p>
+
+  <p><strong>④ 传感器融合：协方差矩阵就是一个正定矩阵。</strong>某融合算法输出的位置误差协方差是</p>
+  <script type="text/x-tex" data-display="1">C=\begin{bmatrix}4.0 & 0.7\\ 0.7 & 0.25\end{bmatrix}\ \text{m}^2
+  \quad\implies\quad
+  \lambda_1=4.13,\ \lambda_2=0.124.</script>
+  <p>特征值开根号得标准差 $2.03\ \text{m}$ 与 $0.35\ \text{m}$，取 $2\sigma$ 得置信椭圆半轴 $4.06\ \text{m}$ 与 $0.70\ \text{m}$，长轴与 $x$ 轴夹角约 $10^\circ$。读法：<strong>这个定位结果在"沿 $x$ 略偏下"的方向上非常不确定（±4 m），在垂直方向上很确定（±0.7 m）。</strong>融合算法的调参、故障检测的阈值、自动驾驶的横向控制增益，全都应该按这个椭圆来定，而不是按"两个方向的方差"来定——因为椭圆是斜的，沿坐标轴切分会低估最坏方向的风险。</p>
+
+  <p><strong>⑤ PCA 降维：前三个特征值就是前三个"最重要的方向"。</strong>某 ADAS 特征向量是 $64$ 维（HOG 特征、雷达点云统计量、车辆状态量混在一起）。对训练集算协方差矩阵（$64\times64$，对称半正定），特征值谱往往衰减极快：前 $3$ 个特征值之和占总和的 $87\%$，前 $10$ 个占 $98\%$。于是把 $64$ 维投到前 $3$ 个特征向量上，数据量降 $95\%$，分类精度只掉 $1$ 个点。<strong>PCA 不是"随便降维"，它是"沿方差最大的方向保留信息"</strong>——而方差最大的方向，就是协方差矩阵最大特征值对应的特征向量。</p>
+
+  <p><strong>⑥ 标定矩阵的病态：为什么高精度 IMU 也会标出垃圾系数。</strong>用 $5$ 个温度点拟合 $4$ 次多项式，设计矩阵是 Vandermonde 矩阵，$\kappa$ 可达 $10^4$–$10^5$。若温度测量有 $0.1\%$ 的误差（$10^{-3}$ 相对），代进式 (48)，系数的相对误差可以到 $10^4\times10^{-3}=10$，即 $1000\%$。<strong>这不是"算法不收敛"，是问题本身在放大误差。</strong>解法不是换算法，而是：减少阶数、把温度归一化到 $[-1,1]$（降低 $\kappa$）、或者改用正交多项式基。</p>
+</div>
+
+<p>六份报告，一个共同点：<strong>没有一份是在"算矩阵"，每一份都在回答一个物理问题。</strong>而回答的方式都一样——把系统写成 $A$，求 $\lambda$，然后读符号、读虚部、读比值。这也是为什么特征值值得花一整单元：它不是线性代数的一个章节，它是<strong>所有线性系统的通用体检语言</strong>。</p>
+
+<h2 id="s12"><span class="num">12</span>LAB：扫描一辆车的稳定边界</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 用 numpy 找出一辆车的稳定边界</div>
+  <p>目标有三件事：① 用二自由度模型搭出 $A(u)$，扫描车速找出稳定/不稳定的分界；② 用它验证手算的特征值；③ 顺便用 SVD 做一次低秩近似，看误差怎么随秩变化。</p>
+  <p>先把模型写清楚。状态 $\mathbf{x}=(v_y,r)$，运动方程（$\delta$ 为前轮转角，这里令其为零，只看自由响应）：</p>
+  <script type="text/x-tex" data-display="1">\dot v_y=-\frac{C_f+C_r}{mu}v_y+\Big(\frac{bC_r-aC_f}{mu}-u\Big)r,\qquad
+  \dot r=\frac{bC_r-aC_f}{I_zu}v_y-\frac{a^2C_f+b^2C_r}{I_zu}r.</script>
+  <p>把它翻译成代码。注意 <code>M = a*Cf - b*Cr</code> 这个量出现三次，先算出来能少写很多字：</p>
+
+<pre><code>import numpy as np
+
+m, Iz, a, b = 1500.0, 2500.0, 1.2, 1.4        # kg, kg m^2, m, m
+Cf, Cr = 90000.0, 60000.0                     # N/rad front / rear cornering stiffness
+
+
+def yaw_matrix(u, Cf=Cf, Cr=Cr):
+    """2-DOF yaw model, state x = [v_y, r]"""
+    S = Cf + Cr
+    M = a * Cf - b * Cr
+    return np.array([[-(S) / (m * u),      -M / (m * u) - u],
+                     [-M / (Iz * u),       -(a * a * Cf + b * b * Cr) / (Iz * u)]])
+
+
+def report(u, Cf=Cf, Cr=Cr):
+    A = yaw_matrix(u, Cf, Cr)
+    ev = np.linalg.eigvals(A)
+    ev = ev[np.argsort(ev.real)]
+    ok = np.all(ev.real &lt; 0)
+    return A, ev, ok
+
+
+print("speed sweep  (Cf=90k, Cr=60k N/rad)")
+print(f"{'u':>6}{'km/h':>7}{'lam1':>12}{'lam2':>12}{'tr':>9}{'det':>9}  verdict")
+for u in [5, 10, 15, 20, 25, 30, 32, 35, 40, 45]:
+    A, ev, ok = report(u)
+    print(f"{u:6.1f}{u*3.6:7.1f}{ev[0]:12.4f}{ev[1]:12.4f}"
+          f"{np.trace(A):9.3f}{np.linalg.det(A):9.3f}  {'stable' if ok else 'UNSTABLE'}")
+
+A, ev, ok = report(20.0)
+print("\nA(20) =")
+print(A)
+print("tr = %.4f   det = %.4f" % (np.trace(A), np.linalg.det(A)))
+print("eig =", np.round(ev, 4))
+
+S = Cf + Cr
+M = a * Cf - b * Cr
+K = a * a * Cf + b * b * Cr
+ucr = np.sqrt((S * K - M * M) / (m * M)) if M > 0 else np.inf
+print("\ncritical speed u_cr = %.3f m/s = %.1f km/h  (det A = 0)" % (ucr, ucr * 3.6))
+
+print("\nstiffness sweep at u=30 m/s")
+print(f"{'Cr kN/rad':>10}{'det':>9}{'lam1':>20}{'lam2':>20}  verdict")
+for Crk in [50, 60, 70, 80, 90, 100]:
+    A, ev, ok = report(30.0, Cf, Crk * 1000.0)
+    z1, z2 = ev[0], ev[1]
+    print(f"{Crk:10d}{np.linalg.det(A):9.3f}"
+          f"{z1.real:11.3f}{z1.imag:+8.3f}j{z2.real:11.3f}{z2.imag:+8.3f}j  "
+          f"{'stable' if ok else 'UNSTABLE'}")
+
+Mx = np.arange(1.0, 10.0).reshape(3, 3)
+U, s, Vt = np.linalg.svd(Mx)
+print("\nsingular values:", np.round(s, 4))
+for k in (1, 2):
+    Mk = U[:, :k] @ np.diag(s[:k]) @ Vt[:k, :]
+    err = np.linalg.norm(Mx - Mk) / np.linalg.norm(Mx)
+    print("rank-%d relative error = %.4f" % (k, err))
+print("\nrank-1 approximation =")
+print(np.round(U[:, :1] @ np.diag(s[:1]) @ Vt[:1, :], 3))
+</code></pre>
+
+  <p><strong>预期输出</strong>（数值与你机器上的 BLAS 可能有最后一位的差异）：</p>
+
+<pre><code>speed sweep  (Cf=90k, Cr=60k N/rad)
+     u   km/h        lam1        lam2       tr      det  verdict
+   5.0   18.0    -23.8575    -15.9185  -39.776  379.776  stable
+  10.0   36.0    -13.2815     -6.6065  -19.888   87.744  stable
+  15.0   54.0     -9.8362     -3.4225  -13.259   33.664  stable
+  20.0   72.0     -8.1319     -1.8121   -9.944   14.736  stable
+  25.0   90.0     -7.1155     -0.8397   -7.955    5.975  stable
+  30.0  108.0     -6.4405     -0.1888   -6.629    1.216  stable
+  32.0  115.2     -6.2300      0.0150   -6.215   -0.094  UNSTABLE
+  35.0  126.0     -5.9597      0.2775   -5.682   -1.654  UNSTABLE
+  40.0  144.0     -5.5999      0.6279   -4.972   -3.516  UNSTABLE
+  45.0  162.0     -5.3204      0.9009   -4.420   -4.793  UNSTABLE
+
+A(20) =
+[[ -5.    -20.8  ]
+ [ -0.48   -4.944]]
+tr = -9.9440   det = 14.7360
+eig = [-8.1319 -1.8121]
+
+critical speed u_cr = 31.843 m/s = 114.6 km/h  (det A = 0)
+
+stiffness sweep at u=30 m/s
+ Cr kN/rad      det                lam1                lam2  verdict
+        50   -6.187     -7.026  +0.000j      0.881  +0.000j  UNSTABLE
+        60    1.216     -6.441  +0.000j     -0.189  +0.000j  stable
+        70    8.619     -5.564  +0.000j     -1.549  +0.000j  stable
+        80   16.021     -3.798  +1.263j     -3.798  -1.263j  stable
+        90   23.424     -4.040  +2.665j     -4.040  -2.665j  stable
+       100   30.827     -4.282  +3.535j     -4.282  -3.535j  stable
+
+singular values: [16.8481  1.0684  0.    ]
+rank-1 relative error = 0.0633
+rank-2 relative error = 0.0000
+
+rank-1 approximation =
+[[1.736 2.072 2.407]
+ [4.207 5.02  5.833]
+ [6.678 7.969 9.259]]
+</code></pre>
+
+  <p><strong>怎么读这三张表：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><strong>车速扫描：</strong>$u$ 从 $5$ 增到 $45\ \text{m/s}$，$\operatorname{tr}A$ 一直是负的（$-39.8\to-4.4$），但 $\det A$ 在 $30$ 与 $32$ 之间<strong>穿过零</strong>（$1.216\to-0.094$）。这就是分界：$\det A$ 变号意味着一个实特征值从负变正。$32\ \text{m/s}=115.2\ \text{km/h}$ 已经越界，与解析值 $114.6\ \text{km/h}$ 一致。</li>
+    <li><strong>手算验证：</strong>$u=20$ 时 $\operatorname{tr}A=-9.944$、$\det A=14.736$，判别式 $9.944^2-4(14.736)=98.88-58.94=39.94$，$\sqrt{39.94}=6.320$，于是 $\lambda=(-9.944\pm6.320)/2=-1.812$ 与 $-8.132$，与 <code>eig</code> 完全一致。</li>
+    <li><strong>刚度扫描：</strong>固定 $u=30\ \text{m/s}$，把后轴刚度从 $50$ 加到 $100\ \text{kN/rad}$，$\det A$ 从 $-6.19$ 升到 $30.8$，系统从"不稳定"（正实根 $0.881$）过临界点变成"稳定"。<strong>更有意思的是特征值的性质也变了</strong>：$C_r\le70$ 时两个实根（单调收敛），$C_r\ge80$ 时变成共轭复根（$C_r=80$ 时 $-3.798\pm1.263i$）——车从"过阻尼地慢慢回来"变成"欠阻尼地摆两下回来"。<em>同一个 $\det A&gt;0$，可以对应两种完全不同的驾驶感受。</em></li>
+    <li><strong>SVD 部分：</strong>$M$ 的三行是等差数列，秩为 $2$，第三个奇异值是 $0$（浮点上是 $10^{-16}$ 量级）。秩 1 近似的相对误差 $6.3\%$ 正好等于 $\sigma_2/\sqrt{\sigma_1^2+\sigma_2^2}=1.0684/16.88$，与式 (37) 对上。秩 2 近似误差为 $0$，因为原矩阵的秩就是 $2$。</li>
+  </ul>
+  <p><strong>自己动手改三个地方：</strong>① 把 $C_f$ 改成 $60000$、$C_r$ 改成 $90000$（前软后硬），看 $u_{cr}$ 是否消失——这就是从过度转向改成不足转向；② 把采样周期加进模型：$A_d=e^{AT}$，用级数 $\sum (AT)^k/k!$ 自己算（$k$ 取到 $20$ 项就足够），验证离散特征值也都在单位圆内；③ 把 $M$ 换成真实的图像小块（$8\times8$ 灰度块），看保留前 $k$ 个奇异值时图像怎么一块块变清楚。</p>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 求 $A=\begin{bmatrix}4 & 1\\ 2 & 3\end{bmatrix}$ 的特征值与对应的特征向量，并用迹与行列式验算。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>特征多项式：$\operatorname{tr}A=7$，$\det A=12-2=10$，所以 $\lambda^2-7\lambda+10=0$，两根 $\lambda=5,2$。</p>
+      <p>$\lambda=5$：解 $(A-5I)\mathbf{v}=\mathbf{0}$，即 $\begin{bmatrix}-1 & 1\\ 2 & -2\end{bmatrix}\mathbf{v}=\mathbf{0}$，得 $v_1=v_2$，取 $\mathbf{v}_1=(1,1)$。验证：$A(1,1)=(5,5)=5(1,1)$ ✓。</p>
+      <p>$\lambda=2$：解 $\begin{bmatrix}2 & 1\\ 2 & 1\end{bmatrix}\mathbf{v}=\mathbf{0}$，得 $2v_1+v_2=0$，取 $\mathbf{v}_2=(1,-2)$。验证：$A(1,-2)=(4-2,\,2-6)=(2,-4)=2(1,-2)$ ✓。</p>
+      <p>验算：$5+2=7=\operatorname{tr}A$ ✓，$5\times2=10=\det A$ ✓。两个特征向量线性无关，所以 $A$ 可对角化。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 把二次型 $f(x,y)=5x^2+4xy+5y^2$ 写成 $\mathbf{x}^{\mathsf{T}}A\mathbf{x}$，判断 $A$ 是否正定，并求 $f=1$ 这条曲线的两条半轴长度与方向。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>交叉项系数是 $2a_{12}=4$，所以 $a_{12}=2$：$A=\begin{bmatrix}5 & 2\\ 2 & 5\end{bmatrix}$。</p>
+      <p>正定：主子式 $5&gt;0$、$\det A=25-4=21&gt;0$，故正定（特征值 $7$ 与 $3$，都为正）。</p>
+      <p>特征向量：$\lambda=7$ 对应 $(1,1)/\sqrt2$，$\lambda=3$ 对应 $(1,-1)/\sqrt2$。半轴长 $1/\sqrt{\lambda}$：</p>
+      <script type="text/x-tex" data-display="1">\frac{1}{\sqrt7}=0.378\quad(\text{沿 }(1,1)),\qquad \frac{1}{\sqrt3}=0.577\quad(\text{沿 }(1,-1)).</script>
+      <p>$f=1$ 是椭圆，长轴沿 $(1,-1)$、短轴沿 $(1,1)$。注意<strong>长轴对应的特征值更小</strong>（$3&lt;7$）——这与会话里强调的反比关系一致。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 设 $B=P^{-1}AP$（$P$ 可逆）。证明 $A$ 与 $B$ 有相同的特征多项式，因而特征值、迹、行列式都相同；再说明它们的特征向量有什么关系。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>对任意 $\lambda$，</p>
+      <script type="text/x-tex" data-display="1">\det(B-\lambda I)=\det\big(P^{-1}AP-\lambda P^{-1}P\big)=\det\big(P^{-1}(A-\lambda I)P\big).</script>
+      <p>用 $\det(XY)=\det X\det Y$ 与 $\det(P^{-1})=1/\det P$：</p>
+      <script type="text/x-tex" data-display="1">\det\big(P^{-1}(A-\lambda I)P\big)=\det(P^{-1})\det(A-\lambda I)\det(P)=\det(A-\lambda I).</script>
+      <p>特征多项式相同，故特征值（含重数）相同。而迹与行列式分别是特征多项式的 $\lambda^{n-1}$ 系数与常数项，也就相同。</p>
+      <p>特征向量：若 $A\mathbf{v}=\lambda\mathbf{v}$，则 $B(P^{-1}\mathbf{v})=P^{-1}A\mathbf{v}=\lambda P^{-1}\mathbf{v}$。所以 $B$ 的特征向量是 $P^{-1}\mathbf{v}$——同一个几何方向在<strong>新坐标下的坐标</strong>。这也说明"特征方向属于映射，特征向量的具体数字属于坐标系"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 用第 1 题的对角化结果，求 $A^{10}$，其中 $A=\begin{bmatrix}4 & 1\\ 2 & 3\end{bmatrix}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>取 $P=\begin{bmatrix}1 & 1\\ 1 & -2\end{bmatrix}$（列是 $\mathbf{v}_1=(1,1)$、$\mathbf{v}_2=(1,-2)$），$\Lambda=\operatorname{diag}(5,2)$。$\det P=-2-1=-3$，故</p>
+      <script type="text/x-tex" data-display="1">P^{-1}=\frac{1}{-3}\begin{bmatrix}-2 & -1\\ -1 & 1\end{bmatrix}
+      =\begin{bmatrix}2/3 & 1/3\\ 1/3 & -1/3\end{bmatrix}.</script>
+      <p>由 $A^{10}=P\Lambda^{10}P^{-1}$，且 $5^{10}=9765625$、$2^{10}=1024$：</p>
+      <script type="text/x-tex" data-display="1">A^{10}=\begin{bmatrix}9765625 & 1024\\ 9765625 & -2048\end{bmatrix}
+      \begin{bmatrix}2/3 & 1/3\\ 1/3 & -1/3\end{bmatrix}
+      =\begin{bmatrix}6510758 & 3254867\\ 6509734 & 3255891\end{bmatrix}.</script>
+      <p>量级检查：$A^{10}$ 的四个元素都在 $6.5\times10^6$ 与 $3.25\times10^6$ 附近，与 $5^{10}$ 同量级，说明主特征值 $5$ 完全主导。更硬的证据是行列式：$\det(A^{10})=5^{10}\cdot2^{10}=10^{10}$，而四个元素的乘积量级是 $6.5\times10^6\times3.3\times10^6\approx2.1\times10^{13}$——相差两千倍，所以它已经<strong>几乎降秩为 $1$</strong>。幂运算会把矩阵"压"向主特征方向。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 判断下列三个系统的稳定性，并求出固有频率 $\omega_n$ 与阻尼比 $\zeta$（若为鞍点则说明理由）：
+    <br>（i）$\dot{\mathbf{x}}=\begin{bmatrix}0 & 1\\ -4 & -1\end{bmatrix}\mathbf{x}$；
+    <br>（ii）$\dot{\mathbf{x}}=\begin{bmatrix}1 & 2\\ 3 & 0\end{bmatrix}\mathbf{x}$；
+    <br>（iii）$\dot{\mathbf{x}}=\begin{bmatrix}-2 & 1\\ 1 & -2\end{bmatrix}\mathbf{x}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（i）</strong>$\operatorname{tr}=-1$、$\det=4$，$\lambda^2+\lambda+4=0$，$\lambda=-0.5\pm1.936i$。实部为负，<strong>稳定</strong>。$\omega_n=\sqrt4=2\ \text{rad/s}$，$\zeta=1/(2\times2)=0.25$，欠阻尼，振荡周期 $2\pi/1.936=3.24\ \text{s}$。</p>
+      <p><strong>（ii）</strong>$\operatorname{tr}=1$、$\det=0-6=-6&lt;0$，$\lambda^2-\lambda-6=0$，$\lambda=3,-2$。一正一负，<strong>鞍点，不稳定</strong>。$\det&lt;0$ 时 $\omega_n=\sqrt{\det}$ 没有意义（不是振荡），不要说"$\omega_n$ 是虚数所以不稳定"——正确的原因是存在正实特征值。</p>
+      <p><strong>（iii）</strong>$\operatorname{tr}=-4$、$\det=3$，$\lambda^2+4\lambda+3=0$，$\lambda=-1,-3$。两个负实根，<strong>稳定</strong>。$\omega_n=\sqrt3=1.732$，$\zeta=4/(2\sqrt3)=1.155&gt;1$，过阻尼，单调收敛、不过冲。</p>
+      <p>三个题分别对应第 3 节速判表的三种情形：稳定焦点、鞍点、稳定结点。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明：实对称矩阵的特征值全是实数。<em>提示：设 $A\mathbf{v}=\lambda\mathbf{v}$（$\mathbf{v}$ 可以是复向量），考虑标量 $\mathbf{v}^{\mathsf{H}}A\mathbf{v}$，证明它等于自己的共轭。</em>
+    <details><summary>提示与解答</summary><div class="body">
+      <p>设 $A$ 是 $n\times n$ 实对称矩阵，$A^{\mathsf{T}}=A$。在复数范围内，$A$ 的特征多项式（实系数，$n$ 次）必有 $n$ 个复根，所以存在 $\lambda\in\mathbb{C}$ 与非零 $\mathbf{v}\in\mathbb{C}^n$ 使 $A\mathbf{v}=\lambda\mathbf{v}$。记 $\mathbf{v}^{\mathsf{H}}=\overline{\mathbf{v}}^{\mathsf{T}}$。两边左乘 $\mathbf{v}^{\mathsf{H}}$：</p>
+      <script type="text/x-tex" data-display="1">\mathbf{v}^{\mathsf{H}}A\mathbf{v}=\lambda\,\mathbf{v}^{\mathsf{H}}\mathbf{v}.</script>
+      <p>右边里 $\mathbf{v}^{\mathsf{H}}\mathbf{v}=\sum|v_i|^2=\|\mathbf{v}\|^2$ 是正实数，所以只要证明左边的标量 $s=\mathbf{v}^{\mathsf{H}}A\mathbf{v}$ 是实数，就有 $\lambda=s/\|\mathbf{v}\|^2\in\mathbb{R}$。</p>
+      <p>标量的共轭转置等于它的共轭（因为转置不改变标量，共轭转置取 $1\times1$ 矩阵的共轭）。于是</p>
+      <script type="text/x-tex" data-display="1">\bar s=s^{\mathsf{H}}=(\mathbf{v}^{\mathsf{H}}A\mathbf{v})^{\mathsf{H}}
+      =\mathbf{v}^{\mathsf{H}}A^{\mathsf{H}}\mathbf{v}
+      =\mathbf{v}^{\mathsf{H}}A^{\mathsf{T}}\mathbf{v}
+      =\mathbf{v}^{\mathsf{H}}A\mathbf{v}=s,</script>
+      <p>第二步用了 $(XYZ)^{\mathsf{H}}=Z^{\mathsf{H}}Y^{\mathsf{H}}X^{\mathsf{H}}$，第三步用了 $A$ 实矩阵故 $A^{\mathsf{H}}=A^{\mathsf{T}}$，第四步用了对称性 $A^{\mathsf{T}}=A$。</p>
+      <p>$\bar s=s$ 说明 $s$ 是实数，故 $\lambda$ 是实数。$\square$</p>
+      <p><strong>为什么这个证明比 $2\times2$ 的判别式好：</strong>判别式法只对 $2\times2$ 有效，而且依赖具体展开；上面的论证对任意 $n$ 一步到位，只用了"对称"这一个条件。它的本质是：<strong>对称矩阵在复内积下是自伴的，而自伴算子的二次型取实值。</strong>同一句话在泛函分析里叫"自伴算子谱为实"，在量子力学里叫"可观测量是厄米的，所以测量值是实数"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 某融合算法输出的位置误差协方差是
+<script type="text/x-tex" data-display="1">C=\begin{bmatrix}1.0 & 0.6\\ 0.6 & 1.0\end{bmatrix}\ \text{m}^2,</script>
+    即两个坐标方向的方差都是 $1\ \text{m}^2$，相关系数 $0.6$。
+    <br>（1）求特征值与 $2\sigma$ 置信椭圆的半轴，并指出长轴方向。
+    <br>（2）取正交矩阵 $Q$ 的列为特征向量，验证 $Q^{\mathsf{T}}CQ=\Lambda$，并解释这个式子的工程含义。
+    <br>（3）规范要求"任意方向上的 $2\sigma$ 误差不超过 $2.5\ \text{m}$"。当前是否满足？若不满足，最小的改动是什么？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>$\operatorname{tr}C=2$、$\det C=1-0.36=0.64$，$\lambda^2-2\lambda+0.64=0$：</p>
+      <script type="text/x-tex" data-display="1">\lambda=\frac{2\pm\sqrt{4-2.56}}{2}=1\pm0.6=1.6,\ 0.4.</script>
+      <p>$2\sigma$ 半轴：$2\sqrt{1.6}=2.530\ \text{m}$、$2\sqrt{0.4}=1.265\ \text{m}$。长轴方向是 $\lambda=1.6$ 的特征向量：解 $(C-1.6I)\mathbf{v}=\mathbf{0}$，$\begin{bmatrix}-0.6 & 0.6\\ 0.6 & -0.6\end{bmatrix}\mathbf{v}=\mathbf{0}$，得 $\mathbf{v}=(1,1)/\sqrt2$，即与 $x$ 轴成 $45^\circ$。</p>
+      <p>直觉：两个方向方差相同、且正相关，说明误差"倾向于同时变大或同时变小"，所以<strong>沿 $45^\circ$ 的方向最不确定</strong>（两个分量叠加），沿 $135^\circ$ 的方向最确定（两个分量互相抵消）。</p>
+      <p><strong>（2）</strong>取 $Q=\frac{1}{\sqrt2}\begin{bmatrix}1 & 1\\ 1 & -1\end{bmatrix}$（列是 $(1,1)/\sqrt2$ 与 $(1,-1)/\sqrt2$），$Q^{\mathsf{T}}Q=I$。直接乘：</p>
+      <script type="text/x-tex" data-display="1">Q^{\mathsf{T}}CQ=\begin{bmatrix}1.6 & 0\\ 0 & 0.4\end{bmatrix}=\Lambda.</script>
+      <p>工程含义：在新坐标系（两条轴转到 $45^\circ$ 与 $135^\circ$）里，误差的协方差是<strong>对角</strong>的，即两个方向<strong>不相关</strong>。原来的 $0.6$ 不是"物理上的关联"，只是"你选了 $x,y$ 这组轴"造成的表观关联。换到特征基，不确定性被拆成两个独立的、互不污染的分量。这也是卡尔曼滤波里"协方差矩阵对角化"的实际用途：找到误差的主轴，才能分别处理。</p>
+      <p><strong>（3）</strong>要求"任意方向 $2\sigma\le2.5$"，等价于最大特征值满足 $2\sqrt{\lambda_{\max}}\le2.5$，即</p>
+      <script type="text/x-tex" data-display="1">\lambda_{\max}\le\left(\frac{2.5}{2}\right)^2=1.5625.</script>
+      <p>当前 $\lambda_{\max}=1.6$，$2\sqrt{1.6}=2.530\ \text{m}$，<strong>超出 $1.2\%$，不满足</strong>。</p>
+      <p>注意对 $C=\begin{bmatrix}1 & \rho\\ \rho & 1\end{bmatrix}$ 有 $\lambda_{\max}=1+\rho$，所以只需把相关系数从 $0.6$ 降到 $0.5625$（或把任一方向的方差降 $2.3\%$）。<strong>这个"刚好超一点"的结果说明：规范卡的是最大特征值，不是任何一个矩阵元素。</strong>如果只看 $C_{11}=1$、$C_{22}=1$，会误以为"每个方向 $\sigma=1$，$2\sigma=2&lt;2.5$，满足"——这正是把对角元当特征值的老错误，在工程里的直接代价。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$A=\begin{bmatrix}2 & 1\\ 1 & 2\end{bmatrix}$ 的特征值是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$2$ 和 $2$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$3$ 和 $1$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$2$ 和 $1$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$4$ 和 $0$</button>
+  <div class="fb">B 正确。$\operatorname{tr}A=4$、$\det A=3$，解 $\lambda^2-4\lambda+3=0$ 得 $3,1$。验证：$A(1,1)=(3,3)$，$A(1,-1)=(1,-1)$。A 是把<strong>对角元</strong>当成了特征值——这只对三角矩阵成立；D 是把迹与行列式当成了两个特征值。C 是把一个对角元和一个真特征值混在一起。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">某 $3\times3$ 实矩阵满足 $\operatorname{tr}A=6$、$\det A=4$。由此能确定它的特征值吗？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>能，一定是 $1,1,4$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>能，一定是 $1,2,3$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>不能：$\{1,1,4\}$ 与 $\{2,\,2+\sqrt2,\,2-\sqrt2\}$ 都满足这两个条件</button>
+  <button class="opt" data-k="D"><span class="key">D</span>不能，因为实矩阵的特征值可能是复数</button>
+  <div class="fb">C 正确。两个方程、三个未知数，解不唯一：$\{2,\,2+\sqrt2,\,2-\sqrt2\}$ 的和是 $6$、积是 $2\times(4-2)=4$。A 只是恰好满足条件的一组。D 的<strong>理由</strong>错了：实矩阵确实可能有复特征值，但那是"根可能是复数"，与"能否唯一确定"是两回事；即使限定三个都是实数，也依然不能确定。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">下列哪个条件与"$n\times n$ 矩阵 $A$ 可对角化"<b>等价</b>？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$A$ 有 $n$ 个互不相同的特征值</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$A$ 有 $n$ 个线性无关的特征向量</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$A$ 是实对称矩阵</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\det A\ne0$</button>
+  <div class="fb">B 是定义（第 4 节定理）。A 是<strong>充分不必要</strong>：有 $n$ 个不同特征值必有 $n$ 个无关特征向量，但反过来不成立——单位矩阵只有一个特征值，它已经是对角矩阵。C 也是充分不必要：对称矩阵一定可正交对角化，但可对角化的矩阵远多于对称矩阵（如 $\begin{bmatrix}4 & 1\\ 2 & 3\end{bmatrix}$）。D 与可对角化<strong>无关</strong>：$\begin{bmatrix}0 & 1\\ 1 & 0\end{bmatrix}$ 的 $\det=-1$ 可对角化，$\begin{bmatrix}1 & 1\\ 0 & 1\end{bmatrix}$ 的 $\det=1$ 却不可对角化。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:26%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>定义</td><td>$A\mathbf{v}=\lambda\mathbf{v}$，$\mathbf{v}\ne\mathbf{0}$；$(\lambda,\mathbf{v})$ 是"只伸缩不旋转"的方向与倍数</td></tr>
+    <tr><td>特征方程</td><td>$p(\lambda)=\det(A-\lambda I)=0$，$n$ 次，首项 $(-1)^n\lambda^n$，共 $n$ 个复根</td></tr>
+    <tr><td>迹与行列式</td><td>$\sum\lambda_i=\operatorname{tr}A$；$\prod\lambda_i=\det A$（常用作验算）</td></tr>
+    <tr><td>$2\times2$ 求根</td><td>$\lambda_{1,2}=\dfrac{\operatorname{tr}A\pm\sqrt{(\operatorname{tr}A)^2-4\det A}}{2}$</td></tr>
+    <tr><td>$2\times2$ 稳定判据</td><td>$\det&lt;0$ 鞍点；$\det&gt;0$ 且 $\operatorname{tr}&lt;0$ 稳定（$\operatorname{tr}^2&gt;4\det$ 结点 / $&lt;$ 焦点）；$\operatorname{tr}=0$ 中心</td></tr>
+    <tr><td>可对角化</td><td>$\iff$ 有 $n$ 个线性无关特征向量 $\iff$ 各特征值的几何重数 $=$ 代数重数；$A=P\Lambda P^{-1}$</td></tr>
+    <tr><td>幂运算</td><td>$A^k=P\Lambda^kP^{-1}$；$A^k\mathbf{x}_0=\sum c_i\lambda_i^k\mathbf{v}_i$，主特征值主导</td></tr>
+    <tr><td>相似</td><td>$B=P^{-1}AP$：同一映射的不同基；特征多项式、特征值、迹、行列式、秩都不变</td></tr>
+    <tr><td>复特征值 $a\pm bi$</td><td>$|\lambda|=\sqrt{a^2+b^2}$ 是每步伸缩，$b$ 是角速度；$e^{(a+bi)t}=e^{at}(\cos bt+i\sin bt)$</td></tr>
+    <tr><td>对称矩阵</td><td>特征值全实、特征向量正交；$A=Q\Lambda Q^{\mathsf{T}}=\sum\lambda_i\mathbf{q}_i\mathbf{q}_i^{\mathsf{T}}$（谱定理）</td></tr>
+    <tr><td>正定</td><td>$\mathbf{x}^{\mathsf{T}}A\mathbf{x}&gt;0$（$\mathbf{x}\ne\mathbf{0}$）$\iff$ 特征值全正 $\iff$ 顺序主子式全正</td></tr>
+    <tr><td>二次型几何</td><td>$\mathbf{x}^{\mathsf{T}}A\mathbf{x}=1$ 是椭球，轴方向 $=$ 特征向量，半轴 $=1/\sqrt{\lambda_i}$（<strong>越长对应越小</strong>）</td></tr>
+    <tr><td>SVD</td><td>$A=U\Sigma V^{\mathsf{T}}$；$\sigma_i^2=\lambda_i(A^{\mathsf{T}}A)$；$\prod_i\sigma_i=|\det A|$（方阵）；$\sum_i\sigma_i^2=\|A\|_F^2$</td></tr>
+    <tr><td>低秩近似</td><td>$A_k=\sum_{i\le k}\sigma_i\mathbf{u}_i\mathbf{v}_i^{\mathsf{T}}$ 最优；$\|A-A_k\|_F^2=\sigma_{k+1}^2+\cdots+\sigma_r^2$</td></tr>
+    <tr><td>矩阵指数</td><td>$\mathbf{x}(t)=e^{At}\mathbf{x}_0$；可对角化时 $e^{At}=Pe^{\Lambda t}P^{-1}$</td></tr>
+    <tr><td>稳定性</td><td>连续：全部 $\operatorname{Re}\lambda&lt;0$；离散：全部 $|\lambda|&lt;1$（单位圆内）</td></tr>
+    <tr><td>二阶读数</td><td>$\omega_n=\sqrt{\det A}$，$\zeta=\dfrac{-\operatorname{tr}A}{2\sqrt{\det A}}$（仅当 $\det&gt;0$）</td></tr>
+    <tr><td>条件数</td><td>$\kappa=\|A\|\|A^{-1}\|=\sigma_{\max}/\sigma_{\min}$；相对误差放大 $\le\kappa$ 倍；丢约 $\log_{10}\kappa$ 位有效数字</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>特征方向是矩阵唯一"只伸缩、不旋转"的方向。</strong>把向量拆到这些方向上，$A$ 就退化成一串乘法：$A^k\mathbf{x}=\sum c_i\lambda_i^k\mathbf{v}_i$。所有"复杂"都是坐标选错的错觉。</li>
+    <li><strong>稳定性只是"特征值落在哪"的问题。</strong>连续系统看左半平面，离散系统看单位圆；实部管消长，虚部管振荡，二阶系统还能从 $\operatorname{tr}$ 与 $\det$ 直接读出 $\omega_n$ 与 $\zeta$。</li>
+    <li><strong>算得出不等于算得准。</strong>条件数 $\kappa$ 告诉你答案值得信几位；病态问题换算法救不了，只能换基、加正则化、或者换一种问法。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元进入第二阶段：<strong>概率论——不确定性的语言</strong>。你会看到，特征值并没有离你而去，它换了一件衣服回来：一个随机向量的<strong>协方差矩阵就是对称正定矩阵</strong>，它的特征向量是"不确定性的主轴"，特征值是各主轴上的方差，而 $2\sigma$ 置信椭圆正是 $\mathbf{x}^{\mathsf{T}}C^{-1}\mathbf{x}=4$ 的等高线（马氏距离）。本单元第 7 节的椭球、第 6 节的谱定理、第 10 节的条件数，会在那里同时出场——因为"不确定性"这件事，几何上就是一个被拉歪的圆。</p>
+
+<script type="application/json" class="objectives">
+[
+  "由 $\\det(A-\\lambda I)=0$ 求特征值，并用迹与行列式校验",
+  "判断一个矩阵能否对角化，并用 $A=P\\Lambda P^{-1}$ 计算 $A^k$",
+  "由复特征值读出旋转与伸缩，并解释 $a\\pm bi$ 的几何含义",
+  "叙述谱定理，并用正交对角化把二次型化成标准形",
+  "用 SVD 解释任意线性映射 = 旋转 + 伸缩 + 旋转",
+  "由特征值实部判断连续系统的稳定性，由模长判断离散系统"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

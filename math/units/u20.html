@@ -1,0 +1,1315 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CAN 与实时系统的数学：调度、抖动与排队 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u20" data-root="../">
+
+<p class="kicker">专题 · 从数学到车 · 第 20 单元</p>
+<h1>CAN 与实时系统的数学：调度、抖动与排队</h1>
+<p class="lede">一辆车上有 60 条周期性报文，共用一对绞线。最紧急的那条周期 10 ms、截止期 10 ms、传输时间 0.24 ms。工程师想知道：<strong>最坏情况下，这一帧要等多久才能发出去？</strong>仿真答不了这个问题——它只给你一百个样本；而答案藏在一个等式里，等号两边出现同一个未知数。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">总线是一根共享的线：优先级从哪来</a></li>
+    <li><a href="#s2">一帧要占多长时间：位数、位填充与 $C$</a></li>
+    <li><a href="#s3">响应时间分析：一个自指的方程</a></li>
+    <li><a href="#s4">怎么解：从下往上迭代</a></li>
+    <li><a href="#s5">为什么一定收敛：单调性驯服自指</a></li>
+    <li><a href="#s6">利用率小于 1，为什么还不够</a></li>
+    <li><a href="#s7">速率单调与那个 $0.693$</a></li>
+    <li><a href="#s8">非抢占的代价：中优先级之死</a></li>
+    <li><a href="#s9">抖动与排队：平均与最坏之间</a></li>
+    <li><a href="#s10">离散数学的三次回望</a></li>
+    <li><a href="#s11">工程现场：一次总线预算评审</a></li>
+    <li><a href="#s12">LAB：用 Python 算 RTA</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 同一个问题的两种回答</div>
+  <p>你手上有一条 500 kbit/s 的动力 CAN，上面跑着 60 条周期报文。最紧急的那条是电机扭矩：周期 $10\ \text{ms}$，截止期 $10\ \text{ms}$，8 个字节，传输时间 $0.24\ \text{ms}$。</p>
+  <p><strong>问题：最坏情况下，这一帧从"该发"到"发完"，最长要多久？</strong></p>
+  <p><strong>回答一（仿真）</strong>：在台架上跑十分钟，用总线记录仪抓下每一帧的时间戳，取最大值——得到 $1.8\ \text{ms}$。这个数字有个问题：它只是<em>已经发生过的</em>最坏情况。相位关系每时每刻都在变，十分钟的轨迹只是所有可能轨迹里的一条。明天的软件版本、后天的温度、大后天的诊断请求，都可能让这个数字变成 $3\ \text{ms}$。而"最坏"这两个字，仿真在原理上给不了。</p>
+  <p><strong>回答二（上界）</strong>：把"所有可能的相位排布"一次性考虑进去，算出一个数：<strong>不管这些报文的释放时刻怎么错开，这一帧的响应时间都不超过它。</strong>这个数是被证明出来的，不是被观测到的。</p>
+  <p>剧透一下量级。本单元为了能手算，会用一条<em>只有六条报文</em>的 50 kbit/s 总线做演算（方法一字不改）。那条总线上最脆的一条，算出来是 <strong>8.87 ms 对 10 ms 的截止期</strong>——只剩 1.13 ms 余量，而那条总线的负载只有 50%。</p>
+  <p>本单元要做的，就是把这第二种回答写成一个可以逐行验算的等式——然后你会看到，这个等式里出现了一个让人不安的结构：<em>我们要算的未知数，出现在等号右边、而且就在那个被取整的分数里</em>。</p>
+</div>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这个单元只讲一件事</div>
+  <p><strong>"能不能在截止期前送到"不是一句经验判断，而是一个可以精确计算、可以证明、也可以构造反例的数学命题。</strong></p>
+  <p>它的核心是一个<strong>不动点方程</strong>：最坏响应时间 $R_i$ 取决于它在这段时间里被更高优先级的报文打断了多少次；而"这段时间"本身又是 $R_i$。自指看起来像是个死循环，但有一个性质能救我们——<strong>干扰随 $R_i$ 单调不减</strong>。从下往上一级一级爬，就必然停在最小的那个不动点上。这是"用单调性解决自指"的典范。</p>
+  <p>顺带，我们会把三个常见的工程直觉逐一敲碎：利用率小于 $1$ 并不保证可调度；优先级高不等于自己变快；非抢占的总线上，"低优先级"照样能拖垮高优先级。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>总线是一根共享的线：优先级从哪来</h2>
+
+<p>先看物理层，因为后面所有的数学都长在这几根线的性质上。</p>
+
+<p>CAN 总线是一对差分双绞线（CAN_H 与 CAN_L），两端各一个 $120\ \Omega$ 的终端电阻。所有 ECU 都并联在它上面，没有主从、没有时钟线、没有交换机。<strong>同一时刻，只能有一个节点在发送。</strong>如果有两个节点同时开始发送，必须有某种机制在几十纳秒内裁决出谁赢，而且不能丢掉任何一个比特——否则重传会让延迟翻倍，实时性就没了。</p>
+
+<h3>仲裁：用一根线做"线与"</h3>
+
+<p>CAN 用两个电平表示逻辑值：<strong>显性位（dominant，逻辑 0）</strong>和<strong>隐性位（recessive，逻辑 1）</strong>。关键在于，当多个节点同时驱动总线时，显性电平会"压过"隐性电平——这是物理层的线与（wired-AND）。一个节点发隐性、另一个发显性，总线读到的是显性。</p>
+
+<p>于是仲裁可以这样进行：每个要发送的节点一边发、一边监听总线。它发现"我发的是隐性，而总线上是显性"时，就知道有别人在发一个更小的比特，于是<strong>立刻退出仲裁，转为接收</strong>，下一轮再来。仲裁逐位进行，从帧起始位（SOF）之后的第一位 ID 开始。</p>
+
+<p>结论非常干脆：<strong>ID 越小的报文，优先级越高。</strong>因为 ID 是逐位比较的，第一个出现差异的位决定了胜负，而 0（显性）赢 1（隐性）。这也解释了为什么"发动机转速"通常拿 $0\text{x}0A0$ 这一带的 ID，而"车门状态"拿 $0\text{x}3C0$——不是按重要性随机排的，是按实时要求排的。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>仲裁不破坏数据</div>
+  <p>这一点值得停一下：仲裁不是"撞车后重发"，而是<strong>在发送的过程中就把输家挤出去</strong>，赢家完全感觉不到有人跟它抢。所以仲裁本身<em>不消耗时间</em>——它和正常发送一样长。实时性分析里不需要为"冲突"加一笔开销，这是 CAN 相对以太网（CSMA/CD，撞了要退避重发）最本质的优势。</p>
+  <p>代价是：优先级是<strong>固定</strong>的，由 ID 写死。你不能在运行时改变它（除非用软件远程帧之类的技巧，工程上基本不用）。所以"哪个报文更重要"这个决策，在 DBC 文件写下 ID 的那一刻就冻结了。</p>
+</div>
+
+<h3>两个决定了全部数学的性质</h3>
+
+<p>从上面的机制里，抽出两条对分析至关重要的性质：</p>
+
+<ol>
+  <li><strong>优先级是固定全序。</strong>60 条报文按 ID 排成一条线，谁在谁前面是确定的。第 2 单元里我们叫它"集合上的一个序"；这里它是一个<strong>全序</strong>（total order），因为 ID 互不相同。</li>
+  <li><strong>非抢占（non-preemptive）。</strong>一帧一旦开始发送，就必须把这一帧发完，哪怕此刻来了一个 ID 更小的报文。<em>更高优先级不能打断正在进行的传输，只能排队等它结束。</em></li>
+</ol>
+
+<p>第 1 条让"谁干扰谁"变成一个干净的集合运算：对报文 $i$，把比它优先级高的报文收进一个集合，比它低的收进另一个。第 2 条则是全单元戏剧性的来源——它意味着<strong>一条优先级最低的报文，也能让最高优先级的报文多等最多一整个帧的时间</strong>。这一点在第 8 节会展开。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 报文模型 <em>MESSAGE MODEL</em></div>
+  <p>一条周期性报文 $i$ 用三个数描述：</p>
+  <ul style="margin:.4rem 0">
+    <li>$C_i$：<strong>传输时间</strong>（transmission time），这一帧在总线上占用的时长，单位与下面一致（通常取 ms）；</li>
+    <li>$T_i$：<strong>周期</strong>（period），报文每隔 $T_i$ 就绪一次；</li>
+    <li>$D_i$：<strong>截止期</strong>（deadline），从"就绪"到"发完"允许的最大时长。</li>
+  </ul>
+  <p>记报文集合为 $M=\{1,2,\dots,n\}$，按优先级从高到低编号。对报文 $i$ 记</p>
+  <script type="text/x-tex" data-display="1">\mathrm{hp}(i)=\{j\in M:\ j \text{ 的优先级高于 } i\},\qquad \mathrm{lp}(i)=\{j\in M:\ j \text{ 的优先级低于 } i\}.</script>
+  <p>$i$ 的<strong>响应时间</strong>（response time）$R_i$ 是从就绪到发完的时长。称这组报文<strong>可调度</strong>（schedulable），若对所有 $i$ 都有 $R_i\le D_i$。</p>
+</div>
+
+<p>请注意最后一句话的形状：可调度是一个<strong>全称命题</strong> $\forall i,\ R_i\le D_i$。它的否定是 $\exists i,\ R_i&gt; D_i$——只要有一条报文超期，整组就不可调度。这个"一个反例就足够"的结构，是我们后面所有判定的逻辑骨架（第 1 单元讲过：反驳 $\forall$ 只需一个反例，反驳 $\exists$ 才需要检查全部）。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>$D_i$ 和 $T_i$ 是两个独立的数</div>
+  <p>新手最容易把它们混成一个。周期是<strong>设计</strong>（我多久发一次），截止期是<strong>需求</strong>（我多久之内必须到）。大多数报文 $D_i=T_i$，于是很多人以为它们永远相等。</p>
+  <p>但车上有大量 $D_i&lt; T_i$ 的真实例子：一条 20 ms 周期的碰撞信号，可能被要求"从产生到被 ADAS 收到，不超过 10 ms"——它每 20 ms 才发一次，但每一次都必须很快送到。还有网关转发：报文的周期由源 ECU 决定，转发预算却由下游功能决定。</p>
+  <p>本单元的工程现场里就有一条这样的报文（$T=20$、$D=10$），它也是整张表里唯一贴着截止期跑的。记住这句话：<strong>截止期来自需求，不来自周期。</strong></p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>一帧要占多长时间：位数、位填充与 $C$</h2>
+
+<p>响应时间分析里，$C_i$ 是一个已知常数。它从哪来？从帧的位数和波特率来。这一节把它算清，因为后面每个数字都要用到它，而且工程上最常见的低级错误就出在这里。</p>
+
+<h3>一帧有多少位</h3>
+
+<p>以标准帧（CAN 2.0A，11 位 ID）为例，一个数据帧由这些字段组成：</p>
+
+<table style="max-width:44rem">
+  <thead><tr><th style="width:34%">字段</th><th class="num" style="width:14%">位数</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td>帧起始 SOF</td><td class="num">1</td><td>一个显性位，用于硬同步</td></tr>
+    <tr><td>仲裁 field</td><td class="num">12</td><td>11 位 ID + 1 位 RTR</td></tr>
+    <tr><td>控制 field</td><td class="num">6</td><td>IDE + 保留位 r0 + 4 位 DLC</td></tr>
+    <tr><td>数据 field</td><td class="num">$8N$</td><td>$N$ 为字节数，$0\le N\le 8$</td></tr>
+    <tr><td>CRC field</td><td class="num">16</td><td>15 位 CRC 序列 + 1 位 CRC 界定符</td></tr>
+    <tr><td>ACK field</td><td class="num">2</td><td>ACK 槽 + ACK 界定符</td></tr>
+    <tr><td>帧结束 EOF</td><td class="num">7</td><td>7 个隐性位</td></tr>
+    <tr><td>帧间隔 IFS</td><td class="num">3</td><td>帧与帧之间的最小间隔</td></tr>
+    <tr style="font-weight:600"><td>合计</td><td class="num">$47+8N$</td><td>不含位填充</td></tr>
+  </tbody>
+</table>
+
+<p>把固定部分加起来：$1+12+6+16+2+7+3=47$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">L(N)=47+8N\quad\text{（位）},\qquad N=0,1,\dots,8.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>一个容易漏掉的细节：<strong>IFS 那 3 位不是帧的一部分，但它占着总线。</strong>下一帧必须等这 3 位过去才能开始。所以算 $C$ 的时候必须把它算进去，否则你会系统性地低估每一个 $C_i$，进而低估每一个 $R_i$。这类"少算 3 位"的错误在评审里非常常见，因为它不影响功能，只影响那个没人验算的上界。</p>
+
+<h3>位填充：那笔说不清的账</h3>
+
+<p>CAN 用位填充（bit stuffing）来保证接收方能从数据流里恢复时钟：发送方连续发出 5 个同极性的位之后，强制插入一个反极性的位。接收方看到 6 个同极性位就知道"这是填充"，把它丢掉。</p>
+
+<p>问题是：<strong>填充多少位，取决于数据的内容</strong>。全是 $0\text{xFF}$ 的载荷会连续产生长串的 1，填充位就多；数据随机时填充就少。所以要算 $C$ 的最坏值，得知道填充的上下界。</p>
+
+<p>可填充的区域是从 SOF 到 CRC 序列（不含 CRC 界定符、ACK、EOF、IFS），共 $34+8N$ 位。在这段里，最坏情况是每 5 位就插 1 位，于是填充位数的上界是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{填充位数}\le\left\lfloor\frac{34+8N-1}{4}\right\rfloor.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>对 $N=8$：$(34+64-1)/4=97/4$，下取整得 24 位。也就是说 111 位的数据帧，最坏要占 135 位——多出 22%。这个上界非常保守（需要精心构造的数据才能达到），工程上通常按实测的 $5\%$–$8\%$ 估。</p>
+
+<div class="theorem">
+  <div class="head">公式 · 一帧的传输时间 <em>FRAME TIME</em></div>
+  <p>设波特率为 $B$（bit/s），帧的数据长度为 $N$ 字节，位填充率记为 $\kappa$（典型 $0.05\le\kappa\le 0.08$，最坏情形用 (2) 式的上界），则</p>
+  <script type="text/x-tex" data-display="1">C=\frac{L(N)\,(1+\kappa)}{B}=\frac{(47+8N)(1+\kappa)}{B}.</script>
+  <p>若 $B$ 的单位是 bit/s，$C$ 的单位是秒；乘 $1000$ 得毫秒。</p>
+</div>
+
+<p>取 $\kappa=8\%$，把常用字节数算出来（单位 ms）：</p>
+
+<table>
+  <thead><tr><th class="num">$N$（字节）</th><th class="num">$L$（位）</th><th class="num">$L\times1.08$</th><th class="num">$C$ @ 50 kbit/s</th><th class="num">$C$ @ 125 kbit/s</th><th class="num">$C$ @ 500 kbit/s</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0</td><td class="num">47</td><td class="num">50.8</td><td class="num">1.02</td><td class="num">0.41</td><td class="num">0.102</td></tr>
+    <tr><td class="num">1</td><td class="num">55</td><td class="num">59.4</td><td class="num">1.19</td><td class="num">0.48</td><td class="num">0.119</td></tr>
+    <tr><td class="num">2</td><td class="num">63</td><td class="num">68.0</td><td class="num">1.36</td><td class="num">0.54</td><td class="num">0.136</td></tr>
+    <tr><td class="num">4</td><td class="num">79</td><td class="num">85.3</td><td class="num">1.71</td><td class="num">0.68</td><td class="num">0.171</td></tr>
+    <tr><td class="num">8</td><td class="num">111</td><td class="num">119.9</td><td class="num">2.40</td><td class="num">0.96</td><td class="num"><strong>0.240</strong></td></tr>
+  </tbody>
+</table>
+
+<p>看最后一行最后一列：$8$ 字节、$500\ \text{kbit/s}$、$0.240\ \text{ms}$。<strong>这就是开场那条"最紧急的报文"的 $C$。</strong>它不是随便给的数，是 $111$ 位加上约 $9$ 位填充，除以 $500\,000$ 得来的。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>一个可以直接用的心算</div>
+  <p>$500\ \text{kbit/s}$ 时，一位是 $2\ \mu\text{s}$。8 字节帧约 $120$ 位，所以约 $240\ \mu\text{s}=0.24\ \text{ms}$。同理：$250\ \text{kbit/s}$ 翻倍（$0.48$），$125\ \text{kbit/s}$ 再翻倍（$0.96$），$50\ \text{kbit/s}$ 再翻（$2.40$）。</p>
+  <p>把"一位 $2\ \mu\text{s}$"记在心里，本章后面所有数字你都能在脑子里核对一遍。这也是一道很好的自检：如果算出来的 $R_i$ 比 $C_i$ 还小，或者大了三个数量级，通常是把单位搞错了（µs 与 ms 差 1000 倍）。</p>
+</div>
+
+<h2 id="s3"><span class="num">3</span>响应时间分析：一个自指的方程</h2>
+
+<p>现在进入正题。要算 $R_i$，先要弄清一件事：<strong>在 $i$ 等待并发送的这段时间里，总线上还会发生什么？</strong></p>
+
+<p>只有比它优先级高的报文能插到它前面（非抢占的那一笔先欠着，第 8 节还）。所以 $i$ 的这段时间被切成了两段：</p>
+
+<ul>
+  <li>它自己的传输 $C_i$——这段谁也拿不走（因为一旦开始就不能被打断）；</li>
+  <li>它被更高优先级报文打断的所有时间——每一段都是某个 $C_j$。</li>
+</ul>
+
+<p>于是 $R_i=C_i+(\text{所有干扰之和})$。麻烦在于"所有"是多少。</p>
+
+<h3>关键问题：这段时间里，报文 $j$ 会来几次</h3>
+
+<p>设 $i$ 的响应时间是 $R_i$。在这 $R_i$ 的时间里，周期为 $T_j$ 的报文 $j$ 会就绪 $\lceil R_i/T_j\rceil$ 次。</p>
+
+<p>为什么要用上取整？因为要算的是<strong>最坏</strong>情况：$j$ 恰好和 $i$ 同时就绪（下一段解释原因），于是 $t=0$ 那一帧也算在窗口里。窗口里到底有几帧？就是"$t=0$ 那次，加上之后每一个落在窗口内部的 $T_j$ 整数倍"，即</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">1+\left\lfloor\frac{R_i-1}{T_j}\right\rfloor=\left\lceil\frac{R_i}{T_j}\right\rceil\qquad (R_i>0).</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>两种写法等价，上取整更好看，也更常用。注意边界：$R_i=10$、$T_j=10$ 时，$t=10$ 那一帧恰好发生在 $i$ 发完的瞬间，它不耽误 $i$，所以窗口里只有 $t=0$ 那一帧，$\lceil10/10\rceil=1$ 是对的；而 $R_i=10.5$ 时，$t=10$ 那一帧确实插在前面了，$\lceil10.5/10\rceil=2$ 也是对的。上取整自动处理了"正好卡在边界"的情形——这也是为什么代码里要减一个极小量来防浮点误差（第 12 节写的是 <code>ceil(R/T - 1e-9)</code>）。</p>
+
+<h3>临界时刻：为什么"同时到达"就是最坏</h3>
+
+<p>这是整个理论的地基，值得说清直觉（严格证明是交换论证，第 7 节会再用一次同样的技巧）。</p>
+
+<div class="theorem">
+  <div class="head">命题 · 临界时刻 <em>CRITICAL INSTANT</em></div>
+  <p>对固定优先级调度，报文 $i$ 的最坏响应时间出现在：<strong>$i$ 与所有比它优先级高的报文同时就绪</strong>的那个时刻（称为临界时刻）。</p>
+  <div class="proof">
+    <p>直觉是"干扰只能被推后，不能被消灭"。设某一次 $i$ 的就绪时刻为 $t_0$。把某个高优先级报文 $j$ 的一次释放往前挪，直到它与 $t_0$ 重合：这次释放只会更早地占据总线，$i$ 的完成时刻不会提前；而被挪动的那次释放，原本落在 $i$ 完成之后的部分也不可能再"变回"空闲。</p>
+    <p>反复对每个 $j$ 的每次释放做这个"往前挪"的动作，直到所有高优先级报文的某一次释放都落在 $t_0$。在这个过程中 $i$ 的完成时刻单调不降，所以"全部同时就绪"不劣于任何其他相位排布，即为最坏。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个命题有一个漂亮的副产品：<strong>最坏情况与"实际相位"无关</strong>。你不需要知道各个 ECU 的上电顺序、不需要知道它们的晶振差多少 ppm——最坏情况永远出现在"大家撞在一起"的那一刻。这就是为什么 RTA 能给出与实现无关的保证，而仿真不能。</p>
+
+<h3>方程</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 响应时间方程 <em>RESPONSE TIME EQUATION</em></div>
+  <p>报文 $i$ 的最坏响应时间是下面这个方程的<strong>最小不动点</strong>：</p>
+  <script type="text/x-tex" data-display="1">R_i=C_i+\sum_{j\in \mathrm{hp}(i)}\left\lceil\frac{R_i}{T_j}\right\rceil C_j.</script>
+  <span class="tag">(4)</span>
+</div>
+
+<p>逐符号读一遍，一个都不能跳：</p>
+
+<table>
+  <thead><tr><th style="width:16%">符号</th><th style="width:20%">含义</th><th>为什么在这里</th></tr></thead>
+  <tbody>
+    <tr><td>$R_i$</td><td>要算的响应时间</td><td>等号左边是未知数，右边也出现——这是自指的来源</td></tr>
+    <tr><td>$C_i$</td><td>自己的传输时间</td><td>无论如何都要花掉的一段，且不可被抢占</td></tr>
+    <tr><td>$\mathrm{hp}(i)$</td><td>优先级高于 $i$ 的报文集合</td><td>只有它们能插队；比 $i$ 低的只能等（第 8 节补上阻塞项）</td></tr>
+    <tr><td>$\lceil R_i/T_j\rceil$</td><td>$j$ 在窗口里出现的次数</td><td>取上整，是因为要算最坏；$t=0$ 那次也算</td></tr>
+    <tr><td>$C_j$</td><td>每次干扰的长度</td><td>一个完整的帧，非抢占，不能只算一半</td></tr>
+  </tbody>
+</table>
+
+<p>写开一点，对 $n$ 条报文、$i$ 是第 $k$ 条（按优先级从高到低）时：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">R_i=C_i+\left\lceil\frac{R_i}{T_1}\right\rceil C_1+\left\lceil\frac{R_i}{T_2}\right\rceil C_2+\cdots+\left\lceil\frac{R_i}{T_{k-1}}\right\rceil C_{k-1}.</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>注意右边有两样东西：一个是 $R_i$（在取整里），一个是所有已知的 $C_j,T_j$。所以这是一个<strong>关于 $R_i$ 的方程</strong>，不是一个可以直接代入的公式。你没法把它"解出来"，因为右边的取整让它是分段常值的——只能<strong>迭代</strong>。</p>
+
+<h3>先把它画出来</h3>
+
+<p>看一个具体的三帧片段，数字就取第 2 节表里的：$0\text{x}080$（$T=10$，$C=1.02$）、$0\text{x}0A0$（$T=10$，$C=1.02$）、$0\text{x}0E0$（$T=20$，$C=2.40$，8 字节，优先级在两者之下）。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,22.6], "y":[-0.2,4.4], "w":660, "h":330, "grid":0, "axis":0,
+  "pad":{"l":130,"r":14,"t":22,"b":26},
+  "title":"临界时刻：0x0E0 的帧刚上总线，两条 10 ms 报文同时就绪",
+  "series":[
+    {"text":[-0.4,3.45,"0x080  T=10"],"color":"indigo","size":10.5,"anchor":"end"},
+    {"text":[-0.4,2.45,"0x0A0  T=10"],"color":"teal","size":10.5,"anchor":"end"},
+    {"text":[-0.4,1.45,"0x0E0  T=20"],"color":"muted","size":10.5,"anchor":"end"},
+
+    {"rect":[0,3.15,1.02,3.75],"color":"indigo","opacity":0.55},
+    {"rect":[10,3.15,12.40,3.75],"color":"muted","opacity":0.12},
+    {"rect":[12.40,3.15,13.42,3.75],"color":"indigo","opacity":0.55},
+    {"rect":[20,3.15,21.02,3.75],"color":"indigo","opacity":0.55},
+
+    {"rect":[1.02,2.15,2.04,2.75],"color":"teal","opacity":0.55},
+    {"rect":[10,2.15,13.42,2.75],"color":"muted","opacity":0.12},
+    {"rect":[13.42,2.15,14.44,2.75],"color":"teal","opacity":0.55},
+    {"rect":[21.02,2.15,22.04,2.75],"color":"teal","opacity":0.55},
+
+    {"rect":[10,1.15,12.40,1.75],"color":"muted","opacity":0.55},
+
+    {"seg":[[0,0.95],[0,0.85]],"color":"crimson","width":1.6},
+    {"seg":[[10,0.95],[10,0.85]],"color":"crimson","width":1.6},
+    {"seg":[[20,0.95],[20,0.85]],"color":"crimson","width":1.6},
+    {"text":[0,0.62,"0"],"color":"muted","size":10},
+    {"text":[10,0.62,"10"],"color":"crimson","size":10},
+    {"text":[20,0.62,"20"],"color":"muted","size":10},
+    {"text":[16,0.62,"时间 ms"],"color":"muted","size":10},
+
+    {"seg":[[10,3.95],[13.42,3.95]],"color":"indigo","width":1.2},
+    {"text":[11.7,4.12,"R = 3.42"],"color":"indigo","size":10.5},
+    {"seg":[[10,2.95],[14.44,2.95]],"color":"teal","width":1.2},
+    {"text":[12.2,3.12,"R = 4.44"],"color":"teal","size":10.5},
+
+    {"text":[5.0,0.30,"t=10：0x0E0 正在发送，两条 10 ms 报文各等 2.40"],"color":"muted","size":9.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0"><strong>读这张图：</strong>三个横条是三帧的"占用总线"记录。深色是<em>发送</em>，浅色是<em>等待</em>。</p>
+    <p>$t=0$：两条 10 ms 报文就绪，$0\text{x}080$ 发 $[0,1.02]$，$0\text{x}0A0$ 接着发 $[1.02,2.04]$——没有任何等待。</p>
+    <p>$t=10$：$0\text{x}0E0$ 的一帧恰好在此刻开始发送（它的周期是 $20\ \text{ms}$，相位刚好落在这里；相位是任意的，最坏情况会挑中这个相位）。两条 10 ms 报文同时就绪，而非抢占——它们必须等这一帧发完 $2.40$。之后 $0\text{x}080$ 发 $[12.40,13.42]$，$0\text{x}0A0$ 再等它，$[13.42,14.44]$。</p>
+    <p><strong>数字对上了：</strong>$R_{080}=2.40+1.02=3.42$，$R_{0A0}=2.40+1.02+1.02=4.44$。这正是第 11 节那张表里的 $3.42$ 与 $4.44$。</p>
+    <p>那个 $2.40$ 的等待，方程 (4) 里<strong>还没有</strong>——它是"非抢占"的阻塞项，第 8 节才补进去。先把它当成一个事实看，因为它能让你立刻看清 $R$ 是怎么被撑大的。</p>
+    <p>再看 $t=20$：总线空闲，两条报文立刻就发，响应只有 $1.02$ 和 $2.04$。<strong>最坏情况不是每次都发生，但它一定会发生</strong>——这就是为什么"实测最长 1.8 ms"不能当上界用。</p>
+  </div>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>这个方程最容易写错的三个地方</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>用下取整。</strong>$\lfloor R_i/T_j\rfloor$ 会漏掉 $t=0$ 那一帧，结论偏乐观。凡是"上界"算得比实测还小，第一件事就是查这里。</li>
+    <li><strong>漏了自己的 $C_i$。</strong>方程第一项就是它。有人只算干扰、忘了自己也要占总线，结果 $R_i$ 少了一个帧。</li>
+    <li><strong>把 $D_i$ 当成 $T_i$ 用。</strong>如果某条报文 $D_j&lt; T_j$，那么它<em>不会</em>自己干扰自己（下一帧在截止期之后才来）。但如果误用 $T_j=D_j$ 去算别人对它的干扰，就会把 $j$ 的周期算错，整张表全错。</li>
+  </ol>
+</div>
+
+<h2 id="s4"><span class="num">4</span>怎么解：从下往上迭代</h2>
+
+<p>方程 (4) 没有闭式解，但有一个非常自然的算法：<strong>先猜一个下界，然后反复把它代回右边，直到不再变化。</strong></p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">R^{(0)}=C_i,\qquad R^{(k+1)}=f\left(R^{(k)}\right),\qquad f(R)=C_i+\sum_{j\in\mathrm{hp}(i)}\left\lceil\frac{R}{T_j}\right\rceil C_j.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>为什么从 $C_i$ 开始？因为 $f(R)\ge C_i$ 对任何 $R$ 都成立（干扰项非负），所以 $C_i$ 是"可能的最小响应时间"，是一个安全的下界。<strong>从一个下界出发往上爬，是求最小不动点的标准姿势</strong>——如果你从上面往下走，可能停在某个较大的不动点上，那就不是一个紧的上界了（第 5 节会说清这一点）。</p>
+
+<h3>完整算一遍</h3>
+
+<p>三条报文：$A$（$T=10$，$C=3$）、$B$（$T=12$，$C=4$）、$C$（$T=40$，$C=10$），截止期都等于周期，单位都是 ms。这是一个总负载 $U=0.883$ 的偏满配置。算最低优先级的 $C$ 条（记为报文 3）：</p>
+
+<table style="max-width:46rem">
+  <thead><tr><th class="num">$k$</th><th class="num">$R^{(k)}$</th><th class="num">$\lceil R^{(k)}/10\rceil$</th><th class="num">$\lceil R^{(k)}/12\rceil$</th><th class="num">$R^{(k+1)}=10+3\lceil\cdot\rceil+4\lceil\cdot\rceil$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0</td><td class="num">10</td><td class="num">1</td><td class="num">1</td><td class="num">$10+3+4=17$</td></tr>
+    <tr><td class="num">1</td><td class="num">17</td><td class="num">2</td><td class="num">2</td><td class="num">$10+6+8=24$</td></tr>
+    <tr><td class="num">2</td><td class="num">24</td><td class="num">3</td><td class="num">2</td><td class="num">$10+9+8=27$</td></tr>
+    <tr><td class="num">3</td><td class="num">27</td><td class="num">3</td><td class="num">3</td><td class="num">$10+9+12=31$</td></tr>
+    <tr><td class="num">4</td><td class="num">31</td><td class="num">4</td><td class="num">3</td><td class="num">$10+12+12=34$</td></tr>
+    <tr><td class="num">5</td><td class="num">34</td><td class="num">4</td><td class="num">3</td><td class="num">$10+12+12=34$ ✓</td></tr>
+  </tbody>
+</table>
+
+<p>第 5 步得到 $34$，再代一次还是 $34$，于是 $R_3=34\ \text{ms}\le D_3=40\ \text{ms}$，通过。</p>
+
+<p>请盯住"上取整"那两列，因为整段序列的故事都在那里：$k=0\to1$ 时两项都从 1 跳到 2，$R$ 一次涨 7；$k=2\to3$ 只有第二项从 2 跳到 3，涨 4；$k=3\to4$ 又是第一项从 3 跳到 4，涨 3。<strong>每一次 $R$ 的增大，都可能把某条干扰报文的"第几帧"推高一格，从而再增大一次</strong>——这就是为什么迭代要走好几步，而每一步的增量是某个 $C_j$ 的整数倍。</p>
+
+<p>同时注意：$R_3=34$ 比 $T_3=40$ 小，所以第 3 条报文不会自己干扰自己（下一帧在 40 之后才来），这也是我们能直接用 (4) 而不必考虑"多个实例堆叠"的前提。</p>
+
+<h3>什么时候停</h3>
+
+<p>迭代有三种结局，程序里要分别处理：</p>
+
+<ol>
+  <li><strong>收敛，且 $R_i\le D_i$</strong>：通过。这个 $R_i$ 就是最坏响应时间。</li>
+  <li><strong>收敛，但 $R_i&gt; D_i$</strong>：超期，不可调度。（严格说：只要某一步 $R^{(k)}&gt; D_i$，就可以立刻判超期——因为第 5 节会证明 $R^{(k)}$ 单调递增，后面的值只会更大。）</li>
+  <li><strong>发散（不收敛）</strong>：当 $\sum_{j\in\mathrm{hp}(i)}C_j/T_j\ge 1$ 时，干扰的增长快过 $R$ 的增长，序列没有上界。这时 $R_i=\infty$，报文永远发不出去。程序里要给一个上限（比如 $10^6$）跳出。</li>
+</ol>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>伪代码：整个总线的可调度性判定</div>
+  <pre><code>输入：报文表 msgs[0..n-1]，按优先级从高到低排列
+for i = 0 .. n-1:                      # 每条报文各算一次
+    base = C[i]                        # 第 8 节会加上阻塞 B[i]
+    R = base
+    while true:
+        nxt = base + sum(ceil(R / T[j]) * C[j] for j in 0 .. i-1)
+        if nxt == R:  break            # 找到不动点
+        if nxt &gt; D[i]: return 不可调度   # 可以提前退出
+        R = nxt
+    R[i] = R
+return 可调度</code></pre>
+  <p>复杂度：外层 $n$ 条报文，每条最多迭代 $k$ 步，每步扫 $i$ 个高优先级报文，合计 $O(k\,n^2)$。$k$ 在实践中非常小（常常 2–5 步，本单元的反例要 6 步），所以工程上就说它是 $O(n^2)$ 的算法：60 条报文在微秒级算完，比跑一次仿真便宜六个数量级。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>为什么一定收敛：单调性驯服自指</h2>
+
+<p>上一节我们"顺手"用了两个事实：序列一路上涨；上涨到不动点就停。这两个事实都不是理所当然的，必须证明。而证明它们只需要 $f$ 的一个性质——这也是本单元最美的地方。</p>
+
+<h3>$f$ 是单调的</h3>
+
+<div class="theorem">
+  <div class="head">引理 · $f$ 单调不减 <em>MONOTONICITY</em></div>
+  <p>若 $R\le R'$，则 $f(R)\le f(R')$。</p>
+  <div class="proof">
+    <p>$R\le R'$ 时 $\dfrac{R}{T_j}\le\dfrac{R'}{T_j}$，而上取整是单调不减的（$x\le y\Rightarrow\lceil x\rceil\le\lceil y\rceil$），所以 $\lceil R/T_j\rceil\le\lceil R'/T_j\rceil$。乘以非负的 $C_j$ 再求和，加上同一个 $C_i$，不等号方向不变。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>就这么一行。但请注意它有多"便宜"：我们完全没有用到 $f$ 的具体形式，只用了"上取整单调"和"$C_j\ge0$"。这意味着<strong>任何"干扰随窗口单调增长"的调度问题都有同样的结论</strong>——不只是 CAN，不只是固定优先级。第 8 节加进阻塞项 $B_i$ 时，$f$ 只是多了一个常数，引理一字不用改。</p>
+
+<h3>三个论断</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 迭代收敛到最小不动点 <em>LEAST FIXED POINT</em></div>
+  <p>设 $f$ 单调不减，$R^{(0)}=C_i$，$R^{(k+1)}=f(R^{(k)})$。则：</p>
+  <ol style="margin:.4rem 0">
+    <li><strong>单调：</strong>$R^{(0)}\le R^{(1)}\le R^{(2)}\le\cdots$；</li>
+    <li><strong>任何"前不动点"都是上界：</strong>若 $f(R)\le R$，则对所有 $k$ 有 $R^{(k)}\le R$；</li>
+    <li><strong>有限步稳定：</strong>若存在 $R$ 使 $f(R)\le R$，则存在 $m$ 使 $R^{(m)}=R^{(m+1)}$，且这个值就是 $f$ 的最小不动点。</li>
+  </ol>
+  <div class="proof">
+    <p><strong>(1)</strong> 先看第一步：$R^{(1)}=f(C_i)\ge C_i=R^{(0)}$，因为干扰项非负。再看归纳：设 $R^{(k-1)}\le R^{(k)}$，由引理的单调性得 $R^{(k)}=f(R^{(k-1)})\le f(R^{(k)})=R^{(k+1)}$。由归纳法，整个序列单调不减。$\square$</p>
+    <p><strong>(2)</strong> 对 $k$ 归纳。$k=0$：$R^{(0)}=C_i\le f(R)$（因为 $f(R)\ge C_i$）$\le R$。设 $R^{(k)}\le R$，则 $R^{(k+1)}=f(R^{(k)})\le f(R)\le R$。$\square$</p>
+    <p><strong>(3)</strong> 由 (2)，序列被 $R$ 界住。而 $f$ 是分段常值的：它的取值只可能是 $C_i+\sum_j m_jC_j$（$m_j$ 是整数），在区间 $[0,R]$ 里这样的值<strong>只有有限多个</strong>。一个单调不减、又只取有限多个值的序列，必然在有限步之后恒定不变——设从第 $m$ 步起 $R^{(m)}=R^{(m+1)}=\cdots$，则 $R^{(m)}=f(R^{(m)})$，它是一个不动点。$\square$</p>
+    <p><strong>最小性：</strong>设 $R^\ast$ 是任一不动点，则 $f(R^\ast)=R^\ast\le R^\ast$，由 (2) 得所有 $R^{(k)}\le R^\ast$，取极限（其实是取稳定的那一项）得 $R^{(m)}\le R^\ast$。故 $R^{(m)}$ 是最小不动点。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>把这个定理翻译成工程语言，就是三条可以直接写进代码的规则：</p>
+
+<ul>
+  <li>"序列一路上涨"——所以<strong>一旦某一步超过 $D_i$，就可以立刻判超期</strong>，不用等它收敛。这是提前退出的合法性来源。</li>
+  <li>"任何前不动点都是上界"——所以如果你能猜到一个 $R$ 使 $f(R)\le R$（比如从仿真里得到一个上界再加点余量），你就已经证明了 $R_i\le R$。<strong>验证一个上界比求它容易得多</strong>。</li>
+  <li>"有限步稳定"——所以迭代不会死循环（除非根本没有不动点，那正是发散的情形）。</li>
+</ul>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：自指不可怕，单调就够了</div>
+  <p>我们面对的是一个真正的循环：$R_i$ 决定干扰，干扰决定 $R_i$。这种"我取决于你、你取决于我"的结构，在工程里通常意味着不敢碰——你只能仿真、只能加余量、只能拍脑袋。</p>
+  <p>但请注意这个循环被打破的方式有多轻：<strong>我们根本没有"解开"这个循环，我们只是发现它是单调的。</strong>单调意味着"往上走"这个动作不会把你带回低处，于是从最低点出发只能一路向上，直到无路可走；而无路可走的地方（$f(R)=R$）就是答案。整个论证没有用到任何不等式技巧、没有任何 $\varepsilon$-$\delta$、没有一次求导——只用了"上取整不减"这一件事。</p>
+  <p>更妙的是"(2)"：<em>任何前不动点都是上界</em>。这句话把"求解"变成了"验证"。你不需要会算 $R_i$，只要能找到一个让 $f(R)\le R$ 的数，你就已经证明了安全性。工程上这意味着：<strong>保守的估算 + 一次验证 = 可用的证明</strong>。仿真给出一个样本，RTA 给出一个可以被检验的上界，差别就在这里。</p>
+  <p>这也是 u03 那个思想在离散世界的回声。连续世界里说"单调有界必收敛"，靠的是实数的完备性；离散世界里，$f$ 只取有限多个值，于是"单调 + 有界"直接给出"有限步后恒定"——连极限都不需要。<strong>同一个定理，在离散世界里变得更容易，也更硬。</strong></p>
+  <p>最后是纯数学的一层：这个"最小不动点"在序理论里叫 Knaster–Tarski 定理的特例——单调映射在完备格上有最小不动点，而且可以从下往上迭代得到。CAN 的响应时间分析，是这个定理的一次实弹演习。</p>
+</div>
+
+<p>把刚才那个例子画出来，你能<em>看见</em>这个收敛过程：</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,6.4], "y":[0,38], "w":560, "h":340, "grid":1, "axis":1,
+  "xlabel":"迭代步 k", "ylabel":"R (ms)",
+  "title":"R 的阶梯上升：每一步只涨某一个 C 的整数倍",
+  "series":[
+    {"seg":[[0,24],[6.4,24]],"color":"crimson","dash":1,"width":1.5},
+    {"seg":[[0,10],[1,17]],"color":"indigo","width":2.2},
+    {"seg":[[1,17],[2,24]],"color":"indigo","width":2.2},
+    {"seg":[[2,24],[3,27]],"color":"indigo","width":2.2},
+    {"seg":[[3,27],[4,31]],"color":"indigo","width":2.2},
+    {"seg":[[4,31],[5,34]],"color":"indigo","width":2.2},
+    {"points":[[0,10],[1,17],[2,24],[3,27],[4,31],[5,34]],"mark":"dot","color":"indigo","size":4.5},
+    {"text":[5.15,25.2,"D = 24"],"color":"crimson","size":10.5,"anchor":"start"},
+    {"text":[0.05,8.0,"10"],"color":"indigo","size":9.5,"anchor":"start"},
+    {"text":[1.05,15.0,"17"],"color":"indigo","size":9.5,"anchor":"start"},
+    {"text":[2.05,22.0,"24"],"color":"indigo","size":9.5,"anchor":"start"},
+    {"text":[3.05,25.0,"27"],"color":"indigo","size":9.5,"anchor":"start"},
+    {"text":[4.05,29.0,"31"],"color":"indigo","size":9.5,"anchor":"start"},
+    {"text":[5.0,31.4,"34 = 不动点"],"color":"indigo","size":10,"anchor":"middle"},
+    {"text":[3.1,5.0,"若某一步越过 D，就再也回不来（序列单调）"],"color":"muted","size":9.5,"anchor":"middle"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是迭代步数，纵轴是 $R^{(k)}$。五步把 $R$ 从 $10$ 推到 $34$，每步的涨幅分别是 $7,7,3,4,3$——都等于某个 $C_j$ 的整数倍。</p>
+    <p>红色虚线是截止期 $D=24$。注意这条线在这张图里是<strong>上一种情形</strong>：如果第三条报文的周期是 24 而不是 40，序列会在第 3 步（$25$）就越过它，然后继续涨到 $29$。一旦越过，单调性保证它不会掉回来——所以"某一步超过 $D$"就足以判死刑。</p>
+    <p>这张图就是第 6 节那个反例的路线图：把 $T_3$ 从 40 改成 24，$D_3$ 跟着变成 24，同一条曲线就变成了"超期"。</p>
+  </div>
+</div>
+
+<h2 id="s6"><span class="num">6</span>利用率小于 1，为什么还不够</h2>
+
+<p>每个人第一次看到 $U$ 都会觉得它够用了：总线占用率不到 $1$，说明还有空闲，怎么会送不到？这一节要摧毁这个直觉，而且要摧毁得干净——给一张具体的表，算出 $U&lt; 1$，再用 RTA 算出超期。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 总线利用率 <em>UTILIZATION</em></div>
+  <script type="text/x-tex" data-display="1">U=\sum_{i\in M}\frac{C_i}{T_i}.</script>
+  <p>$U$ 是"长期平均"的总线占用比例。$C_i/T_i$ 是第 $i$ 条报文平均占用的比例，加起来就是总线不停发报文时的平均负载。</p>
+</div>
+
+<p>$U$ 有一个不可动摇的地位：<strong>$U&gt; 1$ 一定不可调度</strong>。因为长期来看，需要发送的位数超过了总线的供给能力，队列必然无限增长。所以 $U\le1$ 是<strong>必要条件</strong>。问题在于，它不是<strong>充分条件</strong>。</p>
+
+<h3>一张表，三个数，一个反例</h3>
+
+<p>三条报文，按优先级从高到低：</p>
+
+<table style="max-width:42rem">
+  <thead><tr><th>报文</th><th class="num">优先级</th><th class="num">$T$ (ms)</th><th class="num">$C$ (ms)</th><th class="num">$D$ (ms)</th><th class="num">$C/T$</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td class="num">1（最高）</td><td class="num">10</td><td class="num">3</td><td class="num">10</td><td class="num">0.300</td></tr>
+    <tr><td>B</td><td class="num">2</td><td class="num">12</td><td class="num">4</td><td class="num">12</td><td class="num">0.333</td></tr>
+    <tr><td>C</td><td class="num">3（最低）</td><td class="num">24</td><td class="num">8</td><td class="num">24</td><td class="num">0.333</td></tr>
+  </tbody>
+</table>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">U=\frac{3}{10}+\frac{4}{12}+\frac{8}{24}=0.300+0.333+0.333=0.967< 1.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>利用率 $96.7\%$，总线还有 $3.3\%$ 的空闲。<strong>按"利用率直觉"，这组报文应该能跑。</strong>现在算 $C$ 的响应时间：</p>
+
+<table style="max-width:46rem">
+  <thead><tr><th class="num">$k$</th><th class="num">$R^{(k)}$</th><th class="num">$\lceil R^{(k)}/10\rceil$</th><th class="num">$\lceil R^{(k)}/12\rceil$</th><th class="num">$R^{(k+1)}=8+3\lceil\cdot\rceil+4\lceil\cdot\rceil$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0</td><td class="num">8</td><td class="num">1</td><td class="num">1</td><td class="num">$8+3+4=15$</td></tr>
+    <tr><td class="num">1</td><td class="num">15</td><td class="num">2</td><td class="num">2</td><td class="num">$8+6+8=22$</td></tr>
+    <tr><td class="num">2</td><td class="num">22</td><td class="num">3</td><td class="num">2</td><td class="num">$8+9+8=25$</td></tr>
+    <tr><td class="num">3</td><td class="num">25</td><td class="num">3</td><td class="num">3</td><td class="num">$8+9+12=29$</td></tr>
+    <tr><td class="num">4</td><td class="num">29</td><td class="num">3</td><td class="num">3</td><td class="num">$8+9+12=29$ ✓</td></tr>
+  </tbody>
+</table>
+
+<p>不动点是 $R_C=29\ \text{ms}$，而 $D_C=24\ \text{ms}$。<strong>超期 5 ms。</strong></p>
+
+<p>顺带核对另外两条：$R_A=3\le10$ ✓，$R_B=4+\lceil4/10\rceil\cdot3=7\le12$ ✓。所以是"前两条都好好的，只有最低那条送不到"——这正是最阴险的一种：台架上抓不到，因为大多数轮次它都来得及。（严格说，这个结论是在第 3 节那个"抢占式"模型里成立的；把非抢占的阻塞项加进来，$A$ 和 $B$ 也会各多等一帧——那是第 8 节的事。）</p>
+
+<h3>为什么会这样：把 $U$ 的账摊开到窗口里看</h3>
+
+<p>$U=0.967$ 说的是"平均每 100 ms 有 96.7 ms 在发报文"。但截止期管的是<strong>某一个具体的窗口</strong>，不是平均值。看 $C$ 的第一个周期 $[0,24]$ 里到底来了多少东西：</p>
+
+<table style="max-width:40rem">
+  <thead><tr><th>报文</th><th>窗口 $[0,24]$ 内的释放时刻</th><th class="num">帧数</th><th class="num">占用 (ms)</th></tr></thead>
+  <tbody>
+    <tr><td>A</td><td>$0,\ 10,\ 20$</td><td class="num">3</td><td class="num">9</td></tr>
+    <tr><td>B</td><td>$0,\ 12$</td><td class="num">2</td><td class="num">8</td></tr>
+    <tr><td>C</td><td>$0$</td><td class="num">1</td><td class="num">8</td></tr>
+    <tr style="font-weight:600"><td>合计</td><td>—</td><td class="num">6</td><td class="num">25</td></tr>
+  </tbody>
+</table>
+
+<p>需求 $25\ \text{ms}$，窗口只有 $24\ \text{ms}$，<strong>差 $1\ \text{ms}$</strong>。而 $U$ 给出的"空闲"只有 $24\times0.033\approx0.8\ \text{ms}$——连这 $1\ \text{ms}$ 都兜不住。</p>
+
+<p>而 $U$ 的乘法是这么算的：$0.967\times24=23.2&lt;24$，看起来还余 $0.8\ \text{ms}$。差别在哪？在于 $U$ 把每条报文的负载<em>按比例</em>摊到窗口里（$24/10=2.4$ 帧），而实际只能发<strong>整数帧</strong>：$2.4$ 帧要么算 3 帧（多算）要么算 2 帧（少算）。上取整就是那个"必须按整数算"的强制。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个关于 $U$ 的误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"$U&lt; 1$ 就一定可调度。"</strong>错。上面的表就是反例：$U=0.967$，超期。$U&lt;1$ 只是必要条件，它保证"长期不会堆积"，不保证"某一个截止期前送得到"。</li>
+    <li><strong>"$U$ 越小越安全，所以只要盯着 $U$ 就行。"</strong>危险。$U$ 相同的两组报文，结论可能完全不同：周期成整数倍（调和）时，$U$ 接近 $1$ 也能过；周期互质、错过节拍时，$U=0.8$ 也可能崩。第 7 节的两个例子就是这个对照。</li>
+    <li><strong>"$U$ 算出来 0.6，所以不用算 RTA 了。"</strong>不一定。$U$ 小的时候确实大概率安全，但"大概率"不是"证明"。如果这条总线上有 $D_i&lt; T_i$ 的报文（比如转发预算 10 ms 而周期 20 ms），恰恰是 $U$ 低的时候也可能翻车——因为窗口小，取整的惩罚相对更大。</li>
+  </ol>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>把第 4 节和这一节并排看</div>
+  <p>第 4 节那组：$A(10,3)$、$B(12,4)$、$C(40,10)$，$U=0.883$，$R_3=34\le40$，通过。</p>
+  <p>这一节这组：$A(10,3)$、$B(12,4)$、$C(24,8)$，$U=0.967$，$R_3=29&gt;24$，超期。</p>
+  <p>只改了第三条的周期和传输时间，$U$ 从 $0.883$ 涨到 $0.967$——不到 $0.1$ 的差别，结论从"稳稳通过（余量 6 ms）"变成"超期 5 ms"。<strong>这就是为什么实时性不能靠"负载率"这种单一指标管理。</strong></p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>速率单调与那个 $0.693$</h2>
+
+<p>到目前为止，"谁优先级高"是给定的。但如果这张表是你自己设计的呢？60 条报文，ID 随你分配，怎么排最合理？</p>
+
+<p>有一个几乎不需要思考的答案：<strong>周期越短的报文，优先级越高。</strong>理由是"越常来的，越等不起"；更精确的理由是，短周期报文的截止期通常也短，而截止期短的报文一旦被长周期报文挡住，损失的比例最大。这个规则叫<strong>速率单调</strong>（rate monotonic，RM）。</p>
+
+<div class="theorem">
+  <div class="head">规则 · 速率单调 <em>RATE MONOTONIC</em></div>
+  <p>把报文按周期从小到大排列，周期最小的拿最高优先级（最小的 ID）。周期相同时按截止期从小到大排（称为 deadline monotonic，DM）。</p>
+</div>
+
+<p>RM 有一条非常强的性质：它不只是"一个还不错的排法"，而是<strong>固定优先级里最优的排法</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定理 · RM 最优性 <em>RM IS OPTIMAL</em></div>
+  <p>若存在<em>某种</em>固定优先级分配使这组报文可调度，那么按 RM 分配也一定可调度。</p>
+  <div class="proof">
+    <p><strong>思路（不是完整证明）。</strong>这个定理的完整证明相当技术性（要对交换后每个受影响报文的临界时刻逐一估计），但骨架只有两句话：<strong>如果一对优先级的顺序与周期"反序"，交换它们不会让最坏情况变糟；而每交换一次，逆序对就少一个。</strong></p>
+    <p>为什么不会变糟（直觉）：短周期报文"来得更勤"，把它提到前面，等于把一份更频繁的干扰放到它本来就会占的位置上；长周期报文被推后一位，但它每次占的时间更长、来得更少，两者在最坏窗口里的总账不会增加。严格证明（Liu &amp; Layland 1973 的原始论证）要把这个"总账"逐项估出来，工具正是第 3 节的临界时刻与 $\lceil R/T\rceil$ 的计数。</p>
+    <p>为什么一定会停：逆序对的数量是有限的非负整数，每交换一次严格减一，所以最多交换 $\binom{n}{2}$ 次。停下来时没有任何逆序——按定义就是 RM 分配。$\blacksquare$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个论证的形状你在 u01 见过（"把任意情形化归成标准情形"），在 u07 的交换引理里也见过（"不断交换，直到不能再换"）。它是离散数学里最常用的一招：<strong>不直接构造最优解，而是证明任何解都能被改造成最优解而不变差。</strong></p>
+
+<h3>那个界：$n(2^{1/n}-1)$</h3>
+
+<p>RM 最优，但"最优"仍然要一条条算 RTA 才能判定。有没有一个<em>不用算</em>的充分条件？有。</p>
+
+<div class="theorem">
+  <div class="head">定理 · RM 利用率界 <em>UTILIZATION BOUND</em></div>
+  <p>若 $n$ 条报文按 RM 排优先级，且</p>
+  <script type="text/x-tex" data-display="1">U=\sum_{i=1}^{n}\frac{C_i}{T_i}\;\le\;n\left(2^{1/n}-1\right),</script>
+  <span class="tag">(8)</span>
+  <p>则这组报文一定可调度（$D_i=T_i$ 时）。</p>
+</div>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num">$n$</th><th class="num">界 $n(2^{1/n}-1)$</th><th class="num">$n$</th><th class="num">界</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1</td><td class="num">1.000</td><td class="num">6</td><td class="num">0.735</td></tr>
+    <tr><td class="num">2</td><td class="num">0.828</td><td class="num">8</td><td class="num">0.724</td></tr>
+    <tr><td class="num">3</td><td class="num">0.780</td><td class="num">10</td><td class="num">0.718</td></tr>
+    <tr><td class="num">4</td><td class="num">0.757</td><td class="num">100</td><td class="num">0.696</td></tr>
+    <tr><td class="num">5</td><td class="num">0.743</td><td class="num">$\to\infty$</td><td class="num">0.693</td></tr>
+  </tbody>
+</table>
+
+<p>三条值得记住的事实：$n=1$ 时界是 $1$（只有一条报文，只要 $C\le T$ 就行）；$n=2$ 时降到 $0.828$；报文越多界越低，但<strong>永远不会低于 $\ln 2\approx0.693$</strong>。</p>
+
+<p>最后这个 $0.693$ 是怎么来的？把 $n$ 换成连续变量，令 $x=1/n\to0$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">n\left(2^{1/n}-1\right)=\frac{2^{x}-1}{x}\;\longrightarrow\;\left.\frac{d}{dx}2^{x}\right|_{x=0}=\ln 2\qquad(x\to 0).</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>注意这一步做了什么：它把"离散的 $n$ 条报文"取成了"$n\to\infty$"，然后用<strong>导数的定义</strong>认出那个极限就是 $2^x$ 在 $0$ 处的斜率。<em>$2^x$ 在 $0$ 处的导数是 $\ln2$</em>——一个来自 u04 的事实，在这里解释了一个调度界的渐近值。这就是"统一联系"最朴素的样子：两个看起来毫不相干的领域，共用一个极限。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>界是充分条件，不是必要条件</div>
+  <p>$U\le0.693$ 保证可调度；但 $U&gt;0.693$ 时<strong>可能过，也可能不过</strong>。不要把它当成判据，它是一张"免检通行证"：低于它的不用算，高于它的要算。</p>
+</div>
+
+<h3>两个 $n=3$ 的例子：只差 $0.031$ 的利用率</h3>
+
+<p>取 $T=(1,\ 1.3,\ 1.6)$，优先级按 RM（$T$ 小的优先）。</p>
+
+<table style="max-width:46rem">
+  <thead><tr><th>组</th><th class="num">$C=(C_1,C_2,C_3)$</th><th class="num">$U$</th><th class="num">$R_1,R_2,R_3$</th><th>判定</th></tr></thead>
+  <tbody>
+    <tr><td>①</td><td class="num">$(0.3,\ 0.3,\ 0.4)$</td><td class="num">0.781</td><td class="num">$0.30,\ 0.60,\ 1.00$</td><td>通过（$1.00&lt;1.6$）</td></tr>
+    <tr><td>②</td><td class="num">$(0.3,\ 0.34,\ 0.4)$</td><td class="num">0.812</td><td class="num">$0.30,\ 0.64,\ 1.68$</td><td style="color:var(--crimson)">超期（$1.68&gt;1.6$）</td></tr>
+  </tbody>
+</table>
+
+<p>只把 $C_2$ 从 $0.3$ 加到 $0.34$，$U$ 从 $0.781$ 涨到 $0.812$（涨了 $0.031$），第三条就从 $1.00$ 跳到 $1.68$——<strong>涨了 $68\%$</strong>。原因还是取整：$R_3=1.04$ 时 $\lceil1.04/1.3\rceil=1$，而 $R_3=1.34$ 时就变成 $2$，多出的那一帧 $0.34$ 直接把 $R_3$ 顶到 $1.68$。这就是"阶梯"：<strong>响应时间对参数的敏感度不是连续的，它会在某些点上突然跳一格。</strong></p>
+
+<p>顺便注意组 ① 的 $U=0.781$ 已经<strong>超过</strong>了 $n=3$ 的界 $0.780$，但它仍然通过——这正好演示了"界是充分不必要"。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,10.5], "y":[0,1.12], "w":620, "h":370, "grid":1, "axis":1,
+  "xlabel":"n（报文条数）", "ylabel":"U",
+  "title":"三条分界线：低于 ln2 免检，高于 1 无解，中间必须逐条算",
+  "series":[
+    {"rect":[0,0,10.5,0.6931],"color":"green","opacity":0.07},
+    {"rect":[0,0.6931,10.5,1.0],"color":"gold","opacity":0.10},
+    {"rect":[0,1.0,10.5,1.12],"color":"crimson","opacity":0.12},
+    {"seg":[[0,0.6931],[10.5,0.6931]],"color":"green","dash":1,"width":1.2},
+    {"seg":[[0,1.0],[10.5,1.0]],"color":"crimson","dash":1,"width":1.5},
+    {"fn":"x*(2^(1/x)-1)","color":"gold","width":2.6},
+    {"points":[[2,0.8284],[3,0.7798],[4,0.7568],[6,0.7348],[8,0.7241]],"mark":"dot","color":"gold","size":3.2},
+    {"points":[[6,0.5028]],"mark":"dot","color":"indigo","size":6},
+    {"text":[1.6,0.20,"U ≤ ln2 ≈ 0.693：任何周期组合都必定可调度"],"color":"green","size":10,"anchor":"start"},
+    {"text":[1.6,0.90,"中间地带：结论取决于周期关系，只能逐条算 RTA"],"color":"gold","size":10,"anchor":"start"},
+    {"text":[1.6,1.055,"U > 1：物理上不可能，一定不可调度"],"color":"crimson","size":10,"anchor":"start"},
+    {"text":[6.2,0.43,"n=6, U=0.503：落在免检区"],"color":"indigo","size":9.5,"anchor":"start"},
+    {"text":[8.4,0.775,"RM 界 n(2^(1/n) − 1)"],"color":"gold","size":9.5,"anchor":"start"},
+    {"text":[4.4,0.712,"n=4: 0.757"],"color":"gold","size":9,"anchor":"start"},
+    {"text":[2.2,0.775,"n=2: 0.828"],"color":"gold","size":9,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是报文条数 $n$，纵轴是利用率 $U$。金色曲线是 RM 界 $n(2^{1/n}-1)$，绿色虚线是它的极限 $\ln2$，红色虚线是 $U=1$。</p>
+    <p><strong>绿区</strong>（$U\le0.693$）：不管这 $n$ 条报文的周期怎么取、怎么错开，RM 都保证可调度。这是"闭着眼也能过"的地带——把 $n$ 取到无穷，这个结论也不变。</p>
+    <p><strong>黄区</strong>（$0.693&lt; U\le1$）：可能有解，可能没有。第 6 节那个 $U=0.967$ 的反例就落在这里，而且它不可调度。<em>这片区域是工程的主战场。</em></p>
+    <p><strong>红区</strong>（$U&gt;1$）：长期供给不足，无论怎么排优先级都不可能。没有任何算法能救。</p>
+  </div>
+</div>
+
+<h2 id="s8"><span class="num">8</span>非抢占的代价：中优先级之死</h2>
+
+<p>前面七节的方程里藏着一个假设：高优先级报文可以"随时插队"，也就是抢占式（preemptive）。但第 1 节说过，<strong>CAN 是非抢占的</strong>。一帧发到一半，来了个更急的报文——它只能等。</p>
+
+<p>这一节的结论会让你重新检查整个 ID 分配表。</p>
+
+<h3>补上那一项：阻塞</h3>
+
+<p>报文 $i$ 就绪时，总线可能正被一条低优先级报文占着。它能占多久？最长就是那条报文的一整个帧。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 阻塞时间 <em>BLOCKING TIME</em></div>
+  <p>报文 $i$ 的最坏阻塞时间是</p>
+  <script type="text/x-tex" data-display="1">B_i=\max_{k\in\mathrm{lp}(i)}C_k\qquad(\mathrm{lp}(i)\text{ 空时 }B_i=0).</script>
+  <span class="tag">(10)</span>
+  <p>于是响应时间方程变成</p>
+  <script type="text/x-tex" data-display="1">R_i=C_i+B_i+\sum_{j\in\mathrm{hp}(i)}\left\lceil\frac{R_i}{T_j}\right\rceil C_j.</script>
+  <span class="tag">(11)</span>
+</div>
+
+<p>两个细节：</p>
+
+<ul>
+  <li>$B_i$ 取的是<strong>最大值</strong>，不是和。因为同一时间段里，总线上只可能有一帧在发——不可能被两条低优先级报文同时阻塞。</li>
+  <li><strong>最高优先级的报文也有 $B_1$</strong>，而且它的 $\mathrm{lp}$ 集合包含其余全部报文，所以 $B_1$ 是所有阻塞里最大的那一个。这就是所谓的<strong>优先级反转</strong>（priority inversion）：一个"最不重要"的报文，可以让"最重要"的报文等它一整帧。</li>
+</ul>
+
+<p>好消息是：第 5 节的收敛性证明<strong>一个字都不用改</strong>。$B_i$ 只是一个常数，加在 $f$ 的头上，$f$ 仍然单调不减、仍然分段常值，最小不动点仍然唯一、仍然从 $C_i+B_i$ 往上迭代就能找到。这就是"用结构证明"的好处：换一个模型，只要单调性还在，定理就还在。</p>
+
+<h3>三笔账，三种受害者</h3>
+
+<p>现在做一个实验。拿第 11 节那条 50 kbit/s 的车身总线（六条报文，$U=0.503$，全部通过），往里加<strong>一条新报文</strong>：8 字节、周期 $100\ \text{ms}$、$C=2.40\ \text{ms}$、$D=100\ \text{ms}$。它是一条"网关状态广播"——不重要、很慢、偶尔发一次。</p>
+
+<p>它会带来三笔完全不同的账：</p>
+
+<ol>
+  <li><strong>对它上面的报文（干扰账）</strong>：如果它的 ID 比某条报文小，那么在临界时刻它就插在那条报文前面，贡献 $\lceil R/T\rceil C=2.40$（$R&lt;100$，所以只贡献一次）。</li>
+  <li><strong>对它上面的报文（阻塞账）</strong>：如果它的 $C=2.40$ 比原来的 $\max C_{\mathrm{lp}}$ 更大，那么每条比它高的报文的 $B_i$ 都要涨。</li>
+  <li><strong>对它下面的报文</strong>：什么都不会发生——它只被别人干扰，不干扰别人（除了把它自己的 $C$ 塞进别人的 $B$）。</li>
+</ol>
+
+<p>于是有两种放法，结果天差地别：</p>
+
+<table style="max-width:48rem">
+  <thead><tr><th>报文</th><th class="num">原 $R$</th><th class="num">放中间（ID $0\text{x}120$）</th><th class="num">放最后（ID $0\text{x}3FF$）</th><th class="num">$D$</th></tr></thead>
+  <tbody>
+    <tr><td>$0\text{x}080$</td><td class="num">3.42</td><td class="num">3.42</td><td class="num">3.42</td><td class="num">10</td></tr>
+    <tr><td>$0\text{x}0A0$</td><td class="num">4.44</td><td class="num">4.44</td><td class="num">4.44</td><td class="num">10</td></tr>
+    <tr><td>$0\text{x}0C0$</td><td class="num">5.80</td><td class="num">5.80</td><td class="num">5.80</td><td class="num">20</td></tr>
+    <tr><td>$0\text{x}0E0$</td><td class="num">7.51</td><td class="num">8.20</td><td class="num">8.20</td><td class="num">20</td></tr>
+    <tr><td>$0\text{x}1A0$</td><td class="num">8.87</td><td class="num" style="color:var(--crimson);font-weight:600">13.31 ✗</td><td class="num">9.56</td><td class="num">10</td></tr>
+    <tr><td>$0\text{x}300$</td><td class="num">8.87</td><td class="num">13.31</td><td class="num">13.31</td><td class="num">40</td></tr>
+  </tbody>
+</table>
+
+<p>逐条读这张表，有三个让人不舒服的事实：</p>
+
+<p><strong>① 最高的那三条，纹丝不动。</strong>放中间时 $3.42$、$4.44$、$5.80$ 一个数都没变。因为新报文的 ID 比它们大，优先级比它们低，根本不是它们的"干扰源"；而它们的 $B$ 本来就是 $2.40$（$0\text{x}0E0$ 就是 8 字节），所以连阻塞都没涨。<strong>"加了一条报文，高优先级的没受影响"——这句话在这里是对的。</strong></p>
+
+<p><strong>② 第四条涨了 $0.69$。</strong>$7.51\to8.20$。这一笔纯粹是<strong>阻塞</strong>：它的 $B$ 从 $1.71$（$0\text{x}300$ 的 $C$）涨到 $2.40$（新报文的 $C$）。它还剩 $11.8\ \text{ms}$ 的余量，没人在意。</p>
+
+<p><strong>③ 中优先级的 $0\text{x}1A0$ 从 $8.87$ 跳到 $13.31$，超期 $3.3\ \text{ms}$。</strong>而它只是想要 $10\ \text{ms}$。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>这里有一个必须讲清的"反直觉"</div>
+  <p>很多人会说：<em>"低优先级报文不影响高优先级，所以加一条不重要的报文没关系。"</em> 这句话只在"只算干扰"的模型里成立。真实 CAN 上要分两笔账：</p>
+  <p><strong>干扰账</strong>只算比它高的报文——所以它对上面确实"没有干扰"。<br><strong>阻塞账</strong>是每个人都要付的：只要它的帧比原来最长的低优先级帧更长，<em>每一条</em>比它高的报文的 $B_i$ 都要涨，包括最高优先级那条。</p>
+  <p>而且这笔账<strong>不会按优先级打折</strong>：$B_i$ 只取决于"比 $i$ 低的所有报文里最长的那一帧"，与 $i$ 自己的周期、带宽、重要程度都无关。所以最高优先级的报文，也可能被最低优先级的报文挡住整整一帧。谁受害？不是最高优先级（它的响应时间本来只有几毫秒、截止期又松），也不是最低优先级（它的截止期通常最长），而是<strong>余量最小的那一条</strong>——在固定优先级里，那往往正是夹在中间的中优先级报文。这就是"中优先级之死"。</p>
+</div>
+
+<h3>为什么是 $+4.44$ 而不是 $+2.40$</h3>
+
+<p>$8.87\to13.31$，涨了 $4.44$，正好是新报文 $C$ 的 $1.85$ 倍。多出来的钱花在哪了？拆开看：</p>
+
+<ul>
+  <li>$+2.40$：新报文本身插在它前面发了一帧。</li>
+  <li>$+2.04$：因为 $R$ 被推过了 $10\ \text{ms}$ 这个刻度，两条 $10\ \text{ms}$ 周期的报文各自"多出现了一次"，各贡献 $1.02$。</li>
+</ul>
+
+<p>这正是第 4 节那个阶梯的放大版：<strong>一笔小的干扰，如果恰好把响应时间推过一个周期边界，就会引发一次"整帧级"的连锁涨价。</strong>所以在高负载总线上，"只加 $2.4\ \text{ms}$ 的负载"这句话是没有意义的——你要算的是它把谁推过了哪条线。</p>
+
+<h3>同一个 ID，换个位置</h3>
+
+<p>看表格右列：把它放到最末（ID $0\text{x}3FF$），$0\text{x}1A0$ 变成 $9.56\ \text{ms}$，<strong>通过，但只剩 $0.44\ \text{ms}$ 余量</strong>。而这 $0.69$ 的涨价来自阻塞（$B$ 从 $1.71$ 涨到 $2.40$），躲不掉。</p>
+
+<p>同一帧数据、同一个周期、同一个字节数，只因为 ID 差了几个数，一条报文从"超期 3.3 ms"变成"还剩 0.44 ms"。这就是本单元最有用的一句话：</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>ID 分配就是延迟分配</div>
+  <p>在 CAN 上，优先级不是"重要性标签"，它是<strong>延迟预算的分配器</strong>。你给一条报文一个小 ID，等于从所有比它大的报文身上各拿走一点时间；你给它一个大 ID，等于把它自己的延迟交给所有比它小的报文保管。</p>
+  <p>所以"这条报文重要吗"这个问法不够。要问的是：<em>它的截止期是多少？它排在谁前面会让谁超期？</em> 这两个问题都只能用 RTA 回答，不能用"重要性"回答。</p>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,15], "y":[0,4.7], "w":620, "h":330, "grid":1, "axis":1,
+  "xlabel":"响应时间 R (ms)", "ylabel":"",
+  "pad":{"l":112,"r":16,"t":22,"b":34},
+  "title":"加报文前后：前三条纹丝不动，0x1A0 越过 10 ms 红线",
+  "series":[
+    {"seg":[[10,0.3],[10,4.45]],"color":"crimson","dash":1,"width":1.5},
+    {"text":[10.2,4.5,"D = 10 ms"],"color":"crimson","size":9.5,"anchor":"start"},
+    {"text":[-0.25,4.0,"0x080"],"color":"ink","size":10,"anchor":"end"},
+    {"text":[-0.25,3.0,"0x0A0"],"color":"ink","size":10,"anchor":"end"},
+    {"text":[-0.25,2.0,"0x0E0"],"color":"ink","size":10,"anchor":"end"},
+    {"text":[-0.25,1.0,"0x1A0"],"color":"crimson","size":10,"anchor":"end"},
+
+    {"rect":[0,3.66,3.42,3.94],"color":"indigo","opacity":0.5},
+    {"rect":[0,4.06,3.42,4.34],"color":"crimson","opacity":0.5},
+    {"rect":[0,2.66,4.44,2.94],"color":"indigo","opacity":0.5},
+    {"rect":[0,3.06,4.44,3.34],"color":"crimson","opacity":0.5},
+    {"rect":[0,1.66,7.51,1.94],"color":"indigo","opacity":0.5},
+    {"rect":[0,2.06,8.20,2.34],"color":"crimson","opacity":0.5},
+    {"rect":[0,0.66,8.87,0.94],"color":"indigo","opacity":0.5},
+    {"rect":[0,1.06,13.31,1.34],"color":"crimson","opacity":0.5},
+
+    {"text":[3.55,4.26,"3.42"],"color":"muted","size":9,"anchor":"start"},
+    {"text":[4.57,3.26,"4.44"],"color":"muted","size":9,"anchor":"start"},
+    {"text":[7.64,1.86,"7.51"],"color":"muted","size":9,"anchor":"start"},
+    {"text":[8.33,2.26,"8.20"],"color":"muted","size":9,"anchor":"start"},
+    {"text":[9.0,0.86,"8.87"],"color":"muted","size":9,"anchor":"start"},
+    {"text":[13.44,1.26,"13.31 超期"],"color":"crimson","size":9.5,"anchor":"start"},
+    {"text":[0.15,4.55,"每一对：上=加之后，下=加之前"],"color":"muted","size":9,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是响应时间，每一组横条对应一条报文。红色竖线是 $10\ \text{ms}$（$0\text{x}080$、$0\text{x}0A0$、$0\text{x}1A0$ 的 $D$）。</p>
+    <p>前三条的柱子完全重合（新报文对它们没有影响）；第四条涨了一点，但离它的 $D=20$ 还很远；只有最下面那条的后柱越过了红线。</p>
+    <p>注意 $0\text{x}1A0$ 的涨幅（$+4.44$）是新报文帧长（$2.40$）的将近两倍：多出来的 $2.04$ 是"跨过 $10\ \text{ms}$ 刻度"的连锁反应。</p>
+  </div>
+</div>
+
+<h2 id="s9"><span class="num">9</span>抖动与排队：平均与最坏之间</h2>
+
+<p>RTA 假设报文"准时"就绪：周期 $10\ \text{ms}$ 就是每 $10\ \text{ms}$ 整来一次。现实里没有这么整齐。</p>
+
+<h3>抖动从哪来</h3>
+
+<p><strong>抖动</strong>（jitter）是"实际就绪时刻"相对"理想周期时刻"的偏差。车上有三个主要来源：</p>
+
+<ul>
+  <li><strong>软件调度抖动。</strong>报文不是硬件定时器直接发的，而是由一个任务填进发送缓冲区的。这个任务自己要排队、被更高优先级的任务抢占、被中断打断。它的启动时刻抖动 $1\ \text{ms}$，报文就抖 $1\ \text{ms}$。</li>
+  <li><strong>网关转发。</strong>跨网段转发时，报文要先被收下、排队、再发出去，中间隔着一个软件的调度周期。这一段是纯粹的增加。</li>
+  <li><strong>总线上的排队。</strong>就算软件准时，报文也要等总线空出来才能发——这本身就是抖动，而且它和负载强相关（下面讲排队论）。</li>
+</ul>
+
+<p>抖动对 RTA 的影响可以精确地写进方程。设报文 $j$ 的释放抖动上界为 $J_j$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">R_i=C_i+B_i+J_i+\sum_{j\in\mathrm{hp}(i)}\left\lceil\frac{R_i+J_j}{T_j}\right\rceil C_j.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>两处变化，各有各的理由：</p>
+
+<ul>
+  <li>$+J_i$：它自己的就绪时刻可能比"理想时刻"晚 $J_i$，这段延迟直接加在响应时间上。</li>
+  <li>$\lceil(R_i+J_j)/T_j\rceil$：<strong>抖动让 $j$ 的到达"往你的窗口里挤"</strong>。因为 $j$ 可能提前 $J_j$ 到达，所以你要按 $R_i+J_j$ 这个更宽的窗口来数它会来几次。注意是加在分子上，不是加在结果上——这个位置非常关键，它意味着抖动能引发取整跳变。</li>
+</ul>
+
+<h3>抖动的非线性：$1.0\ \text{ms}$ 没事，$1.5\ \text{ms}$ 出事</h3>
+
+<p>还是那条六报文总线。给两条 $10\ \text{ms}$ 周期的报文（$0\text{x}080$、$0\text{x}0A0$）各加一点释放抖动，看中优先级的 $0\text{x}1A0$ 怎么变：</p>
+
+<table style="max-width:44rem">
+  <thead><tr><th class="num">$J_1=J_2$</th><th class="num">$R_{080}$</th><th class="num">$R_{0A0}$</th><th class="num">$R_{0E0}$</th><th class="num">$R_{1A0}$</th><th>判定</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0</td><td class="num">3.42</td><td class="num">4.44</td><td class="num">7.51</td><td class="num">8.87</td><td>通过</td></tr>
+    <tr><td class="num">0.5</td><td class="num">3.92</td><td class="num">4.94</td><td class="num">7.51</td><td class="num">8.87</td><td>通过</td></tr>
+    <tr><td class="num">1.0</td><td class="num">4.42</td><td class="num">5.44</td><td class="num">7.51</td><td class="num">8.87</td><td>通过</td></tr>
+    <tr><td class="num">1.5</td><td class="num">4.92</td><td class="num">5.94</td><td class="num">7.51</td><td class="num" style="color:var(--crimson);font-weight:600">10.91</td><td style="color:var(--crimson)">超期</td></tr>
+    <tr><td class="num">2.0</td><td class="num">5.42</td><td class="num">6.44</td><td class="num">7.51</td><td class="num">10.91</td><td style="color:var(--crimson)">超期</td></tr>
+  </tbody>
+</table>
+
+<p>三件事值得看：</p>
+
+<p><strong>① 抖动 $0\to1.0\ \text{ms}$，$0\text{x}1A0$ 一动不动（$8.87$）。</strong>因为 $1\ \text{ms}$ 的抖动只把计数窗口从 $8.87$ 撑到 $9.87$，$\lceil9.87/10\rceil$ 仍然是 $1$——那两条报文并没有多挤进来一帧。</p>
+
+<p><strong>② 抖动 $1.0\to1.5\ \text{ms}$，$0\text{x}1A0$ 从 $8.87$ 跳到 $10.91$。</strong>因为 $(8.87+1.5)/10=1.037&gt;1$，上取整从 $1$ 变成 $2$——两条报文各多出一帧，各 $1.02$，加了 $2.04$。它自己只该涨 $0$（它的 $J_5=0$），却涨了 $2.04$。</p>
+
+<p><strong>③ $1.5\to2.0\ \text{ms}$，$0\text{x}1A0$ 不再变（10.91）。</strong>因为在新的不动点上，取整已经是 $2$ 了，再抖动也没跨过下一个边界。</p>
+
+<p>这就是抖动的"非线性"：<strong>它不是一个连续的成本，而是一道一道的门槛。</strong>你给软件团队定 $1\ \text{ms}$ 还是 $1.5\ \text{ms}$ 的调度抖动指标，在 RTA 上可能相差整整数毫秒。所以"抖动控制在 1 ms 以内"这种指标必须被算过，不能拍。</p>
+
+<h3>排队论：为什么突发会放大延迟</h3>
+
+<p>RTA 给的是<strong>上界</strong>，而且是最坏情况。日常运行时延迟是多少？这要看随机性，用排队论。</p>
+
+<p>把总线看成一个服务台：报文随机到达，服务时间是固定的 $C$（因为帧长固定），这就是 $M/D/1$ 队列。它的平均等待时间有一个干净的闭式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">W_q=\frac{\rho}{2(1-\rho)}\,C,\qquad \rho=U.</script>
+<span class="tag">(13)</span>
+</div>
+
+<table style="max-width:40rem">
+  <thead><tr><th class="num">$\rho$</th><th class="num">$W_q/C$</th><th class="num">$\rho$</th><th class="num">$W_q/C$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0.30</td><td class="num">0.21</td><td class="num">0.80</td><td class="num">2.00</td></tr>
+    <tr><td class="num">0.50</td><td class="num">0.50</td><td class="num">0.90</td><td class="num">4.50</td></tr>
+    <tr><td class="num">0.60</td><td class="num">0.75</td><td class="num">0.95</td><td class="num">9.50</td></tr>
+    <tr><td class="num">0.70</td><td class="num">1.17</td><td class="num">0.99</td><td class="num">49.5</td></tr>
+  </tbody>
+</table>
+
+<p>以 $C=2.40\ \text{ms}$（8 字节 @ 50 kbit/s）为例：负载 $50\%$ 时平均只等 $1.2\ \text{ms}$；负载 $90\%$ 时等 $10.8\ \text{ms}$；负载 $95\%$ 时等 $22.8\ \text{ms}$——<strong>已经超过了中优先级报文的整个截止期</strong>。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,0.99], "y":[0,12], "w":560, "h":340, "grid":1, "axis":1,
+  "xlabel":"ρ（总线负载）", "ylabel":"Wq / C",
+  "title":"M/D/1 的平均等待：ρ 每靠近 1 一步，等待就翻一倍",
+  "series":[
+    {"fn":"x/(2*(1-x))","color":"teal","width":2.4},
+    {"seg":[[0.9,0],[0.9,12]],"color":"muted","dash":1,"width":1},
+    {"points":[[0.5,0.5],[0.8,2.0],[0.9,4.5],[0.95,9.5]],"mark":"dot","color":"crimson","size":4},
+    {"text":[0.52,1.15,"ρ=0.5：0.5C"],"color":"crimson","size":9.5,"anchor":"start"},
+    {"text":[0.52,2.75,"ρ=0.8：2C"],"color":"crimson","size":9.5,"anchor":"start"},
+    {"text":[0.62,4.95,"ρ=0.9：4.5C"],"color":"crimson","size":9.5,"anchor":"start"},
+    {"text":[0.60,9.7,"ρ=0.95：9.5C"],"color":"crimson","size":9.5,"anchor":"start"},
+    {"text":[0.06,10.6,"Wq = ρC / (2(1−ρ))"],"color":"teal","size":10,"anchor":"start"},
+    {"text":[0.30,7.2,"ρ → 1 时按 1/(1−ρ) 爆炸"],"color":"muted","size":9.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">横轴是负载 $\rho=U$，纵轴是"平均等待时间相当于几个帧长"。</p>
+    <p>曲线的形状是双曲线：$\rho$ 从 $0.8$ 到 $0.9$（只差 $0.1$），等待从 $2C$ 涨到 $4.5C$；从 $0.9$ 到 $0.95$，再涨到 $9.5C$。<strong>负载越接近 1，平均等待越没有上限。</strong></p>
+    <p>这也解释了为什么"总线负载要留到 $50\%$–$70\%$"是一条硬规矩：不是为了功能，是为了让排队延迟不要在某个瞬间自己爆炸。</p>
+    <p>注意 $M/D/1$ 的前提是"泊松到达 + 固定服务时间"，而 CAN 是周期性到达，比泊松更规则，所以真实的平均等待比这条曲线小。但<strong>突发（burst）会把瞬时 $\rho$ 推到接近 1</strong>，那时这条曲线的形状就会显现出来——这就是"抖动来自软件、延迟来自排队"的机制。</p>
+  </div>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>两个工具，两个问题</div>
+  <p><strong>RTA 回答"会不会超期"</strong>：给最坏情况的上界，用截止期比较，是<em>保证</em>。</p>
+  <p><strong>排队论回答"平均有多慢"</strong>：给平均/分位数，是<em>体验</em>。</p>
+  <p>两个都要。只算 RTA，你会设计出一条"永远不超期、但平均延迟 8 ms"的总线；只算排队论，你会漏掉那个一年发生一次的相位对齐。工程上的分工通常是：<em>RTA 定截止期与预算，排队论定负载目标与缓冲大小</em>。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>离散数学的三次回望</h2>
+
+<p>这一节不引入新东西，只是把前面的工具放回它们的老家。你会发现，CAN 调度这一个具体问题，把前面几个单元的核心结构都用了一遍。</p>
+
+<h3>第一次回望：集合与映射（u02）</h3>
+
+<p>报文集合 $M=\{1,\dots,n\}$ 是一个有限集。每条报文是一个三元组 $(C_i,T_i,D_i)$，也就是一个映射</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">M\longrightarrow \mathbb{R}_{>0}^{3},\qquad i\mapsto (C_i,T_i,D_i).</script>
+</div>
+
+<p>优先级在 $M$ 上定义了一个<strong>全序</strong>：$i\prec j$ 表示 $i$ 的优先级高于 $j$。$\mathrm{hp}(i)$ 与 $\mathrm{lp}(i)$ 就是这个全序下的<strong>下集</strong>与<strong>上集</strong>——一个纯粹由序结构定义的划分。第 8 节的"三笔账"其实是说：$M$ 被这个序切成三段（上、自己、下），每一段在方程里扮演不同的角色。</p>
+
+<p>而"调度"本身是一个映射：给定每条报文的到达时刻序列，输出每一帧的发送开始时刻。可调度性是这个映射的一个性质，不是报文集合的性质——<em>同一个报文集合，换一种优先级排法，结论就变了。</em>这和第 2 单元里"函数不是集合，而是集合之间的对应"是同一个思想。</p>
+
+<h3>第二次回望：偏序与拓扑序（u15）</h3>
+
+<p>为什么我们需要"优先级"这个东西？因为<strong>总线只能串行</strong>：同一时刻只能有一帧在发。所以所有帧必须被排成一个<strong>线性序列</strong>。但真正必须满足的约束其实很少：</p>
+
+<ul>
+  <li>同一报文的两帧不能重叠（自序）；</li>
+  <li>如果报文 $A$ 的载荷依赖报文 $B$ 的结果（比如 B 是传感器原始值、A 是算完之后的目标值），那 $B$ 必须先发（数据依赖）。</li>
+</ul>
+
+<p>这两条约束构成一个<strong>偏序</strong>（partial order）：很多帧之间根本没有先后要求。把偏序补成线性序列，就是图论里的<strong>拓扑排序</strong>（topological sort）——u15 讲 DAG 时的那个算法。</p>
+
+<p>所以优先级是什么？<strong>它是在偏序不唯一的地方，人为加上的一个全序，用来打破僵局。</strong>而且加得有讲究：不是随便加，要按"谁更等不起"来加——这就是 RM 在做的事。换句话说：<em>调度 = 在一个本质偏序的系统上，施加一个人为全序</em>。这个视角一旦建立，你就会明白为什么 ID 分配是个设计决策，而不是编码细节。</p>
+
+<h3>第三次回望：量词与否定（u01）</h3>
+
+<p>可调度性是一个全称命题：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{可调度}\quad\iff\quad \forall i\in M,\ R_i\le D_i.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>它的否定是 $\exists i\in M,\ R_i&gt; D_i$：<strong>存在一条报文超期</strong>。第 1 单元说过，反驳 $\forall$ 只需要一个反例；这里的"反例"就是一条超期的报文。第 8 节那个 $0\text{x}1A0$ 的 $13.31&gt;10$，就是这样一个反例——它一出现，整组报文的"可调度"就不再成立，不需要再检查其余任何一条。</p>
+
+<p>再看 RTA 的算法结构：它对每条报文<em>逐一</em>验证 $\forall$。如果某条过不了，它立刻停下（提前退出）。这个"验证全称命题"的形状，和 u01 里"要证 $\forall$ 必须对任意 $x$ 论证"是同一件事——区别只在于这里的 $x$ 是有限集合里的元素，可以暴力枚举。</p>
+
+<div class="table-wrap" style="overflow-x:auto">
+<table>
+  <thead><tr><th style="width:26%">数学结构</th><th style="width:26%">在调度里的角色</th><th>来自</th></tr></thead>
+  <tbody>
+    <tr><td>有限集合、子集</td><td>报文集合 $M$、$\mathrm{hp}(i)$、$\mathrm{lp}(i)$</td><td>u02</td></tr>
+    <tr><td>全序</td><td>优先级；ID 的大小关系</td><td>u02 / u15</td></tr>
+    <tr><td>偏序、拓扑序</td><td>真正必须遵守的执行顺序；优先级是人为补全</td><td>u15</td></tr>
+    <tr><td>量词、否定</td><td>可调度 = $\forall i$；反例 = $\exists i$</td><td>u01</td></tr>
+    <tr><td>单调函数、最小不动点</td><td>RTA 的迭代与收敛</td><td>u03（极限）/ 序理论</td></tr>
+    <tr><td>上取整、整数化</td><td>窗口里只能放整数帧</td><td>初等数论</td></tr>
+    <tr><td>导数在一点的值</td><td>$\ln2$ 作为利用率界的极限</td><td>u04</td></tr>
+  </tbody>
+</table>
+</div>
+
+<p>这张表想说一件事：<strong>一个真实的工程问题，不会只用一个数学分支。</strong>它会把集合、序、量词、单调性、极限全部用上，而且用得都很浅——每一件工具都只用了最基础的那一条性质。这大概就是"数学有用"最朴素的样子：不是某个高深定理救了你，而是一整套语言让你能把问题<em>说清楚</em>。</p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>为什么"说清楚"本身就是一种美</div>
+  <p>回看那个方程：$R_i=C_i+\sum\lceil R_i/T_j\rceil C_j$。它同时是四样东西——一个<strong>调度问题</strong>（谁等谁）、一个<strong>序结构</strong>（$\mathrm{hp}(i)$ 是全序下的下集）、一个<strong>量词命题</strong>（$\forall i$ 判定）、一个<strong>不动点问题</strong>（单调映射的最小不动点）。四层语言描述的是同一件事，而且每一层都恰好只用到一条最基础的定理。</p>
+  <p>这就是数学在工程里真正的作用方式：它不替你算出一个神奇的数，它给你一副<strong>可以换着戴的眼镜</strong>。戴上"序"的眼镜，你会问"这个 ID 排在谁前面"；戴上"不动点"的眼镜，你会问"这个迭代会不会停"；戴上"量词"的眼镜，你会问"我的反例长什么样"。<em>同一堆数字，换一副眼镜就多看见一层。</em></p>
+  <p>而最美的一点是：这四层之间没有缝隙。你在"序"这一层证明的单调性，正好是"不动点"这一层收敛的充分条件；你在"量词"这一层找到的一个反例，正好是"调度"这一层的一条超期报文。<strong>没有哪一层是装饰，它们互相支撑。</strong></p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>工程现场：一次总线预算评审</h2>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 六条报文，一次加不进去的需求</div>
+  <p><strong>背景。</strong>一条 $50\ \text{kbit/s}$ 的低速容错 CAN（车身网），上面跑六条周期报文。数据字典里的定义如下（$C$ 已按第 2 节的公式算好，取 $\kappa=8\%$，保留两位小数）：</p>
+
+  <div class="table-wrap" style="overflow-x:auto">
+  <table>
+    <thead><tr><th>ID</th><th>报文</th><th class="num">$T$</th><th class="num">$D$</th><th class="num">字节</th><th class="num">$C$</th><th class="num">$C/T$</th><th class="num">$B_i$</th><th class="num">$R_i$</th><th>判定</th></tr></thead>
+    <tbody>
+      <tr><td>$0\text{x}080$</td><td>电机扭矩</td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">1.02</td><td class="num">0.102</td><td class="num">2.40</td><td class="num">3.42</td><td>通过</td></tr>
+      <tr><td>$0\text{x}0A0$</td><td>电机转速</td><td class="num">10</td><td class="num">10</td><td class="num">0</td><td class="num">1.02</td><td class="num">0.102</td><td class="num">2.40</td><td class="num">4.44</td><td>通过</td></tr>
+      <tr><td>$0\text{x}0C0$</td><td>档位</td><td class="num">20</td><td class="num">20</td><td class="num">2</td><td class="num">1.36</td><td class="num">0.068</td><td class="num">2.40</td><td class="num">5.80</td><td>通过</td></tr>
+      <tr><td>$0\text{x}0E0$</td><td>制动压力</td><td class="num">20</td><td class="num">20</td><td class="num">8</td><td class="num">2.40</td><td class="num">0.120</td><td class="num">1.71</td><td class="num">7.51</td><td>通过</td></tr>
+      <tr><td>$0\text{x}1A0$</td><td>碰撞信号（网关转发）</td><td class="num">20</td><td class="num">10</td><td class="num">2</td><td class="num">1.36</td><td class="num">0.068</td><td class="num">1.71</td><td class="num">8.87</td><td>通过（余 1.13）</td></tr>
+      <tr><td>$0\text{x}300$</td><td>电池状态</td><td class="num">40</td><td class="num">40</td><td class="num">4</td><td class="num">1.71</td><td class="num">0.043</td><td class="num">0</td><td class="num">8.87</td><td>通过</td></tr>
+    </tbody>
+  </table>
+  </div>
+
+  <p>单位都是 ms。总线利用率</p>
+  <script type="text/x-tex" data-display="1">U=0.102+0.102+0.068+0.120+0.068+0.043=0.503.</script>
+  <p>$50.3\%$ 的负载，对一条车身网来说很健康（第 9 节说过，留出空间是为了排队延迟）。</p>
+
+  <p><strong>第一条：$0\text{x}080$。</strong>$B_1=\max(1.02,1.36,2.40,1.36,1.71)=2.40$（$0\text{x}0E0$ 是 8 字节，最长）。没有更高优先级，所以</p>
+  <script type="text/x-tex" data-display="1">R_1=1.02+2.40=3.42\le10.\ \checkmark</script>
+
+  <p><strong>第二条：$0\text{x}0A0$。</strong>它要等 $B=2.40$，还要等 $0\text{x}080$ 的一帧（$R=3.42&lt;10$，只来一次）：</p>
+  <script type="text/x-tex" data-display="1">R_2=1.02+2.40+\left\lceil\frac{3.42}{10}\right\rceil\times1.02=3.42+1.02=4.44\le10.\ \checkmark</script>
+
+  <p><strong>第三条：$0\text{x}0C0$。</strong>两条 $10\ \text{ms}$ 报文各来一次：</p>
+  <script type="text/x-tex" data-display="1">R_3=1.36+2.40+2\times1.02=3.76+2.04=5.80\le20.\ \checkmark</script>
+
+  <p><strong>第四条：$0\text{x}0E0$。</strong>$B_4=\max(1.36,1.71)=1.71$，干扰来自前三条：</p>
+  <script type="text/x-tex" data-display="1">R_4=2.40+1.71+\left(2\times1.02+1.36\right)=4.11+3.40=7.51\le20.\ \checkmark</script>
+
+  <p><strong>第五条：$0\text{x}1A0$</strong>（$T=20$ 但 $D=10$，因为它必须在 10 ms 内被转发给 ADAS）。$B_5=1.71$，干扰来自前四条：</p>
+  <script type="text/x-tex" data-display="1">R_5=1.36+1.71+\left(2\times1.02+1.36+2.40\right)=3.07+5.80=8.87\le10.\ \checkmark</script>
+
+  <p><strong>第六条：$0\text{x}300$。</strong>它是最后一条，$B_6=0$，干扰来自前五条：</p>
+  <script type="text/x-tex" data-display="1">R_6=1.71+0+\left(2\times1.02+1.36+2.40+1.36\right)=1.71+7.16=8.87\le40.\ \checkmark</script>
+
+  <p><strong>结论：六条全部通过。</strong>但请注意 $0\text{x}1A0$：$8.87$ 对 $10$，只剩 $1.13\ \text{ms}$。整张表最脆的一环就是它——它周期 $20\ \text{ms}$、截止期 $10\ \text{ms}$、优先级却只排第五，是一个典型的"设计时没算清、评审时才被发现"的位置。</p>
+
+  <hr style="margin:1.4rem 0">
+
+  <p><strong>新需求。</strong>产品要加一条网关状态广播：8 字节，周期 $100\ \text{ms}$，$D=100\ \text{ms}$，$C=2.40\ \text{ms}$。ID 拟定为 $0\text{x}120$——比 $0\text{x}1A0$ 小，所以插在它前面。</p>
+
+  <p>重算（第 8 节已经给过结果，这里补上算式）：前三条不变；$0\text{x}0E0$ 的 $B$ 从 $1.71$ 涨到 $2.40$，$R$ 从 $7.51$ 到 $8.20$；$0\text{x}1A0$ 的干扰项多了一帧 $2.40$，响应时间被推过 $10\ \text{ms}$，于是两条 $10\ \text{ms}$ 报文各多来一次：</p>
+  <script type="text/x-tex" data-display="1">R_{1A0}=8.87+2.40+2\times1.02=13.31>10.</script>
+  <p><strong>超期 $3.31\ \text{ms}$。</strong>而这期间 $U$ 只从 $0.503$ 涨到 $0.527$——<em>利用率涨了 2.4 个百分点，一条碰撞信号就没了。</em></p>
+
+  <p><strong>三个可选方案，按代价排序：</strong></p>
+  <ol style="margin:.3rem 0">
+    <li><strong>把 ID 挪到最后（$0\text{x}3FF$）。</strong>零成本，只改 DBC。$0\text{x}1A0$ 的 $R$ 变成 $9.56\le10$——通过，余量 $0.44\ \text{ms}$。代价是新报文自己的 $R$ 变成 $13.31$（它的 $D=100$，毫无压力）。<em>这是本节最该记住的做法：先用"优先级"这个免费的旋钮，再动硬件。</em></li>
+    <li><strong>把波特率提到 $125\ \text{kbit/s}$。</strong>所有 $C$ 除以 $2.5$，$U$ 降到 $0.20$，$R$ 全部在 $3.5\ \text{ms}$ 以内。但这要动收发器、终端电阻与线束的 EMC 余量，代价高得多。</li>
+    <li><strong>把 $0\text{x}1A0$ 的转发预算放宽到 $14\ \text{ms}$。</strong>这是需求侧的改动，要 ADAS 那边确认功能上能不能接受。$13.31&lt;14$，代价是"让一个安全相关信号的延迟变差 $40\%$"。</li>
+  </ol>
+
+  <p><strong>评审的结论应该怎么写？</strong>不是"加一条报文，负载还有余量"，而是：</p>
+  <blockquote style="margin:.6rem 0">在把新报文 ID 取为 $0\text{x}120$ 的方案下，$0\text{x}1A0$ 的最坏响应时间为 $13.31\ \text{ms}$，超过其 $10\ \text{ms}$ 截止期，<strong>不可接受</strong>。将新报文的 ID 改为 $0\text{x}3FF$ 后，$0\text{x}1A0$ 的最坏响应时间为 $9.56\ \text{ms}$，余量 $0.44\ \text{ms}$，<strong>建议采用</strong>。</blockquote>
+
+  <p>这段话里的每个数都可以被第三个人用同一套公式复核。这就是"用数学解决工程问题"和"用经验说服同事"的区别。</p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>LAB：用 Python 算 RTA</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▣</span>LAB · 六条报文、一次周期扫描</div>
+  <p>下面的代码五十几行，实现了第 3–8 节的全部内容：迭代求不动点、带阻塞项、整表判定，以及"扫描某条报文的周期找临界值"。把它存成 <code>u20_lab.py</code> 直接跑，输出与本节末尾一致。</p>
+
+  <pre><code>import math
+
+BUS = [
+    # (报文, 周期 T, 传输时间 C, 截止期 D)  按优先级从高到低
+    ("0x080", 10, 1.02, 10),
+    ("0x0A0", 10, 1.02, 10),
+    ("0x0C0", 20, 1.36, 20),
+    ("0x0E0", 20, 2.40, 20),
+    ("0x1A0", 20, 1.36, 10),   # 网关转发预算 10 ms
+    ("0x300", 40, 1.71, 40),
+]
+
+def blocking(msgs, i):
+    """非抢占阻塞 B_i：比 i 低优先级的所有报文里，最长的那一帧"""
+    return max([m[2] for m in msgs[i + 1:]], default=0.0)
+
+def rta(msgs, i, nonpreemptive=True, verbose=False):
+    """第 i 条报文的最坏响应时间；verbose 时打印迭代过程"""
+    base = msgs[i][2] + (blocking(msgs, i) if nonpreemptive else 0.0)
+    R = base                                   # R^(0) = C_i + B_i
+    while True:
+        nxt = base + sum(math.ceil(R / msgs[j][1] - 1e-9) * msgs[j][2]
+                         for j in range(i))    # 只累加高优先级的干扰
+        if verbose:
+            print(f"    R = {R:6.2f}   -&gt;   {nxt:6.2f}")
+        if abs(nxt - R) &lt; 1e-9:                 # 到了不动点
+            return R
+        R = nxt
+
+def analyse(msgs, tag="", nonpreemptive=True):
+    R = [rta(msgs, i, nonpreemptive) for i in range(len(msgs))]
+    ok = all(R[i] &lt;= msgs[i][3] + 1e-9 for i in range(len(msgs)))
+    print(f"{tag} U = {sum(m[2] / m[1] for m in msgs):.4f}   可调度 = {ok}")
+    print("  报文         T     C     D      R    判定")
+    for i, (mid, T, C, D) in enumerate(msgs):
+        print(f"  {mid:6} {T:5} {C:5.2f} {D:5} {R[i]:6.2f}    "
+              f"{'通过' if R[i] &lt;= D + 1e-9 else '超期'}")
+    return R, ok
+
+if __name__ == "__main__":
+    analyse(BUS, "车身总线（含阻塞）：")
+    print("\n0x1A0 的迭代过程：")
+    rta(BUS, 4, verbose=True)
+    print("\n同一张表，把阻塞项关掉（只算干扰）：")
+    analyse(BUS, "预占式模型：", nonpreemptive=False)
+    print("\n再看第 4 节那组报文（关掉阻塞才能复现六步爬升）：")
+    HARD = [("A", 10, 3, 10), ("B", 12, 4, 12), ("C", 40, 10, 40)]
+    analyse(HARD, "六步组：", nonpreemptive=False)
+    rta(HARD, 2, nonpreemptive=False, verbose=True)
+    print("\n扫描 0x080 的周期，找临界值：")
+    for t1 in [10, 8, 6, 5, 4.95, 4.94, 4.5, 4, 3]:
+        BUS[0] = ("0x080", t1, 1.02, 10)
+        R = [rta(BUS, i) for i in range(len(BUS))]
+        ok = all(R[i] &lt;= BUS[i][3] + 1e-9 for i in range(len(BUS)))
+        u = sum(m[2] / m[1] for m in BUS)
+        print(f"  T1 = {t1:5}   U = {u:.3f}   R(0x1A0) = {R[4]:6.2f}   "
+              f"{'通过' if ok else '超期'}")</code></pre>
+
+  <p><strong>预期输出。</strong>（这是真实跑出来的结果，不是手写的。）</p>
+
+  <pre><code>车身总线（含阻塞）： U = 0.5028   可调度 = True
+  报文         T     C     D      R    判定
+  0x080     10  1.02    10   3.42    通过
+  0x0A0     10  1.02    10   4.44    通过
+  0x0C0     20  1.36    20   5.80    通过
+  0x0E0     20  2.40    20   7.51    通过
+  0x1A0     20  1.36    10   8.87    通过
+  0x300     40  1.71    40   8.87    通过
+
+0x1A0 的迭代过程：
+    R =   3.07   -&gt;     8.87
+    R =   8.87   -&gt;     8.87
+
+同一张表，把阻塞项关掉（只算干扰）：
+预占式模型： U = 0.5028   可调度 = True
+  报文         T     C     D      R    判定
+  0x080     10  1.02    10   1.02    通过
+  0x0A0     10  1.02    10   2.04    通过
+  0x0C0     20  1.36    20   3.40    通过
+  0x0E0     20  2.40    20   5.80    通过
+  0x1A0     20  1.36    10   7.16    通过
+  0x300     40  1.71    40   8.87    通过
+
+再看第 4 节那组报文（关掉阻塞才能复现六步爬升）：
+六步组： U = 0.8833   可调度 = True
+  报文         T     C     D      R    判定
+  A         10  3.00    10   3.00    通过
+  B         12  4.00    12   7.00    通过
+  C         40 10.00    40  34.00    通过
+    R =  10.00   -&gt;    17.00
+    R =  17.00   -&gt;    24.00
+    R =  24.00   -&gt;    27.00
+    R =  27.00   -&gt;    31.00
+    R =  31.00   -&gt;    34.00
+    R =  34.00   -&gt;    34.00
+
+扫描 0x080 的周期，找临界值：
+  T1 =    10   U = 0.503   R(0x1A0) =   8.87   通过
+  T1 =     8   U = 0.528   R(0x1A0) =   9.89   通过
+  T1 =     6   U = 0.571   R(0x1A0) =   9.89   通过
+  T1 =     5   U = 0.605   R(0x1A0) =   9.89   通过
+  T1 =  4.95   U = 0.607   R(0x1A0) =   9.89   通过
+  T1 =  4.94   U = 0.607   R(0x1A0) =  11.93   超期
+  T1 =   4.5   U = 0.627   R(0x1A0) =  11.93   超期
+  T1 =     4   U = 0.656   R(0x1A0) =  11.93   超期
+  T1 =     3   U = 0.741   R(0x1A0) =  13.97   超期</code></pre>
+
+  <p><strong>四个值得停下来看的地方。</strong></p>
+
+  <p><strong>① 迭代只有两步。</strong>$0\text{x}1A0$ 从 $3.07$ 一步跳到 $8.87$ 就停了。为什么这么快？因为它所有的高优先级报文周期都 $\ge10\ \text{ms}$，而 $R=8.87&lt;10$，所以每条只来一次——取整全都是 $1$，一步就把账算清了。第 4 节那个例子要六步，是因为它的高优先级报文周期短（$10$、$12$）而响应时间长（$34$），取整会一层层往上跳。</p>
+
+  <p><strong>② 关掉阻塞，$R$ 全体缩水。</strong>对比两张表：$1.02$、$2.04$、$3.40$、$5.80$、$7.16$、$8.87$ 与含阻塞的 $3.42$、$4.44$、$5.80$、$7.51$、$8.87$、$8.87$。差别恰好是各自的 $B_i$（$2.40$、$2.40$、$2.40$、$1.71$、$1.71$、$0$）——这就是第 8 节说的"每人各付一笔"。<em>注意最后一条报文的两列相同：它是最低优先级，$B=0$。</em></p>
+
+  <p><strong>③ 六步组的 $U=0.883$ 也能过，但一开阻塞就崩。</strong>如果把这组的 <code>nonpreemptive</code> 改回 <code>True</code>，$A$ 的 $B=10$，$R_A=13&gt;10$ 立刻超期。这是本 LAB 最想让你看到的一件事：<strong>同一个算法，加不加那一项，结论可以完全相反</strong>。所以"CAN 上不能只用课本的 RTA"这句话不是吹毛求疵。</p>
+
+  <p><strong>④ 临界周期是 $4.945\ \text{ms}$，而且是"跳"过去的。</strong>扫描结果里，$T_1=4.95$ 还通过（$R=9.89$），$4.94$ 就超期（$11.93$）。为什么？因为 $R$ 在 $9.89$ 附近时 $\lceil9.89/4.95\rceil=2$，而 $\lceil9.89/4.94\rceil=3$——多出的一帧 $1.02$ 又把 $R$ 推到 $11.93$。<em>临界值不是连续变的，它是被取整"卡"出来的。</em></p>
+
+  <p><strong>动手改三个地方：</strong></p>
+  <ol style="margin:.3rem 0">
+    <li>把 $0\text{x}120$（$C=2.40$、$T=100$）<strong>插到 <code>BUS</code> 的第 5 个位置</strong>，看 $0\text{x}1A0$ 变成 $13.31$；再把它插到最后，看变成 $9.56$。这就是第 8 节那张表的代码版。</li>
+    <li>给两条 $10\ \text{ms}$ 报文加 $J=1.5$（在 <code>rta</code> 里加一个 <code>J</code> 参数，用 $\lceil(R+J_j)/T_j\rceil$），复现第 9 节的 $10.91$。</li>
+    <li>把 <code>print</code> 里的 <code>R</code> 和 <code>nxt</code> 都打印出来，并额外打印每一轮的取整值。<em>你会看到取整在什么时候跳，那才是"超期"真正的发生时刻。</em></li>
+  </ol>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 一条 8 字节的标准数据帧，跑在 $500\ \text{kbit/s}$ 上。分别按"不计位填充"、"$\kappa=8\%$"、"最坏填充 $\lfloor(34+8N-1)/4\rfloor$"三种口径算 $C$，并说明为什么工程上常用中间那个。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$N=8$：$L=47+64=111$ 位。</p>
+      <p>不计填充：$C=111/500000=0.222\ \text{ms}$。</p>
+      <p>$\kappa=8\%$：$C=111\times1.08/500000=0.240\ \text{ms}$。</p>
+      <p>最坏填充：$\lfloor(34+64-1)/4\rfloor=\lfloor97/4\rfloor=24$ 位，$C=(111+24)/500000=0.270\ \text{ms}$。</p>
+      <p>工程上取 $8\%$：不计填充会低估（上界不保守），最坏填充要求数据是精心构造的（比如连续同极性位），实测几乎达不到，用它会让预算过于悲观。8 字节约 $9$ 位填充，是随机载荷下的合理估计。<strong>关键是：选定一个口径并写进设计规范，全项目统一。</strong></p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 一条总线上有五条报文（$T$ 单位 ms）：$(T,C)=(10,1.0),(10,1.5),(20,1.5),(20,2.0),(50,2.5)$。算 $U$；再用 $n=5$ 的 RM 界判断它是否一定可调度。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$U=1.0/10+1.5/10+1.5/20+2.0/20+2.5/50=0.1+0.15+0.075+0.1+0.05=0.475$。</p>
+      <p>$n=5$ 的界是 $5(2^{1/5}-1)=5\times0.14870=0.7435$。$0.475&lt;0.7435$，所以<strong>一定可调度</strong>（若按 RM 排序且 $D=T$）。</p>
+      <p>注意"一定"两个字：不管这五条报文的相位怎么错开、周期怎么调（只要 $U$ 不变），结论都成立。这就是充分条件的好处——不用算 RTA。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 四条报文，按优先级从高到低编号 1–4，参数为 $(T,C)$：$1:(10,2)$、$2:(20,3)$、$3:(25,5)$、$4:(50,6)$。截止期都等于周期，单位 ms，暂不计阻塞。用迭代法算 $R_4$，写出每一轮的取整值，并判定。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$R_4=6+\lceil R/10\rceil\cdot2+\lceil R/20\rceil\cdot3+\lceil R/25\rceil\cdot5$。</p>
+      <p>$R^{(0)}=6$：$\lceil0.6\rceil=1,\lceil0.3\rceil=1,\lceil0.24\rceil=1$，$R^{(1)}=6+2+3+5=16$。</p>
+      <p>$R=16$：$\lceil1.6\rceil=2,\lceil0.8\rceil=1,\lceil0.64\rceil=1$，$R=6+4+3+5=18$。</p>
+      <p>$R=18$：$\lceil1.8\rceil=2,\lceil0.9\rceil=1,\lceil0.72\rceil=1$，$R=18$ ✓。</p>
+      <p>所以 $R_4=18\le D_4=50$，通过。$U=0.2+0.15+0.2+0.12=0.67$。</p>
+      <p>顺带看第 3 条：$R_3=5+\lceil R_3/10\rceil\cdot2+\lceil R_3/20\rceil\cdot3$。$R^{(0)}=5\to5+2+3=10\to10+2+3=10$，所以 $R_3=10\le25$ ✓。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 已有两条报文 $A(T=10,C=3)$、$B(T=12,C=4)$，都满足 $D=T$。现在要加第三条 $C$（$T=20$，$D=20$）。把 $C_3$ 看作变量：$U&lt;1$ 允许的 $C_3$ 最大是多少？而 RTA 允许的最大 $C_3$ 又是多少？两者为什么不一样？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$U&lt;1$：$0.3+0.3333+C_3/20&lt;1\Rightarrow C_3&lt;7.33$。所以按利用率，$C_3$ 可以给到 $7.33\ \text{ms}$。</p>
+      <p>RTA：$R_3=C_3+\lceil R_3/10\rceil\cdot3+\lceil R_3/12\rceil\cdot4\le20$。试 $C_3=6$：$R=6\to6+3+4=13\to6+6+8=20$（$\lceil13/10\rceil=2,\lceil13/12\rceil=2$）$\to$ 在 $R=20$ 时 $\lceil20/10\rceil=2,\lceil20/12\rceil=2$，$R=20$ ✓ 恰好卡住。$C_3=6.1$：$R=6.1\to13.1\to20.1$，而 $\lceil20.1/10\rceil=3$，立刻跳到 $6.1+9+8=23.1&gt;20$ ✗。</p>
+      <p>所以临界值在 $C_3=6$ 附近，而利用率允许到 $7.33$。<strong>差的那 $1.33\ \text{ms}$ 就是取整的代价</strong>：$U$ 允许你"平均"用到 $7.33$，但在某个具体窗口里，多的那一点会被整帧放大。</p>
+      <p>把中间那段取出来就是一个现成的反例：取 $C_3=7$，则 $U=0.3+0.3333+0.35=0.983\lt1$，而 $R_3=7\to14\to21\to24$，$24\gt D_3=20$——<strong>$U$ 小于 $1$，却不可调度</strong>，和第 6 节那个反例是同一个机制。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 重新看第 11 节的六条报文。假设两条 $10\ \text{ms}$ 报文（$0\text{x}080$、$0\text{x}0A0$）的软件释放抖动上界是 $J=2\ \text{ms}$（其余为 $0$）。用 (12) 式重算 $R_{0\text{x}1A0}$，判定是否仍然通过。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$R_5=1.36+1.71+J_5+\lceil(R_5+2)/10\rceil\cdot1.02\times2+\lceil R_5/20\rceil\cdot1.36+\lceil R_5/20\rceil\cdot2.40$，其中 $J_5=0$。</p>
+      <p>从 $3.07$ 起：$\lceil5.07/10\rceil=1$，两条各 $1.02$，$R=3.07+2.04+1.36+2.40=8.87$。</p>
+      <p>再代：$\lceil(8.87+2)/10\rceil=\lceil1.087\rceil=2$，于是两条各来两次：$R=3.07+4.08+1.36+2.40=10.91$。</p>
+      <p>再代：$\lceil12.91/10\rceil=2$，稳定在 $10.91$。</p>
+      <p>$10.91&gt; D=10$，<strong>超期</strong>。注意 $0\text{x}1A0$ 自己的抖动是 $0$，它完全是被别人的抖动拖下水的。这也说明抖动指标必须按"对下游的影响"分配，而不是"谁的软件难写"。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 证明 RM 利用率界在 $n=2$ 时是紧的：取 $T_1=1$、$T_2=\sqrt2$、$C_1=\sqrt2-1$、$C_2=2-\sqrt2$，验证 (i) $U=2(\sqrt2-1)$；(ii) $R_2=T_2$ 恰好取等；(iii) 把 $C_2$ 增大任意小量就会超期。然后说明这个例子为什么证明了"界不能再提高"。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>（i）$U=C_1/T_1+C_2/T_2=(\sqrt2-1)+\dfrac{2-\sqrt2}{\sqrt2}=(\sqrt2-1)+(\sqrt2-1)=2(\sqrt2-1)\approx0.8284$。</p>
+      <p>（ii）$R_2=C_2+\lceil R_2/T_1\rceil C_1$。代入 $R_2=\sqrt2$：$\lceil\sqrt2/1\rceil=2$，故右边 $=(2-\sqrt2)+2(\sqrt2-1)=2-\sqrt2+2\sqrt2-2=\sqrt2$ ✓。所以 $R_2=T_2$，恰好在截止期上。</p>
+      <p>（iii）$C_2$ 增到 $2-\sqrt2+\varepsilon$，则 $R_2=\sqrt2+\varepsilon$（取整仍是 $2$），立即 $R_2&gt; T_2$。所以这组报文是"刚好通过"的临界点。</p>
+      <p>为什么这说明界不能提高：若界能提高到 $0.8284+\delta$，那么任何 $U$ 在 $(0.8284,\,0.8284+\delta)$ 的报文组都该被保证可调度；但上面这一族（对任意 $\varepsilon$ 构造）在 $U=0.8284+\varepsilon'$ 时就超期，矛盾。<strong>所以 $2(\sqrt2-1)$ 是"保证可调度"的利用率上限，$\sqrt2-1$ 这个数不是凑出来的，它是"取整刚好翻倍"的那个临界点。</strong></p>
+      <p>把它推广到 $n$ 条：同样的"刚好卡住"的构造给出 $T_{i+1}/T_i=2^{1/n}$，联立所有 $R_i=T_i$ 解出的 $U$ 恰好是 $n(2^{1/n}-1)$。这就是界的一般证明的骨架（完整证明还要用交换论证说明 RM 是最坏情形下的最优排法）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 用第 11 节的六条报文，设计"满足截止期的最小总线带宽"：波特率取标准档 $\{500,250,125,100,83.3,50,33.3\}\ \text{kbit/s}$，$C$ 与波特率成反比（$C_i(B)=C_i(50\text{k})\times50/B$）。求最低可用的标准波特率，并给出临界带宽的估算。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>把所有 $C$ 按 $50/B$ 缩放后跑 RTA（LAB 的代码改一行即可）。结果：</p>
+      <p>$125\ \text{k}$、$100\ \text{k}$、$83.3\ \text{k}$、$50\ \text{k}$ 都通过（$U$ 分别是 $0.20$、$0.25$、$0.30$、$0.50$）；$40\ \text{k}$ 时 $R_{0\text{x}1A0}=13.61&gt;10$，不通过；$33.3\ \text{k}$ 时 $U=0.75$，$R=16.35$，更不行。</p>
+      <p>细扫可得临界带宽约 $44.5\ \text{kbit/s}$（$45\ \text{k}$ 通过，$44\ \text{k}$ 不通过）。所以标准档里最低可用的就是 <strong>$50\ \text{kbit/s}$</strong>——也就是说，这条总线现在的波特率已经是最低档了，没有"降速省钱"的空间。</p>
+      <p>这类计算的工程意义：它把"带宽"变成了一个有单位的预算。如果哪天要砍成本换更便宜的收发器，你可以立刻回答"降到 33.3 k 会牺牲哪三条报文"，而不是只能回答"可能会有点紧张"。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="C">
+  <div class="q">某组报文算出来 $U=0.96$（小于 1）。下面哪个结论<strong>一定</strong>成立？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>一定可调度，因为总线还有 4% 的空闲</button>
+  <button class="opt" data-k="B"><span class="key">B</span>一定不可调度，因为利用率已经很高了</button>
+  <button class="opt" data-k="C"><span class="key">C</span>什么都不能断定，必须逐条算 $R_i$ 与 $D_i$ 比较</button>
+  <button class="opt" data-k="D"><span class="key">D</span>只需算最低优先级那条的 $R$，它过了就全过了</button>
+  <div class="fb">C 对。$U&lt;1$ 只是必要条件，它保证长期不堆积，不保证某个窗口内的整数帧排得下。第 6 节的 $U=0.967$ 反例就是这样：平均还有 3.3% 空闲，但 $[0,24]$ 窗口里需要 25 ms 的发帧时间。A 是最典型的误解；B 过头了（$U=0.96$ 也可能通过，比如周期成整数倍时）；D 恰好反了——最低优先级那条的 $R$ 最大、最容易超，但"它过了就全过了"这句话在 $D_i\ne T_i$ 时不成立（某条中优先级报文的截止期可能更紧）。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">把一条报文的 ID 从 $0\text{x}3\text{C}0$ 改成 $0\text{x}0\text{A}0$（优先级变高），会发生什么？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>它自己的响应时间变短，对其他报文没有影响</button>
+  <button class="opt" data-k="B"><span class="key">B</span>它自己变快，同时所有优先级低于它的报文都可能变慢，甚至超期</button>
+  <button class="opt" data-k="C"><span class="key">C</span>所有报文都变快，因为总线仲裁更有效率了</button>
+  <button class="opt" data-k="D"><span class="key">D</span>没有影响，因为周期和字节数都没变</button>
+  <div class="fb">B 对。固定优先级的干扰是<strong>单向</strong>的：你只被比你高的干扰，只干扰比你低的。所以"提优先级"是一次零和的重新分配——你少等的那些时间，正是原来在你上面的那些报文多等的时间，而你下面所有报文都要多等你。这正是第 8 节"ID 分配就是延迟分配"的意思。A 漏掉了"你会变成别人的干扰源"；C 是错的（仲裁效率与 ID 大小无关，仲裁不占额外时间）；D 忽略了优先级本身就是延迟预算的一部分。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">一条非抢占的 CAN 上，新加一条<strong>最低优先级</strong>、8 字节、周期 $100\ \text{ms}$ 的报文。谁最可能因此超期？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>最高优先级那条，因为它最常被打断</button>
+  <button class="opt" data-k="B"><span class="key">B</span>新加的这条自己，因为它优先级最低</button>
+  <button class="opt" data-k="C"><span class="key">C</span>余量最小的那条中优先级报文</button>
+  <button class="opt" data-k="D"><span class="key">D</span>谁都不会，因为低优先级报文不干扰高优先级</button>
+  <div class="fb">C 对。关键在"每人各付一笔、但只有余量小的会死"：新报文作为<em>阻塞源</em>，给所有比它高的报文都加了至多 $C_{\text{new}}$，一分不少，但最高优先级报文的响应时间本来只有几毫秒、截止期却很松，多等一帧毫无感觉；中优先级报文往往排在"干扰已经很多、截止期又紧"的位置，多出来的这一帧正好把它推过线。D 错在把"只算干扰"的模型当成了全部——真实 CAN 是非抢占的，阻塞账人人要付。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<div class="table-wrap" style="overflow-x:auto">
+<table>
+  <thead><tr><th style="width:30%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>一帧的位数</td><td>$L(N)=47+8N$；位填充最坏 $\lfloor(34+8N-1)/4\rfloor$，工程取 $5\%$–$8\%$</td></tr>
+    <tr><td>传输时间</td><td>$C=L(1+\kappa)/B$；$500\ \text{kbit/s}$ 下 8 字节 $=0.24\ \text{ms}$</td></tr>
+    <tr><td>响应时间方程</td><td>$R_i=C_i+B_i+\sum_{j\in\mathrm{hp}(i)}\lceil R_i/T_j\rceil C_j$（不计阻塞时 $B_i=0$）</td></tr>
+    <tr><td>阻塞</td><td>$B_i=\max_{k\in\mathrm{lp}(i)}C_k$；最低优先级 $B=0$，最高优先级的 $B$ 是全表最大</td></tr>
+    <tr><td>迭代</td><td>$R^{(0)}=C_i+B_i$，$R^{(k+1)}=f(R^{(k)})$；单调不减；任一步 $&gt; D_i$ 即判超期；发散 $\iff$ $\sum_{\mathrm{hp}}C_j/T_j\ge1$</td></tr>
+    <tr><td>为什么收敛</td><td>$f$ 单调不减 $+$ 值域离散有限 $\Rightarrow$ 单调序列有限步稳定于<strong>最小不动点</strong></td></tr>
+    <tr><td>利用率</td><td>$U=\sum C_i/T_i\le1$ 是必要条件，<strong>不是</strong>充分条件</td></tr>
+    <tr><td>RM 界</td><td>$U\le n(2^{1/n}-1)$：$n=1,2,3,4,5$ 分别为 $1.000,\,0.828,\,0.780,\,0.757,\,0.743$；$n\to\infty$ 为 $\ln2=0.693$</td></tr>
+    <tr><td>抖动</td><td>$R_i=C_i+B_i+J_i+\sum\lceil(R_i+J_j)/T_j\rceil C_j$；抖动的影响是<strong>阶梯式</strong>的</td></tr>
+    <tr><td>排队（平均）</td><td>$M/D/1$：$W_q=\dfrac{\rho}{2(1-\rho)}C$；$\rho=0.5,0.8,0.9,0.95$ 时分别为 $0.5C,2C,4.5C,9.5C$</td></tr>
+    <tr><td>复杂度</td><td>整表判定 $O(k\,n^2)$，$k$ 为平均迭代步数（常 2–5）</td></tr>
+  </tbody>
+</table>
+</div>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>最坏情况是可以算出来的，不用测。</strong>临界时刻把所有相位排布一次性考虑进去，得到的是一个可以被第三方复核的上界——这是仿真永远给不了的东西。</li>
+    <li><strong>利用率不等于可调度性。</strong>$U&lt;1$ 只说明长期不堆积；能不能在某个截止期前送到，要看响应时间方程。而且响应时间对参数不是连续敏感的：它会在某些点上整帧往上跳。</li>
+    <li><strong>优先级是延迟预算的分配器。</strong>改一个 ID 等于重新分配所有人的等待时间；非抢占让"低优先级"也能拖住"高优先级"，而死者总是余量最小的那条中优先级。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">到这里，我们第一次把一整套数学完整地按在了一个真实的工程问题上：集合（哪些报文干扰哪些）、量词（$\forall i$ 与反例）、单调性（为什么迭代必停）、极限（$0.693$ 从哪来）、排队论（平均有多慢）。<strong>没有一件工具是高深的，但组合起来的结论是硬的。</strong></p>
+
+<p>如果你还想往两边走一步：往<strong>左</strong>是 u16 的信息论——CAN 的带宽为什么天生稀缺、为什么"多一帧"的代价不是线性的、编码与压缩能把它省回多少；那里你会看到，本单元的 $U$ 其实是"每秒能传多少比特"这个问题的一个特例。往<strong>右</strong>是 u18 的综合项目——把这些模型拼成一个完整的车：传感器采样、总线传输、控制器计算、执行器响应，每一段都有自己的延迟与抖动，而端到端的截止期要把它们全加起来。本单元只算了一段；整条链上的算法，还是这同一套。</p>
+
+
+<script type="application/json" class="objectives">
+[
+  "写出 CAN 帧传输时间 $C$ 的估算，并说明位填充的影响",
+  "用响应时间分析的不动点迭代，算出每条报文的最坏响应时间",
+  "构造一个 $U<1$ 却不可调度的例子",
+  "说清非抢占调度下“加一条低优先级大报文”为什么能拖垮中优先级",
+  "叙述速率单调界 $n(2^{1/n}-1)$ 并说出它的含义",
+  "解释 $M/D/1$ 的等待为什么在利用率接近 1 时爆炸"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

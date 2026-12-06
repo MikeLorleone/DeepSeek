@@ -1,0 +1,1502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>概率论：不确定性的语言 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u09" data-root="../">
+
+<p class="kicker">第二阶段 · 不确定性 · 第 9 单元</p>
+<h1>概率论：不确定性的语言</h1>
+<p class="lede">一辆 3.2 万公里的车亮了故障灯，读出来是 P0420「催化器效率低于阈值」。服务顾问说：这台仪器 99% 准，那就是坏了，换，八千块。车主说：车开着一点毛病没有，先清码。两个人都不是胡说，但两个人都在猜。这一单元要做的，是把这场争论变成一次除法——而除出来的答案，会让两个人都愣一下。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">一条故障码，三个数字</a></li>
+    <li><a href="#s2">样本空间：把「可能」装进一个集合</a></li>
+    <li><a href="#s3">三条公理：概率是什么，不是什么</a></li>
+    <li><a href="#s4">条件概率：信息改的是分母</a></li>
+    <li><a href="#s5">全概率：把一件事拆成几条路</a></li>
+    <li><a href="#s6">贝叶斯：信念的算术</a></li>
+    <li><a href="#s7">独立性：最常被假设、最容易被辜负</a></li>
+    <li><a href="#s8">随机变量：把结果翻译成数字</a></li>
+    <li><a href="#s9">期望与方差：线性性是免费的</a></li>
+    <li><a href="#s10">三个必背的分布：二项、泊松、几何</a></li>
+    <li><a href="#s11">大数定律：为什么平均会稳定</a></li>
+    <li><a href="#s12">中心极限定理：无序中涌现秩序</a></li>
+    <li><a href="#s13">工程现场：把概率装到车上</a></li>
+    <li><a href="#s14">LAB：用 10 万次模拟验证一个除法</a></li>
+    <li><a href="#s15">习题</a></li>
+    <li><a href="#s16">自测与速查</a></li>
+  </ol>
+</div>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一条故障码引发的争论</div>
+  <p>先把场景钉死，因为概率题一旦数字含糊，讨论就会变成吵架。</p>
+  <p><strong>车与码：</strong>某 1.5T 车型，3.2 万公里，仪表 MIL 常亮，读码 P0420「催化器储氧能力低于阈值」。它不看瞬间值，而是 ECU 用前后氧传感器信号的相关性算出的一个指标，连续两个驾驶循环超限才点亮。冻结帧正常，没有失火，没有氧传感器码。</p>
+  <p><strong>已知的三个数：</strong>售后统计说，这个车型在 3 万公里这个里程段，<strong>真的</strong>出现催化器效率不足的比例是 <strong>1%</strong>；台架试验说，<strong>真坏了</strong>的车里，这套判定逻辑能报出码的比例是 <strong>99%</strong>；也是台架试验，<strong>健康</strong>的车里，它误报的比例是 <strong>2%</strong>（等价地说，「特异度」是 98%）。</p>
+  <p><strong>争论：</strong>服务顾问的推理是「仪器 99% 准，所以 99% 是坏了」；车主的推理是「这车况这么好，坏的概率很低，先清码观察」。一个用 99%，一个用 1%，两个人各拿了一个真实的数字，却得出了相反的结论。</p>
+  <p>如果你现在也被问「那到底该不该换」，你的答案是什么？99%？2%？一半一半？</p>
+  <p><strong>正确的答案是 33%。</strong>不是 99%，也不是 2%。而且这个 33% 不是拍脑袋，是用上面那三个数<strong>算</strong>出来的。这一单元的大部分内容，就是为了让这个 33% 变成一件你能亲手复核、并且能解释给别人听的事。</p>
+</div>
+
+<h2 id="s1"><span class="num">1</span>一条故障码，三个数字</h2>
+
+<p>在动手算之前，先看清楚这三个数各自「条件」在谁身上。这是概率论里最低级、也最致命的错误来源：<strong>把条件搞反</strong>。</p>
+
+<table>
+  <thead><tr><th style="width:26%">你听到的说法</th><th style="width:34%">它的精确写法</th><th style="width:14%">数值</th><th>读作</th></tr></thead>
+  <tbody>
+    <tr><td>「这车有 1% 的概率是真坏了」</td><td>$\Pr(\text{坏})=0.01$</td><td class="num">0.01</td><td>先验：还没做任何检测时的信念</td></tr>
+    <tr><td>「真坏了，仪器 99% 能查出来」</td><td>$\Pr(+ \mid \text{坏})=0.99$</td><td class="num">0.99</td><td>灵敏度（sensitivity），也叫召回率、检测率</td></tr>
+    <tr><td>「没坏的车，2% 会被误报」</td><td>$\Pr(+ \mid \text{好})=0.02$</td><td class="num">0.02</td><td>虚警率（false alarm rate），$1-$特异度</td></tr>
+    <tr><td>「报了码，所以有 ? 概率是真坏了」</td><td>$\Pr(\text{坏} \mid +)=?$</td><td class="num">?</td><td>后验：看到证据之后的信念</td></tr>
+  </tbody>
+</table>
+
+<p>第四行才是我们要的。前三行都是它的原料，但没有一行等于它。注意第二行与第四行的差别：<strong>它们的条件与结论正好互换了位置</strong>。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>「99% 准」这句话几乎总是被人听反</div>
+  <p>$\Pr(+ \mid \text{坏})$ 与 $\Pr(\text{坏} \mid +)$ 是两个完全不同的数，而且在真实世界里经常相差一个数量级。日常语言把它们都叫「准确率」，于是讨论必然出错。</p>
+  <p>一个不带任何数学的类比：<strong>「着火的房子 90% 会冒烟」不蕴涵「冒烟的房子里 90% 在着火」。</strong>烧柴的炉子、冬天的排气管、邻居家的烧烤，都在冒烟。冒烟这件事对「着火」既不充分也不特异，就像 2% 的误报率对「催化器坏了」既不充分也不特异。</p>
+  <p>所以第一件要建立的肌肉记忆是：<strong>看到「A 条件下 B 的概率」，先问一句「那 B 条件下 A 呢」。</strong>这一问，就是整单元的开端。</p>
+</div>
+
+<h3>为什么不能直接把 0.99 和 0.01 相乘</h3>
+
+<p>很多人会这样算：$0.99 \times 0.01 = 0.0099$，于是说「真坏且报码的概率是 0.99%」。这个乘法<strong>是对的</strong>——但它算的不是你要的东西。它算的是「在所有车里，既真坏又报码的比例」，也就是<strong>真阳性占总体的比例</strong>，而不是「阳性里真坏的占比」。</p>
+
+<p>这两个比例的分母不一样：前者是「所有车」，后者是「所有报码的车」。0.0099 是分子，我们缺的是分母——所有报码车的比例。而健康车比真坏的车多 99 倍，那 2% 的误报砸在这 99 倍上，产生的绝对数量会远远超过真阳性。</p>
+
+<p>所以真正需要的两条工具是：</p>
+
+<ul>
+  <li><strong>乘法</strong>：把「先验」和「条件概率」乘起来，得到某条特定路径的概率（「真坏且报码」= $0.01\times0.99$）。</li>
+  <li><strong>加法</strong>：把所有能导致「报码」的互斥路径加起来，得到分母（「报码」= 「坏且报」+「好且误报」）。</li>
+</ul>
+
+<p>这两件事分别叫<strong>乘法公式</strong>与<strong>全概率公式</strong>，它们的组合就是<strong>贝叶斯公式</strong>。但在写公式之前，我们得先把「概率」这个词本身说清楚——否则乘法与加法为什么合法，就永远是个谜。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>概率不是「可能性的感觉」，它是<strong>一个定义在事件集合上、满足三条加法规则的非负数</strong>。一旦你这么看它，所有定理都变成了纯粹的算术：把一件事拆成互斥的几块，各自算，再加起来。</p>
+  <p>而在这套算术里，「信念」第一次变成了可以更新、可以传递、可以出错也可以被纠正的量。你不是「相信」或「不相信」，你可以写下一个数，然后让证据把它改写成另一个数。</p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>样本空间：把「可能」装进一个集合</h2>
+
+<p>概率论的第一个动作不是算，是<strong>列清单</strong>：把所有可能发生的结果，一个不漏地写下来。这份清单叫<strong>样本空间</strong>（sample space），记作 $\Omega$。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 样本空间与事件 <em>SAMPLE SPACE / EVENT</em></div>
+  <p>一次试验（experiment）所有可能结果组成的集合叫<strong>样本空间</strong> $\Omega$，其中每个结果 $\omega$ 叫<strong>样本点</strong>。$\Omega$ 的<strong>子集</strong> $A\subseteq\Omega$ 叫<strong>事件</strong>（event）。</p>
+  <p>事件之间的运算就是集合运算（回指 u02）：</p>
+  <ul style="margin:.3rem 0">
+    <li>$A\cup B$：$A$ 或 $B$ 发生（至少一个）；</li>
+    <li>$A\cap B$：$A$ 与 $B$ 同时发生，也写作 $AB$；</li>
+    <li>$A^{c}=\Omega\setminus A$：$A$ 不发生，也叫补事件，有时记作 $\bar A$；</li>
+    <li>$A\cap B=\varnothing$ 时称 $A$ 与 $B$ <strong>互斥</strong>（mutually exclusive）——它们不可能同时发生。</li>
+  </ul>
+  <p>$\Omega$ 本身叫<strong>必然事件</strong>，$\varnothing$ 叫<strong>不可能事件</strong>。一组事件 $A_1,\dots,A_n$ 若两两互斥且并起来正好是 $\Omega$，称它们是一个<strong>分割</strong>（partition）。</p>
+</div>
+
+<p>拿那台车做例子。最细的样本空间是四个点：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Omega=\{(\text{坏},+),\ (\text{坏},-),\ (\text{好},+),\ (\text{好},-)\}.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>四个点，正好是「真实状态」乘上「检测结果」的笛卡尔积（u02 里那个 $\{0,1\}\times\{0,1\}$）。四个事件：$\{$坏$\}=\{(\text{坏},+),(\text{坏},-)\}$，$\{+\}=\{(\text{坏},+),(\text{好},+)\}$，它们的交是 $\{(\text{坏},+)\}$——<strong>真阳性</strong>；而 $\{(\text{好},+)\}$ 是<strong>假阳性</strong>，$\{(\text{坏},-)\}$ 是<strong>漏报</strong>。这四个格子，就是第 13 节讲误报/漏报权衡时那张 2×2 表的全部内容。</p>
+
+<p>为什么先做这件事值得？因为<strong>概率的所有加法都建立在「互斥」上</strong>：不能把「报码」与「真坏」相加（会重叠），但可以把「坏且报」与「好且报」相加。列清单就是为了找到一组能合法相加的格子。</p>
+
+<h3>古典概型：等可能时，概率就是数数</h3>
+
+<p>最简单的一类问题是：$\Omega$ 有 $n$ 个等可能的样本点，事件 $A$ 占了 $k$ 个，那么</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A)=\frac{|A|}{|\Omega|}=\frac{k}{n}.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>这时候概率论退化成了<strong>组合计数</strong>。三个工具够用了：</p>
+
+<ul>
+  <li><strong>乘法原理</strong>：做一件事分 $m$ 步，第 $i$ 步有 $n_i$ 种选法，总共 $n_1n_2\cdots n_m$ 种。</li>
+  <li><strong>排列</strong>：从 $n$ 个里<strong>有序</strong>取 $k$ 个，$n(n-1)\cdots(n-k+1)=\dfrac{n!}{(n-k)!}$ 种。</li>
+  <li><strong>组合</strong>：从 $n$ 个里<strong>无序</strong>取 $k$ 个，$\dbinom{n}{k}=\dfrac{n!}{k!\,(n-k)!}$ 种。差别只在「顺序算不算不同」。</li>
+</ul>
+
+<p>四个具体的数，都值得记在脑子里，因为它们会反复出现：</p>
+
+<table>
+  <thead><tr><th style="width:38%">问题</th><th style="width:30%">算式</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td>4 位数字 PIN，试 3 次命中</td><td>$3/10^4$</td><td class="num">$0.0003$</td></tr>
+    <tr><td>抛 10 次硬币，恰好 5 次正面</td><td>$\dbinom{10}{5}/2^{10}=252/1024$</td><td class="num">$0.2461$</td></tr>
+    <tr><td>49 选 6 的彩票中头奖</td><td>$1/\dbinom{49}{6}=1/13983816$</td><td class="num">$7.15\times10^{-8}$</td></tr>
+    <tr><td>23 个人里至少两人同生日</td><td>$1-\prod_{i=0}^{22}\frac{365-i}{365}$</td><td class="num">$0.5073$</td></tr>
+  </tbody>
+</table>
+
+<p>第三行说明「组合数长得有多快」：一千四百万分之一，比车祸死亡率还低两个数量级。第四行则是所有工程师都该有的一次「直觉被击穿」：<strong>只要 23 个人，就有一半以上的概率撞生日</strong>。40 个人时是 89.1%，60 个人时是 99.4%。</p>
+
+<p>为什么这么反直觉？因为人本能地算的是「有人和我同生日」，那是 $1-(364/365)^{22}\approx5.9\%$；而题目问的是「<strong>任意两人</strong>同生日」，配对数是 $\binom{23}{2}=253$ 对。概率随配对数增长，不是随人数。<strong>253 对里出现一次碰撞，比 22 次里出现一次，容易得多。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>古典概型的三个坑，每一个都很常见</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「等可能」是假设，不是事实。</strong>式 (2) 只在样本点等可能时成立。灌了铅的骰子、有系统性偏差的传感器、按里程分层的车辆，都不满足。用之前必须问：凭什么等可能？</li>
+    <li><strong>样本空间必须互斥且穷尽。</strong>把「报码」与「真故障」当成两个样本点列在一起，就同时违反了这两条：它们可以同时发生（不互斥），而且漏掉了「既没报也没坏」的大量情况（不穷尽）。<em>列清单时永远问：有没有重叠？有没有漏？</em></li>
+    <li><strong>「只有两种结果」不等于「各 50%」。</strong>催化器要么坏要么没坏，不等于各一半。这是把「样本点的个数」当成了「权重」，而概率是权重，不是个数。</li>
+  </ol>
+</div>
+
+<p>最后一条值得多说一句，因为它正是开场的那个陷阱的雏形。人的直觉默认「未知 = 均匀」，而概率论要求你<strong>为每个样本点单独指定权重</strong>。这些权重从哪来？一部分来自对称性（骰子、洗牌），一部分来自计数（古典概型），但绝大多数工程问题里，它们来自<strong>统计</strong>——也就是第 13 节和 u10 要做的事。</p>
+
+<h2 id="s3"><span class="num">3</span>三条公理：概率是什么，不是什么</h2>
+
+<p>到这里我们一直含糊地用着「概率」这个词。现在把它钉死。1933 年 Kolmogorov 给出了一个极简的定义，而这个定义的力量在于：它<strong>不关心概率从哪来</strong>，只规定它必须遵守什么规则。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 概率空间的三条公理 <em>KOLMOGOROV AXIOMS</em></div>
+  <p>设 $\Omega$ 是样本空间，$\mathcal F$ 是它的一些子集组成的集合（事件域），$\Pr$ 是定义在 $\mathcal F$ 上的实值函数。若满足：</p>
+  <ol style="margin:.3rem 0">
+    <li><strong>非负性</strong>：对任意事件 $A$，$\Pr(A)\ge0$；</li>
+    <li><strong>规范性</strong>：$\Pr(\Omega)=1$；</li>
+    <li><strong>可列可加性</strong>：若 $A_1,A_2,\dots$ 两两互斥，则
+      <script type="text/x-tex" data-display="1">\Pr\Big(\bigcup_{i=1}^{\infty}A_i\Big)=\sum_{i=1}^{\infty}\Pr(A_i),</script>
+    </li>
+  </ol>
+  <p>则称 $\Pr$ 是 $(\Omega,\mathcal F)$ 上的<strong>概率测度</strong>，三元组 $(\Omega,\mathcal F,\Pr)$ 叫<strong>概率空间</strong>。</p>
+</div>
+
+<p>只有三条。前两条几乎是在说「概率是 $[0,1]$ 里的数，全体加起来是 1」，第三条才是真正的内容：<strong>互斥事件的概率可以相加</strong>。整本概率论——包括贝叶斯公式、大数定律、中心极限定理——都是从这三条推出来的，没有第四条。</p>
+
+<h3>从三条公理能推出什么</h3>
+
+<p>这几条推论都该会推，因为它们是后面每一步计算的许可证。</p>
+
+<p><strong>(a) $\Pr(\varnothing)=0$。</strong>取 $A_1=\Omega$，$A_2=A_3=\cdots=\varnothing$。它们两两互斥（空集与任何集合都不交），并起来是 $\Omega$。由公理 3 与公理 2：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">1=\Pr(\Omega)=\Pr(\Omega)+\sum_{i=2}^{\infty}\Pr(\varnothing)
+\;\implies\;\Pr(\varnothing)=0.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p><strong>(b) 有限可加。</strong>把 $A_{n+1}=A_{n+2}=\cdots=\varnothing$ 补上去，由 (a) 它们贡献零，于是互斥的有限个事件也能直接相加。这是工程里最常用的一条。</p>
+
+<p><strong>(c) 补事件。</strong>$A$ 与 $A^{c}$ 互斥且并为 $\Omega$，所以 $\Pr(A)+\Pr(A^{c})=1$，即</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A^{c})=1-\Pr(A).</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>这条看似平淡，其实是最省力的计算工具之一：「至少一个」类的问题一律先算「一个都没有」再取补（第 10 节的二项与泊松都会用到）。</p>
+
+<p><strong>(d) 单调性。</strong>若 $A\subseteq B$，则 $B=A\cup(B\setminus A)$，两块互斥，故 $\Pr(B)=\Pr(A)+\Pr(B\setminus A)\ge\Pr(A)$。直觉上显然，但它是「概率是测度」的正式表达，也让「包含关系」可以直接比较大小。</p>
+
+<p><strong>(e) 加法法则（容斥）。</strong>对任意两个事件，把 $A\cup B$ 拆成互斥的三块：$A\setminus B$、$A\cap B$、$B\setminus A$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A\cup B)=\Pr(A)+\Pr(B)-\Pr(A\cap B).</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>减掉的那一项，就是被数了两次的中间部分。这条法则的工程版本每天都在用：某车型两个 DTC 各自的发生率是 5% 与 3%，同时出现的是 1%，那么「至少报一个」的概率是 $0.05+0.03-0.01=0.07$，<strong>不是 8%</strong>。把它当 8% 会高估 14% 的进厂台次，这种错误在售后备件预测里是实打实的钱。</p>
+
+<p>由 (5) 反复使用可以得到<strong>布尔不等式</strong>（也叫联合界）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr\Big(\bigcup_{i=1}^{n}A_i\Big)\le\sum_{i=1}^{n}\Pr(A_i).</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>它在功能安全里很常见：$n$ 个失效模式各自很小，「至少一个发生」不超过它们之和；不需要知道相关性，代价是可能高估。</p>
+
+<h3>三条公理没说的那件事</h3>
+
+<p>注意公理里<strong>没有</strong>「等可能」，也<strong>没有</strong>「概率等于频率」。这正是 Kolmogorov 定义的高明之处：它把「概率是什么」和「概率怎么来」彻底分开了。</p>
+
+<p>三派对「概率是什么」吵了一百年：<strong>古典派</strong>说它是等可能样本点的比例；<strong>频率派</strong>说它是重复试验中频率的极限 $\Pr(A)=\lim_{n\to\infty}\frac{n_A}{n}$；<strong>贝叶斯派</strong>说它是对命题的信念度，可以随证据更新。但对「概率怎么算」，三方完全没有分歧，因为都接受这三条公理。<strong>你不需要先选边站，就可以开始算。</strong>本单元走贝叶斯路线，理由很实际——工程上我们几乎总是在「有先验、来证据、更新判断」这个循环里。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>和第 1 单元的逻辑是同一件事</div>
+  <p>u01 里我们把「蕴含」$p\to q$ 拆成了 $\neg p\lor q$，于是所有推理都变成了真值表上的运算。这里做的是同一件事：把「可能」拆成集合上的加法，于是所有推断都变成了算术。</p>
+  <p>两次操作的模式完全一样：<strong>先找到一组原子（真值赋值 / 互斥事件），再用运算（$\land\lor\neg$ / $\cap\cup{}^{c}$）组合它们，最后用一个函数（真值 / 概率）给组合赋权。</strong>逻辑是「必然」的算术，概率是「几乎必然」的算术。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>条件概率：信息改的是分母</h2>
+
+<p>现在做概率论里最关键的一次操作：<strong>把已知的信息写进分母</strong>。</p>
+
+<p>设想我们知道「这台车真的坏了」。这句话把样本空间从四个点缩小成两个点：$\{(\text{坏},+),(\text{坏},-)\}$。在这个新的、更小的世界里，各事件的概率应该重新归一化——因为现在 $\Pr(\text{坏})$ 是 1，不再是 0.01。重新归一化的办法只有一个：<strong>除以新世界的大小</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 条件概率 <em>CONDITIONAL PROBABILITY</em></div>
+  <p>设 $\Pr(B)&gt;0$。在「$B$ 已发生」的条件下，事件 $A$ 的<strong>条件概率</strong>定义为</p>
+  <script type="text/x-tex" data-display="1">\Pr(A \mid B)=\frac{\Pr(A\cap B)}{\Pr(B)}.</script>
+  <p>几何读法：把 $\Omega$ 换成 $B$，把 $A$ 换成 $A\cap B$，然后重新按「$B$ 占满整个空间」来量。分母从 $\Pr(\Omega)=1$ 变成了 $\Pr(B)$——<strong>条件概率改的从来不是分子，是分母。</strong></p>
+</div>
+
+<p>但对固定的事件 $B$，$A\mapsto\Pr(A\mid B)$ 本身也是一个概率（非负、$\Pr(B\mid B)=1$、互斥可加），所以对条件概率可以用任何已证的定理。</p>
+
+<p>用开场的数字验一遍。$\Pr(+\mid\text{坏})=\dfrac{\Pr(+\cap\text{坏})}{\Pr(\text{坏})}=\dfrac{0.0099}{0.01}=0.99$ ✓。反方向呢？</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(\text{坏}\mid +)=\frac{\Pr(+\cap\text{坏})}{\Pr(+)}=\frac{0.0099}{\Pr(+)}.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>同一个分子 $0.0099$，分母从 0.01 换成了 $\Pr(+)$。<strong>整个问题的全部困难，就在于这个 $\Pr(+)$ 是多少。</strong>我们下一节专门算它。</p>
+
+<h3>乘法公式：链式地把概率拆开</h3>
+
+<p>把定义两边乘以 $\Pr(B)$，得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A\cap B)=\Pr(A\mid B)\,\Pr(B)=\Pr(B\mid A)\,\Pr(A).</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>这个式子有两个读法，都极其有用。</p>
+
+<p><strong>读法一（顺推）</strong>：先走第一步，再走第二步，概率相乘。三个事件的版本是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A\cap B\cap C)=\Pr(A)\,\Pr(B\mid A)\,\Pr(C\mid A\cap B).</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>这就是<strong>树状图</strong>的数学内容：从根出发，每条路径的概率是各条边上的条件概率相乘。第 5 节那张图就是用这个规则画的。</p>
+
+<p><strong>读法二（桥梁）</strong>：式 (8) 说 $\Pr(A\mid B)\Pr(B)=\Pr(B\mid A)\Pr(A)$。同一个乘积，两种写法。把它整理一下就是贝叶斯公式的雏形——<strong>贝叶斯公式不是一条新定理，它只是乘法公式的两种写法被摆在一起。</strong></p>
+
+<h3>一个把条件写反的代价：低温与失效</h3>
+
+<p>某个传感器的失效率跟温度有关。已知：在低温（$&lt;0^\circ$C）工况下失效率是 2%；在常温下是 0.4%；全年的工况里程里，低温占 20%。问：这个传感器平均失效率是多少？如果一个传感器失效了，它更可能来自低温还是常温？</p>
+
+<p>第一问是加权平均：$0.2\times0.02+0.8\times0.004=0.004+0.0032=0.0072$，即 <strong>0.72%</strong>。第二问才是条件概率的正题：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(\text{低温}\mid\text{失效})=\frac{0.2\times0.02}{0.0072}=\frac{0.004}{0.0072}=0.556.</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>也就是说：低温只占 20% 的里程，却贡献了 <strong>55.6%</strong> 的失效。这个「20% 的暴露贡献了 56% 的事故」的句式，在可靠性、保险、质量管理里到处都是，它的数学内容就是式 (10)——一次「条件反置」的换算。</p>
+
+<p>两个条件概率对比：$\Pr(\text{失效}\mid\text{低温})=2\%$ 小而 $\Pr(\text{低温}\mid\text{失效})=56\%$ 大，二者都是真的。有人拿「2% 很低，不用担心」安慰你时，答案是：<strong>「那是条件概率，条件是低温；我要的是反过来的那个。」</strong></p>
+
+<h3>三个必须分清的东西</h3>
+
+<p>条件概率之所以难，是因为日常语言把它和另外两件事混在一起了。分开来看：</p>
+
+<table>
+  <thead><tr><th style="width:22%">说法</th><th style="width:22%">数学</th><th>它回答的问题</th></tr></thead>
+  <tbody>
+    <tr><td>联合概率</td><td>$\Pr(A\cap B)$</td><td>两件事同时发生的比例（分母是全体）</td></tr>
+    <tr><td>条件概率</td><td>$\Pr(A\mid B)$</td><td>在 $B$ 的范围内，$A$ 占多少（分母是 $B$）</td></tr>
+    <tr><td>独立时的乘积</td><td>$\Pr(A)\Pr(B)$</td><td>只有在独立时，它才等于联合概率（第 7 节）</td></tr>
+  </tbody>
+</table>
+
+<p>三者都合法，但用途不同。工程上最常见的事故是<strong>把条件概率当联合概率</strong>：报出「检出率 99%」，听众自动理解成「报出的 99% 是真的」。这两个数一个是 $\Pr(+\mid\text{坏})$，一个是 $\Pr(\text{坏}\mid+)$，在本例中相差三倍；而如果先验是 0.1%，它们会相差五十倍。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>条件概率不是因果，也不是「同时」</div>
+  <p>$\Pr(A\mid B)$ 对称地依赖 $A$ 与 $B$：它既在「$B$ 导致 $A$」时很大，也在「$A$ 与 $B$ 有共同原因」时很大，甚至只在「$B$ 的范围小、而 $A$ 很普遍」时就会很大。极端例子：$\Pr(\text{是人}\mid\text{会说话})$ 与 $\Pr(\text{会说话}\mid\text{是人})$ 都很高，但它俩谁也不是谁的因果。</p>
+  <p>所以在写条件概率之前，先问自己：<strong>我把哪一件事固定了？</strong>这个问题的答案决定了分母，而分母决定了结论。本单元余下的所有错误，一大半都源于这一步没想清楚。</p>
+</div>
+
+<h2 id="s5"><span class="num">5</span>全概率：把一件事拆成几条路</h2>
+
+<p>式 (7) 里那个 $\Pr(+)$ 还不知道。求它的工具叫<strong>全概率公式</strong>（law of total probability），而它的想法朴素到几乎不用证明：<strong>要算一件事的总概率，就按「原因」把它切成几块，分别算，再加起来。</strong></p>
+
+<div class="theorem">
+  <div class="head">定理 · 全概率公式 <em>LAW OF TOTAL PROBABILITY</em></div>
+  <p>设 $A_1,\dots,A_n$ 是 $\Omega$ 的一个分割（两两互斥、并为 $\Omega$，且每个 $\Pr(A_i)&gt;0$）。则对任意事件 $B$：</p>
+  <script type="text/x-tex" data-display="1">\Pr(B)=\sum_{i=1}^{n}\Pr(B\mid A_i)\,\Pr(A_i).</script>
+  <div class="proof">
+    <p>$B$ 可以按这些「原因」切成互不相交的碎片：$B=(B\cap A_1)\cup\cdots\cup(B\cap A_n)$。因为 $A_i$ 两两互斥，各碎片 $B\cap A_i$ 也两两互斥；因为 $\bigcup A_i=\Omega$，这些碎片的并正好是 $B$（没有遗漏）。</p>
+    <p>由公理 3（互斥可加），$\Pr(B)=\sum_i\Pr(B\cap A_i)$。再对每一项用乘法公式 (8)：$\Pr(B\cap A_i)=\Pr(B\mid A_i)\Pr(A_i)$。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>证明里真正用到的东西只有两个：<strong>「分割」保证不重不漏</strong>，<strong>「互斥可加」保证能逐块相加</strong>。所以这个公式不是一条需要记住的定理，而是第 2 节列清单 + 第 3 节公理 3 的直接后果。你只要能在纸上把清单列对，公式就会自己长出来。</p>
+
+<p>把开场的数字代进去。以「真实状态」为分割：$A_1=\{\text{坏}\}$，$A_2=\{\text{好}\}$。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(+)=\Pr(+\mid\text{坏})\Pr(\text{坏})+\Pr(+\mid\text{好})\Pr(\text{好})
+=0.99\times0.01+0.02\times0.99.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>算出来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">0.0099+0.0198=0.0297\approx 3\%.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>这就是分母。它说的是：在这批车里随机抽一台做检测，报码的概率大约是 <strong>2.97%</strong>。注意这个数里，真阳性（0.0099）只占三分之一，假阳性（0.0198）占三分之二——<strong>报出来的码，三分之二是误报</strong>。这个比例在算后验之前就已经能看出来了，因为它只依赖分母的构成。</p>
+
+<p>顺便得到一条实用的近似：当「坏」很罕见、且误报率远大于罕见程度时，$\Pr(+)\approx\Pr(+\mid\text{好})$。工程含义很直接——<strong>稀有病种的检测，看到的总阳性数基本由误报率决定。</strong></p>
+
+<h3>把 10 000 台车摆出来看</h3>
+
+<p>公式是抽象的。换成「自然频率」：假设 10 000 台同款车各做一次判定——这个视角不需要公式，只需要乘法和加法，直觉却比公式牢固得多。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,13], "y":[0,10], "w":660, "h":450, "grid":0, "axis":0, "legend":0,
+  "title":"10 000 次判定：每条路径的概率是边相乘，所有路径的计数加起来正好是 10 000",
+  "series":[
+    {"rect":[4.8,8.6,8.2,9.6], "color":"ink", "opacity":0, "stroke":1, "width":1},
+    {"rect":[0.3,6.4,6.0,7.5], "color":"crimson", "opacity":0, "stroke":1, "width":1},
+    {"rect":[7.0,6.4,12.7,7.5], "color":"teal", "opacity":0, "stroke":1, "width":1},
+    {"rect":[0.1,4.2,2.9,5.3], "color":"crimson", "opacity":0.10, "stroke":1},
+    {"rect":[3.3,4.2,6.1,5.3], "color":"crimson", "opacity":0, "stroke":1},
+    {"rect":[6.9,4.2,9.7,5.3], "color":"orange", "opacity":0.12, "stroke":1},
+    {"rect":[10.1,4.2,12.9,5.3], "color":"teal", "opacity":0, "stroke":1},
+    {"rect":[0.1,1.4,12.9,2.5], "color":"gold", "opacity":0.10, "stroke":1},
+    {"seg":[[6.5,8.6],[3.15,7.5]], "color":"muted"},
+    {"seg":[[6.5,8.6],[9.85,7.5]], "color":"muted"},
+    {"seg":[[3.15,6.4],[1.5,5.3]], "color":"muted"},
+    {"seg":[[3.15,6.4],[4.7,5.3]], "color":"muted"},
+    {"seg":[[9.85,6.4],[8.3,5.3]], "color":"muted"},
+    {"seg":[[9.85,6.4],[11.5,5.3]], "color":"muted"},
+    {"seg":[[6.5,4.2],[6.5,2.5]], "color":"gold", "dash":1},
+    {"text":[4.35,8.15,"0.01"], "color":"muted", "size":9.5, "anchor":"end"},
+    {"text":[8.65,8.15,"0.99"], "color":"muted", "size":9.5, "anchor":"start"},
+    {"text":[2.15,5.9,"0.99"], "color":"muted", "size":9.5, "anchor":"end"},
+    {"text":[3.95,5.9,"0.01"], "color":"muted", "size":9.5, "anchor":"start"},
+    {"text":[8.95,5.9,"0.02"], "color":"muted", "size":9.5, "anchor":"end"},
+    {"text":[10.75,5.9,"0.98"], "color":"muted", "size":9.5, "anchor":"start"},
+    {"text":[6.5,9.1,"10 000 次 DTC 判定"], "color":"ink", "size":12, "dy":4},
+    {"text":[3.15,6.95,"100 台 真有故障（先验 1%）"], "color":"crimson", "size":11, "dy":4},
+    {"text":[9.85,6.95,"9 900 台 健康"], "color":"teal", "size":11, "dy":4},
+    {"text":[1.5,4.75,"99 台 阳性"], "color":"crimson", "size":10.5, "dy":4},
+    {"text":[4.7,4.75,"1 台 漏报"], "color":"crimson", "size":10.5, "dy":4},
+    {"text":[8.3,4.75,"198 台 假阳性"], "color":"orange", "size":10.5, "dy":4},
+    {"text":[11.5,4.75,"9 702 台 真阴性"], "color":"teal", "size":10.5, "dy":4},
+    {"text":[6.5,1.95,"阳性共 297 台：99 真 + 198 假   ⇒   P(坏 | +) = 99/297 = 33.3%"], "color":"ink", "size":12, "dy":4}
+  ]
+}
+</script></div>
+
+<p>这张图值得盯三分钟，因为它是整单元的骨架。</p>
+
+<ul>
+  <li><strong>100 与 9 900。</strong>先验 1% 意味着真有故障的只有一百台，健康的有九千九百台——<strong>健康车是真坏车的 99 倍</strong>。这个比例是后面一切的根源。</li>
+  <li><strong>99 与 1。</strong>99% 的灵敏度很好，它在病人堆里几乎不漏——但漏掉的那一台，从绝对数量上看只是一个。</li>
+  <li><strong>198 与 9 702。</strong>2% 的误报率听起来很小，但 2% 打在 9 900 台上，产生了 <strong>198 个</strong>假阳性。这 198 个，比真阳性（99 个）还多一倍。</li>
+  <li><strong>297 与 99。</strong>297 个报码的人里，只有 99 个真病。$99/297$ 正好是三分之一。<strong>误报率小不小，要看它乘的那个基数大不大。</strong></li>
+</ul>
+
+<p>整张图没有用到任何高深的东西：只有「先乘后加」。但它把一个用语言吵不清的问题，变成了一件能验算的事——这就是概率论作为「语言」的真正含义。</p>
+
+<h2 id="s6"><span class="num">6</span>贝叶斯：信念的算术</h2>
+
+<p>现在只差最后一步：把式 (7) 的分子（乘法公式）与分母（全概率公式）拼起来。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 贝叶斯公式 <em>BAYES' THEOREM</em></div>
+  <p>设 $H$ 是一个假设（hypothesis），$E$ 是一个证据（evidence），$\Pr(E)&gt;0$。则</p>
+  <script type="text/x-tex" data-display="1">\Pr(H\mid E)=\frac{\Pr(E\mid H)\,\Pr(H)}{\Pr(E)}.</script>
+  <p>若 $H_1,\dots,H_n$ 是一个分割，则分母可以用全概率展开：</p>
+  <script type="text/x-tex" data-display="1">\Pr(H_i\mid E)=\frac{\Pr(E\mid H_i)\Pr(H_i)}{\sum_{j=1}^{n}\Pr(E\mid H_j)\Pr(H_j)}.</script>
+  <div class="proof">
+    <p>由条件概率定义（式 7），$\Pr(H\mid E)=\dfrac{\Pr(H\cap E)}{\Pr(E)}$。由乘法公式（式 8），分子 $\Pr(H\cap E)=\Pr(E\mid H)\Pr(H)$。代入即得。分母 $\Pr(E)$ 与 $H$ 无关，只起归一化作用：它保证所有假设的后验之和为 1。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>证明只有两行，而且两行都是已经证过的东西——贝叶斯公式没有引入任何新原理，它只是把「已知原因算证据」翻过来，变成「已知证据算原因」。</p>
+
+<p>四个部件的名字值得记住，因为在工程文档、医学论文、机器学习里都用同一套叫法：</p>
+
+<table>
+  <thead><tr><th style="width:20%">记号</th><th style="width:16%">名字</th><th style="width:26%">本例的数值</th><th>含义</th></tr></thead>
+  <tbody>
+    <tr><td>$\Pr(H)$</td><td>先验 prior</td><td class="num">0.01</td><td>看证据之前的信念</td></tr>
+    <tr><td>$\Pr(E\mid H)$</td><td>似然 likelihood</td><td class="num">0.99</td><td>如果假设为真，证据有多可能出现</td></tr>
+    <tr><td>$\Pr(E)$</td><td>证据 evidence</td><td class="num">0.0297</td><td>证据在所有情形下的总概率（归一化常数）</td></tr>
+    <tr><td>$\Pr(H\mid E)$</td><td>后验 posterior</td><td class="num">0.3333</td><td>看完证据之后的信念</td></tr>
+  </tbody>
+</table>
+
+<p>代入开场的数字：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(\text{坏}\mid +)=\frac{0.99\times0.01}{0.99\times0.01+0.02\times0.99}
+=\frac{0.0099}{0.0297}=\frac{99}{297}=\frac13.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>正好三分之一。不是 0.33 左右，是精确的 $1/3$——因为 99 与 297 的比正好是 1:3。这个干净的结果不是巧合：当灵敏度 99%、误报率 2%、先验 1% 时，分子是 $0.99$，分母里假阳性那部分正好是 $0.02\times99=1.98$，所以后验 $=\frac{0.99}{0.99+1.98}=\frac{1}{3}$。<strong>结构是 $\frac{\text{灵敏度}}{\text{灵敏度}+\text{误报率}\times\frac{1-\text{先验}}{\text{先验}}}$</strong>，这个形式在下面会反复出现。</p>
+
+<h3>为什么阳性不等于有病：三个层次的解释</h3>
+
+<p><strong>第一层，数人头。</strong>健康车是真坏车的 99 倍，2% 的误报砸在这 99 倍上得到 $0.02\times99=1.98$ 个假阳性，而真阳性只有 $0.99$ 个：假阳性多一倍，所以阳性里的真病不到一半。这一层只需要乘法和加法，讲给任何人听都能听懂——<strong>这是最值得记住的一层。</strong></p>
+
+<p><strong>第二层，条件反置。</strong>「99% 准」这句话的主语是「坏车」，不是「阳性报告」。$\Pr(+\mid\text{坏})$ 度量的是<strong>仪器的分辨能力</strong>；$\Pr(\text{坏}\mid+)$ 度量的是<strong>这张纸的诊断价值</strong>。前者是产品说明书上的指标，后者才是你今天要做的决定。二者之间隔着一个先验，而先验完全由「车」决定，不由「仪器」决定。</p>
+
+<p><strong>第三层，赔率（odds）。</strong>这一层最能说明「为什么提升了 33 倍还是不够」。把概率换成赔率 $\frac{p}{1-p}$（赢与输的比），贝叶斯公式会变成一个纯乘法的形式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\Pr(H\mid E)}{\Pr(\bar H\mid E)}
+=\frac{\Pr(E\mid H)}{\Pr(E\mid\bar H)}\times
+\frac{\Pr(H)}{\Pr(\bar H)}.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>三块各有名字：左边是<strong>后验赔率</strong>，中间是<strong>似然比</strong>（likelihood ratio），右边是<strong>先验赔率</strong>。</p>
+
+<p>注意这个式子里<strong>没有加法，也没有归一化分母</strong>：贝叶斯更新就是「把赔率乘上一个数」，而这个数只由仪器决定、与人群无关，所以它衡量的是「这条证据本身有多强」。</p>
+
+<p>本例：似然比 $=\dfrac{0.99}{0.02}=49.5$。先验赔率 $=\dfrac{0.01}{0.99}=\dfrac{1}{99}\approx0.0101$。乘起来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">49.5\times\frac{1}{99}=0.5
+\quad\Longrightarrow\quad
+\Pr(\text{坏}\mid +)=\frac{0.5}{1+0.5}=\frac13.</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>所以真相是：<strong>证据非常强（49.5 倍），但起点太低了（1:99）。</strong>49.5 倍的提升把「99 分之 1」变成「2 分之 1」，还差一点才到一半——<strong>「阳性」听起来像结论，其实只是一次大幅度但不足以翻盘的更新。</strong></p>
+
+<p>同样的读法立刻给出一条工程推论：<strong>同一个码，在「已经报过两次、且换了氧传感器」的车上，先验可能是 30%，后验是 95.5%；在刚下线的新车上，先验可能是 0.05%，后验只有 2.4%。</strong><em>同一个证据，不同的人群，不同的结论。</em></p>
+
+<table>
+  <thead><tr><th style="width:22%">先验 $\Pr(\text{坏})$</th><th class="num" style="width:19%">1 次阳性</th><th class="num" style="width:19%">2 次阳性</th><th class="num" style="width:19%">3 次阳性</th><th>场景</th></tr></thead>
+  <tbody>
+    <tr><td>0.1%</td><td class="num">4.7%</td><td class="num">71.0%</td><td class="num">99.2%</td><td>全新车、无历史</td></tr>
+    <tr><td>0.5%</td><td class="num">19.9%</td><td class="num">92.5%</td><td class="num">99.8%</td><td>低里程、单次报码</td></tr>
+    <tr><td><strong>1%</strong></td><td class="num"><strong>33.3%</strong></td><td class="num">96.1%</td><td class="num">99.9%</td><td>本单元的主角</td></tr>
+    <tr><td>2%</td><td class="num">50.3%</td><td class="num">98.0%</td><td class="num">99.96%</td><td>刚好过半的分水岭</td></tr>
+    <tr><td>5%</td><td class="num">72.3%</td><td class="num">99.2%</td><td class="num">99.98%</td><td>高里程、同类故障史</td></tr>
+    <tr><td>10%</td><td class="num">84.6%</td><td class="num">99.6%</td><td class="num">99.99%</td><td>已知批次缺陷</td></tr>
+  </tbody>
+</table>
+
+<p>这张表是整单元最有用的一张。它说的是：<strong>证据的价值不是证据的属性，是「证据 × 人群」的属性。</strong>同一条 99% 灵敏度的码，在 0.1% 先验的人群里只能把信念推到 4.7%，在 10% 先验的人群里能推到 84.6%。所以任何「我们的算法准确率 99%」的说法，都必须补一句「在什么人群上、先验是多少」——否则它无法被评估。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,4], "y":[-0.22,1.12], "w":520, "h":360, "grid":0, "axis":0, "legend":0,
+  "title":"同一个仪器，三个数：先验 1%，似然 99%，后验 33.3%",
+  "series":[
+    {"rect":[0.75,0,1.25,0.01], "color":"crimson", "opacity":0.9},
+    {"rect":[1.75,0,2.25,0.99], "color":"gold", "opacity":0.9},
+    {"rect":[2.75,0,3.25,0.332], "color":"indigo", "opacity":0.9},
+    {"seg":[[0.35,0],[3.65,0]], "color":"muted", "width":1.2},
+    {"seg":[[0.35,0.5],[3.65,0.5]], "color":"muted", "dash":1, "width":1.2},
+    {"text":[3.6,0.53,"50%"], "color":"muted", "size":9.5, "anchor":"end"},
+    {"text":[1,0.075,"1.0%"], "color":"crimson", "size":11.5},
+    {"text":[2,1.04,"99%"], "color":"gold", "size":11.5},
+    {"text":[3,0.38,"33.3%"], "color":"indigo", "size":11.5},
+    {"text":[1,-0.09,"先验 P(坏)"], "color":"muted", "size":10.5},
+    {"text":[2,-0.09,"似然 P(+|坏)"], "color":"muted", "size":10.5},
+    {"text":[3,-0.09,"后验 P(坏|+)"], "color":"muted", "size":10.5},
+    {"text":[3.6,-0.16,"同一个 0.99，换个位置就从「证据强度」变成「结论可信度」"], "color":"muted", "size":9.5, "anchor":"end"}
+  ]
+}
+</script></div>
+
+<p>下面这张曲线图把「先验」这个变量彻底扫一遍：横轴是车队的真实故障率，纵轴是报码之后的后验。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,0.2], "y":[0,1.02], "w":560, "h":400, "grid":1, "axis":1, "legend":0,
+  "title":"灵敏度 99%、虚警率 2% 时，后验如何随先验变化（横轴 = 先验，对角线 = 检测毫无信息）",
+  "series":[
+    {"fn":"x", "color":"muted", "dash":1, "width":1.4},
+    {"fn":"0.99*x/(0.99*x+0.02*(1-x))", "color":"indigo", "width":2.6},
+    {"fn":"0.9801*x/(0.9801*x+0.0004*(1-x))", "color":"gold", "width":2.4},
+    {"seg":[[0,0.5],[0.2,0.5]], "color":"muted", "dash":1, "width":1.2},
+    {"seg":[[0.048,0.435],[0.022,0.492]], "color":"crimson", "width":1.2},
+    {"points":[[0.01,0.3333]], "mark":"dot", "color":"crimson", "size":5},
+    {"points":[[0.0198,0.5]], "mark":"open", "color":"crimson", "size":4.5},
+    {"text":[0.014,0.25,"先验 1% → 33.3%"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[0.052,0.41,"临界：先验 1.98%"], "color":"crimson", "size":9.5, "anchor":"start"},
+    {"text":[0.045,0.655,"1 次阳性"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[0.045,0.925,"2 次阳性"], "color":"gold", "size":11, "anchor":"start"},
+    {"text":[0.155,0.06,"对角线：检测毫无信息"], "color":"muted", "size":9.5, "anchor":"end"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">两条曲线分别是「报 1 次 / 2 次」之后的后验，横轴是车队的先验。虚线是对角线 $y=x$：落在它上面意味着「检测没有改变任何东西」。</p>
+    <p><strong>读法一：曲线都在对角线上方，但左端全部贴地。</strong>阳性总是提升信念（只要灵敏度高于虚警率 $0.99&gt;0.02$），可先验趋近 0 时连三次阳性也救不回来。对一个「几乎不可能」的假设，需要的是<strong>改变先验</strong>（换人群、换场景），不是加次数。</p>
+    <p><strong>读法三：两次阳性的曲线在很左边就接近 1。</strong>先验 0.1% 时两次阳性已经是 71%。而红线与虚线交于 1.98%，这是「一条码能不能当结论」的门槛：低于它，报码只是「值得进一步检查」；高于它，已经接近「可以动手」。</p>
+  </div>
+</div>
+
+<h3>序贯更新：把后验当下一次的先验</h3>
+
+<p>贝叶斯公式最实用的性质是<strong>可以反复用</strong>。今天算出的后验，明天来了新证据，就把它当先验再用一次。数学上这和「一次性把所有证据放进去」完全等价（前提是证据在给定假设下条件独立），但工程上分步更现实：数据是一天一天来的。</p>
+
+<p>本例中，两次阳性给出 96.1%，三次给出 99.9%。用赔率看更清楚：每多一次独立的阳性，就再乘一次似然比 49.5。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{后验赔率}=49.5^{\,k}\times\frac{1}{99}
+\quad\Longrightarrow\quad
+k=1:\ 0.5,\quad k=2:\ 24.8,\quad k=3:\ 1225.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>赔率 24.8 对应概率 $24.8/25.8=96.1\%$，赔率 1225 对应 $1225/1226=99.92\%$。三个数一次算完，不需要重复套公式——这就是赔率形式的价值：<strong>贝叶斯更新在赔率坐标下是纯乘法，于是「多次证据」变成「乘方」。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>贝叶斯的三个坑，每一个都在真实项目里出现过</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>把似然当后验。</strong>这是本单元的主线错误，换个马甲就认不出来了：「模型的 AUC 是 0.95，所以预测对的概率是 95%」「这个特征的区分度很高，所以有它就能诊断」。AUC、区分度、灵敏度都是「给定真值看证据」，不是「给定证据看真值」。</li>
+    <li><strong>把先验取成 0.5 当作「中立」。</strong>0.5 不是中立，它是一个非常强的先验：它说「我认为坏与好的可能性一样大」，而在本例中真实比例是 1:99。用 0.5 会把后验推到 98%，错得离谱。真正的「不表态」是把先验的不确定性也建模进去（u10 的区间估计会讲）。</li>
+    <li><strong>忘了「证据是怎么被找到的」。</strong>如果你在 100 个传感器里挑出「最异常」的那一个，那么即使全是好的，也几乎一定有一个看起来异常：$\Pr(\text{至少一个超 }3\sigma)=1-0.9973^{100}=23.7\%$。这时 $\Pr(E)$ 里必须包含「我挑了 100 次」这件事，否则分母被严重低估，后验虚高。这个问题有个名字叫<strong>多重比较</strong>（multiple comparisons），在标定、A/B 测试、故障挖掘里天天发生。</li>
+  </ol>
+</div>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：概率论第一次让「信念」可以计算</div>
+  <p>看式 (14) 那个形式：<strong>后验赔率 = 似然比 × 先验赔率。</strong>没有除法，没有归一化，只有一个乘法。这意味着「相信」这件事可以像记账一样处理：你带着一个数进来，每遇到一条证据就乘一个因子，出去的时候还是个数。这个数是可复核的、可传递的、可被别人的证据修改的。</p>
+  <p>美的地方在于<strong>它把「我不知道」变成了一个可以写在纸上的量</strong>。在贝叶斯之前，「这台车坏没坏」只有两种说法：知道，或不知道。贝叶斯之后有了第三种：知道到 33%。这个 33% 不是含糊其辞，它有精确的含义（在同样情形下重复 100 次，约 33 次是真坏），它可以被下一次测量改写，也可以被汇总进一张备件计划表。一个原本只能靠嗓门大小争论的问题，变成了一个可以算、可以改、可以验算的数。</p>
+  <p>第二层美在<strong>它的对称性</strong>。式 (8) 那个恒等式 $\Pr(A\mid B)\Pr(B)=\Pr(B\mid A)\Pr(A)$ 是完全对称的——它只是同一个乘积的两种写法。贝叶斯公式没有创造任何东西，它只是把这个对称式按需要<strong>解开</strong>：向左解是预测（由病因推症状），向右解是诊断（由症状推病因）。同一个恒等式，两个方向，两种完全不同的工程任务。这种「一个对称的式子，破开成两个不对称的方向」的结构，你在 u08 的 $A=P\Lambda P^{-1}$ 里见过一次（同一个映射的两副眼镜），在 u05 的微积分基本定理里也见过一次（求导与积分互逆）。</p>
+  <p>第三层，也是最深的一层：<strong>它解释了为什么两个都讲道理的人会得出不同结论，以及分歧如何消失。</strong>分歧只可能来自三个地方——先验不同、似然不同、或者对「证据是什么」的理解不同。前两个都可以通过交换数据来解决，第三个才是真正需要吵的。而随着证据累积，似然比会以乘法的方式把先验的差异压扁：先验 1% 与先验 10% 的两个人，在看到 5 次独立阳性之后，后验都会是 99.99% 以上。<strong>客观性不是「没有先验」，而是「先验的差异会被证据冲掉」</strong>——这句话是贝叶斯公式的一个推论，不是一句哲学口号。</p>
+  <p>最后一点工程上的美：这条公式对「人」和「机器」是同一套规则。ECU 里的故障判定、医院的化验单、垃圾邮件过滤器、卡尔曼滤波的更新步，全都是同一个乘法。你在纸上算出的 33%，和产线上那台车 ECU 内部某个变量所代表的东西，是同一个数学对象。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>独立性：最常被假设、最容易被辜负</h2>
+
+<p>第 6 节的表格里有一列「2 次阳性 = 96.1%」，那个数用到了一个还没正式说明的前提：两次检测<strong>独立</strong>。这个前提在工程上如此方便，以至于大家默认它成立；而它一旦不成立，结论会差一个数量级。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 独立性 <em>INDEPENDENCE</em></div>
+  <p>若</p>
+  <script type="text/x-tex" data-display="1">\Pr(A\cap B)=\Pr(A)\,\Pr(B),</script>
+  <p>则称 $A$ 与 $B$ <strong>独立</strong>（independent）。当 $\Pr(B)&gt;0$ 时，这等价于 $\Pr(A\mid B)=\Pr(A)$：<strong>知道 $B$ 发生与否，不改变 $A$ 的概率。</strong></p>
+  <p>对 $n$ 个事件，称它们<strong>相互独立</strong>（mutually independent），若对任意子集 $i_1&lt;\cdots&lt;i_k$（$k\ge2$）都有</p>
+  <script type="text/x-tex" data-display="1">\Pr(A_{i_1}\cap\cdots\cap A_{i_k})=\Pr(A_{i_1})\cdots\Pr(A_{i_k}).</script>
+  <p>注意：需要验证的子集共有 $2^n-n-1$ 个，不是只有 $n$ 个。</p>
+</div>
+
+<p>独立性不是一个「性质」，是一个<strong>需要验证的断言</strong>。它不能从「这两件事看起来没关系」推出来，也不能从「它们由不同的模块产生」推出来。它只有两种合法的来源：<strong>物理上的分离</strong>（不同的随机源、不同的硬件、不同的时间段），或者<strong>数据上的检验</strong>（拿样本去算 $\Pr(A\cap B)$ 与 $\Pr(A)\Pr(B)$ 差多少）。</p>
+
+<h3>独立与互斥是反义词，不是同义词</h3>
+
+<p>这是最容易混的一对概念，而它们几乎是相反的：</p>
+
+<ul>
+  <li><strong>互斥</strong>说「不能同时发生」：$\Pr(A\cap B)=0$。知道 $A$ 发生了，你就知道 $B$ 一定没发生——这是<strong>最强的相关</strong>。</li>
+  <li><strong>独立</strong>说「同时发生的概率正好是乘积」：$\Pr(A\cap B)=\Pr(A)\Pr(B)$。知道 $A$ 发生，对 $B$ 一无所知。</li>
+</ul>
+
+<p>所以当 $\Pr(A)&gt;0$ 且 $\Pr(B)&gt;0$ 时，<strong>互斥一定不独立</strong>（$0\ne\Pr(A)\Pr(B)$）。只有一种例外：其中一个概率为零，此时互斥与独立可以同时成立（因为 $\Pr(A\cap B)=0=\Pr(A)\Pr(B)$）——这个例外正好说明「独立」是一个关于乘积的等式，而不是关于「感觉」的描述。</p>
+
+<p>工程上的翻译：<strong>两个互为备份的传感器，如果「不可能同时坏」（比如共用一路电源），那它们恰恰不独立，冗余是假的。</strong>这正是 ISO 26262 里「共因失效」（common cause failure）分析要处理的事：冗余的有效性取决于失效模式的独立性，而不是取决于「装了两个」。</p>
+
+<h3>两两独立不等于相互独立</h3>
+
+<p>看这个例子：抛两枚公平硬币，记 $A$ =「第一枚正面」，$B$ =「第二枚正面」，$C$ =「两枚结果相同」。三个事件的概率都是 $1/2$。逐对检查：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A\cap B)=\tfrac14=\Pr(A)\Pr(B),\quad
+\Pr(A\cap C)=\tfrac14=\Pr(A)\Pr(C),\quad
+\Pr(B\cap C)=\tfrac14=\Pr(B)\Pr(C).</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>三对全部独立。但三个一起：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(A\cap B\cap C)=\Pr(\varnothing)=0\;\ne\;\tfrac18=\Pr(A)\Pr(B)\Pr(C).</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>为什么？因为 $C$ 完全由 $A,B$ 决定（$C$ 是 $A$ 与 $B$ 的异或取反）。知道任意两个，第三个就确定了——<strong>两两之间没有信息泄露，三三之间信息完全泄露</strong>。这就是「相互独立」比「两两独立」严格的原因：前者要求所有子集，后者只要求两元子集。</p>
+
+<p>这个反例在工程上有个名字叫「<strong>校验位</strong>」：三个信号里有两个是独立的测量，第三个是校验和。它可以帮你发现错误（两两比对），但它绝不提供第三个独立信息源。如果谁把校验位当成「第三个传感器」去做三取二表决，那就是把式 (18) 的错误用在了安全相关的决策上。</p>
+
+<h3>条件独立与共同原因</h3>
+
+<p>还有更隐蔽的一层：两个事件可以<strong>在给定某个隐变量时独立，而边际上相关</strong>。举例：发烧与乏力在「有病」时各 90% 出现、在「没病」时各 10%，给定病因时两者独立；若「有病」先验 1%，则各自边际概率是 $0.108$，若边际独立，同时出现的概率应是 $0.108^2=0.01166$。实际是：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(\text{两个症状都有})=0.01\times0.81+0.99\times0.01=0.018.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p><strong>比值 1.54，边际显著相关。</strong>这个结构叫<strong>共同原因</strong>：两个 DTC 同时出现可能是同一个根因的两个表现，两台相机同时失焦可能是同一个标定文件被改坏。这时<strong>你不能把两个证据的似然比相乘</strong>——相乘的前提是条件独立。</p>
+
+<h3>把「两次阳性」的独立性拆掉</h3>
+
+<p>现在做一个具体实验：假设有 30% 的车装了一个会漂移的传感器，在这批车上误报率不是 2%，而是 50%。其余 70% 的车正常。这个「漂移」状态对两次检测是<strong>共同的</strong>，所以两次误报不再独立。</p>
+
+<p>两次都误报的概率（在健康车上）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(++\mid\text{好})=0.7\times0.02^2+0.3\times0.5^2
+=0.00028+0.075=0.07528.</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>比独立假设下的 $0.0004$ 大了 <strong>188 倍</strong>。代进贝叶斯：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(\text{坏}\mid ++)=\frac{0.99^2\times0.01}{0.99^2\times0.01+0.07528\times0.99}
+=\frac{0.00980}{0.00980+0.07453}=0.116.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p><strong>96.1% 变成了 11.6%。</strong>同样的两次阳性，同样的仪器，同样的先验，唯一变的是「两次报警是否独立」。这个数字对比，是整单元里我最希望读者记住的一个：<strong>在诊断里，「复测一次」的价值几乎全部来自独立性；一旦两次检测共享同一个误差源，第二次的边际价值就崩了。</strong></p>
+
+<p>这也解释了为什么好的诊断流程要「换工具、换工况、换人」：不是为了更准确，是为了让第二次检测<strong>尽量不共享第一次的误差源</strong>。同一个仪器连点两次「运行」，得到的是同一个结论，不是两个证据。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>关于独立性的三个常见误判</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「不相关就是独立」。</strong>不相关只说明没有线性关系（协方差为零）。$X$ 与 $X^2$（$X$ 关于 0 对称）不相关，但完全依赖。</li>
+    <li><strong>「不同模块产生的，所以独立」。</strong>同一个标定文件、同一个时钟、同一个温度环境，都会让「不同模块」的误差高度相关。</li>
+    <li><strong>「时间上分开了，所以独立」。</strong>如果故障是慢变的（温漂、老化），十分钟后复测和十秒后复测差不多。</li>
+  </ol>
+</div>
+
+<h2 id="s8"><span class="num">8</span>随机变量：把结果翻译成数字</h2>
+
+<p>到目前为止，我们处理的对象一直是<strong>事件</strong>——集合。集合能做加法，但不能做乘法、不能求平均、不能取极限。而工程上想问的问题全是这些：「平均每千公里报几次」「总误差有多大」「样本多了会不会更准」。</p>
+
+<p>所以需要一个翻译：把「结果」变成「数」。这个翻译就叫<strong>随机变量</strong>。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 随机变量 <em>RANDOM VARIABLE</em></div>
+  <p>设 $(\Omega,\mathcal F,\Pr)$ 是概率空间。函数 $X:\Omega\to\mathbb R$ 若满足「对每个 $x$，$\{X\le x\}\in\mathcal F$」（即可测），则称 $X$ 是<strong>随机变量</strong>。</p>
+  <p>注意它是一个<strong>函数</strong>（回指 u02：映射），不是变量，也不是随机数。它的输入是一个样本点 $\omega$，输出是一个实数。</p>
+  <p>由 $X$ 可以把概率「搬」到实数轴上，定义<strong>分布函数</strong>（cdf）</p>
+  <script type="text/x-tex" data-display="1">F_X(x)=\Pr(X\le x)=\Pr\big(\{\omega: X(\omega)\le x\}\big).</script>
+  <p>若 $X$ 只取可列个值 $x_1,x_2,\dots$，称<strong>离散型</strong>，其<strong>概率质量函数</strong>（pmf）是 $p_X(x_k)=\Pr(X=x_k)$。若存在非负函数 $f_X$ 使 $F_X(x)=\int_{-\infty}^{x}f_X(t)\,\mathrm dt$，称<strong>连续型</strong>，$f_X$ 叫<strong>概率密度函数</strong>（pdf）。</p>
+</div>
+
+<p>三者描述同一个东西：</p>
+
+<table>
+  <thead><tr><th style="width:16%">对象</th><th style="width:34%">离散型</th><th style="width:34%">连续型</th><th>用途</th></tr></thead>
+  <tbody>
+    <tr><td>pmf / pdf</td><td>$p_X(x_k)=\Pr(X=x_k)$，$\sum_k p_X(x_k)=1$</td><td>$f_X(x)$，$\int_{-\infty}^{\infty}f_X=1$</td><td>算「恰好等于/落在附近」的相对可能性</td></tr>
+    <tr><td>cdf $F_X$</td><td>阶梯函数，跳变高度 $=p_X(x_k)$</td><td>连续、单调不减，$F'=f_X$</td><td>算「不超过某值」，也是定义期望的一般工具</td></tr>
+    <tr><td>区间概率</td><td>$\sum_{x_k\in(a,b]}p_X(x_k)$</td><td>$\int_a^b f_X(x)\,\mathrm dx$</td><td>算「落在某范围内」，工程上最常用</td></tr>
+  </tbody>
+</table>
+
+<p>连续型的概率就是 u05 里那个「面积」：$f$ 是高度，$\Pr(a&lt;X\le b)$ 是面积。这条联系让微积分的所有工具（换元、分部积分、卷积）都能直接搬到概率里来。第 12 节的 CLT 会用一次「和的分布 = 密度的卷积」。</p>
+
+<p>三个具体的随机变量，覆盖了车上的大部分场景：</p>
+
+<ul>
+  <li><strong>$X=$ 一次判定是否报码</strong>，取值 $\{0,1\}$，$p(1)=0.0297$。这叫<strong>伯努利</strong>（Bernoulli）变量，是二项分布的原子。</li>
+  <li><strong>$X=$ 每千公里报码次数</strong>，取值 $0,1,2,\dots$，可列无限。第 10 节的泊松分布是它的标准模型。</li>
+  <li><strong>$X=$ 制动距离</strong>，连续型，取值是一个区间。u10 会用正态分布给它建模，并给出「38.2 m ± 多少」。</li>
+</ul>
+
+<p>还有一个特别简单、但威力极大的随机变量：<strong>指示变量</strong>。对任意事件 $A$，定义</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf 1_A(\omega)=\begin{cases}1, & \omega\in A,\\ 0, & \omega\notin A.\end{cases}</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>它的期望就是概率：$\operatorname{E}[\mathbf 1_A]=1\cdot\Pr(A)+0\cdot\Pr(\bar A)=\Pr(A)$。这个看似平淡的等式，是把「逻辑」翻译成「算术」的桥——一旦把事件写成指示变量，「$A$ 或 $B$」就变成 $\mathbf 1_A+\mathbf 1_B-\mathbf 1_{A\cap B}$，而期望的线性性（下一节）立刻给出容斥公式 (5)。<strong>很多概率恒等式，都是「把事件写成指示变量，再取期望」两步得到的。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>密度不是概率，这条例线经常被跨过</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>$f_X(x)$ 可以大于 1。</strong>均匀分布 $U(0,0.5)$ 的密度是 $2$。密度是「单位长度上的概率」，量纲是 $1/\text{单位}$，它当然可以超过 1——只有<strong>积分</strong>才必须等于 1。</li>
+    <li><strong>$\Pr(X=x)=0$ 对连续型成立。</strong>所以「恰好等于 38.20 m」的概率是零，这不代表「不可能」，只是代表「单点的面积为零」。工程上永远问区间：「在 38.0 到 38.4 之间」。</li>
+    <li><strong>pmf 与 pdf 不能混着加。</strong>离散的 $p(2)=0.3$ 与连续的 $f(2)=0.3$ 是完全不同的量，典型症状是「把密度当概率直接乘个数」。</li>
+  </ol>
+</div>
+
+<h2 id="s9"><span class="num">9</span>期望与方差：线性性是免费的</h2>
+
+<p>有了随机变量，第一个要问的问题是「它平均是多少」。答案叫<strong>期望</strong>（expectation），它是概率论的「重心」。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 期望 <em>EXPECTATION</em></div>
+  <p>离散型：$\operatorname{E}[X]=\sum_k x_k\,p_X(x_k)$（要求绝对收敛）。连续型：$\operatorname{E}[X]=\int_{-\infty}^{\infty}x\,f_X(x)\,\mathrm dx$。</p>
+  <p>物理读法：把 $x$ 轴当成一根杆，在位置 $x_k$ 挂上质量 $p_X(x_k)$，期望就是<strong>重心</strong>。总质量是 1，所以重心是一个「按概率加权的位置」。</p>
+</div>
+
+<p>两个立刻要记住的性质，一个让你省力，一个让你警惕。</p>
+
+<p><strong>省力的那个：期望是线性的，而且不需要独立。</strong></p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{E}[aX+bY+c]=a\operatorname{E}[X]+b\operatorname{E}[Y]+c.</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>证明只需一行（离散情形，联合分布 $p(x,y)$）：</p>
+
+<div class="proof">
+  <p>$\operatorname{E}[aX+bY]=\sum_x\sum_y (ax+by)\,p(x,y)=a\sum_x x\sum_y p(x,y)+b\sum_y y\sum_x p(x,y)$。而 $\sum_y p(x,y)=p_X(x)$、$\sum_x p(x,y)=p_Y(y)$ 是边际分布，所以两个内和分别是 $a\operatorname{E}[X]$ 与 $b\operatorname{E}[Y]$。$\blacksquare$</p>
+</div>
+
+<p>注意证明里<strong>完全没有用到 $p(x,y)=p_X(x)p_Y(y)$</strong>。线性性对任何联合分布都成立，包括强相关的情形。这是概率论里最划算的一条定理：它的结论最强（无条件），证明最短（一行）。</p>
+
+<p>它的威力在一个经典例子里体现得最干净：<strong>帽子问题</strong>。$n$ 个人把帽子扔进箱子，随机各拿一顶。拿到自己帽子的人数期望是多少？</p>
+
+<p>直接算分布会疯掉（需要错排数）。用指示变量：$X_i=\mathbf 1\{\text{第 }i\text{ 人拿到自己的帽子}\}$。由对称性 $\Pr(X_i=1)=1/n$，所以 $\operatorname{E}[X_i]=1/n$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{E}\Big[\sum_{i=1}^{n}X_i\Big]=\sum_{i=1}^{n}\operatorname{E}[X_i]=n\cdot\frac1n=1.</script>
+<span class="tag">(24)</span>
+</div>
+
+<p><strong>无论 $n$ 是 3 还是 3000，期望都恰好是 1。</strong>而 $X_1,\dots,X_n$ 显然<strong>不独立</strong>（一个人拿走了自己的帽子，别人拿到的概率就变了）——线性性照样成立。这就是「不需要独立」的价值：把「算分布」这道难题，换成「算 $n$ 个简单概率」这道容易题。</p>
+
+<p><strong>要警惕的那个：期望不是「最可能的值」。</strong>取 $X=0$ 与 $X=100$ 各一半概率，$\operatorname{E}[X]=50$，而 50 这个值<strong>永远不出现</strong>。所以「平均每千公里报 2 次」不意味着「最常见的是 2 次」（泊松下最常见的是 1 次或 2 次，取决于 λ）。期望是一个加权重心，不是一个典型样本。</p>
+
+<h3>方差：期望告诉你位置，方差告诉你散布</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 方差与标准差 <em>VARIANCE / STANDARD DEVIATION</em></div>
+  <p>设 $\mu=\operatorname{E}[X]$。定义</p>
+  <script type="text/x-tex" data-display="1">\operatorname{Var}(X)=\operatorname{E}\big[(X-\mu)^2\big]=\operatorname{E}[X^2]-\mu^2,\qquad \sigma_X=\sqrt{\operatorname{Var}(X)}.</script>
+  <p>方差是「偏离重心的平方的平均」，量纲是 $X$ 的平方；标准差 $\sigma_X$ 开回原来的量纲，所以工程上报告的是它。</p>
+</div>
+
+<p>第二个等号值得单独推一遍，因为它是手算时最常用的形式：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{E}\big[(X-\mu)^2\big]=\operatorname{E}[X^2]-2\mu\operatorname{E}[X]+\mu^2
+=\operatorname{E}[X^2]-\mu^2.</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>这里用到线性性（式 23）处理 $\operatorname{E}[X^2-2\mu X+\mu^2]$，其中 $\operatorname{E}[X^2]$ 是「$X^2$ 这个新随机变量的期望」，直接按定义算，不是 $(\operatorname{E}[X])^2$。<strong>$\operatorname{E}[X^2]\ne(\operatorname{E}[X])^2$，两者之差正是方差</strong>——这句话是式 (25) 的全部内容。</p>
+
+<p>两条变换规则，一条线性的，一条平方的：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{Var}(aX+b)=a^2\operatorname{Var}(X),\qquad \sigma_{aX+b}=|a|\,\sigma_X.</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>平移不改变散布，缩放按平方进来。单位换算就是这条：把 m 换成 mm（$a=1000$），标准差从 $0.14$ m 变成 $140$ mm，方差从 $0.0196$ 变成 $19600$。<strong>方差带着量纲的平方，所以它没有物理直觉；标准差有。</strong>这是工程上一律用 $\sigma$ 而不用 $\sigma^2$ 的原因。</p>
+
+<p>第三条，独立时方差可加：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">X\perp Y\;\Longrightarrow\;\operatorname{Var}(X+Y)=\operatorname{Var}(X)+\operatorname{Var}(Y).</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>原因是 $\operatorname{Var}(X+Y)=\operatorname{Var}X+\operatorname{Var}Y+2\operatorname{Cov}(X,Y)$。独立保证 $\operatorname{Cov}(X,Y)=\operatorname{E}[XY]-\operatorname{E}[X]\operatorname{E}[Y]=0$，所以式 (27) 成立；严格说，只需要「协方差为零」就够，独立是一个物理上可验证的充分条件（反过来不成立，见第 7 节）。</p>
+
+<h3>两个数就能画出风险的全貌</h3>
+
+<p>假设两种标定方案，制动距离的误差分别是 $\mu\pm\sigma$：方案甲 $0\pm0.10$ m，方案乙 $0\pm0.35$ m。均值一样（都是无偏），但乙的散布大三倍多。若规范要求「$2\sigma$ 不超过 0.5 m」，甲给出 $0.20$ m 通过，乙给出 $0.70$ m 不通过。<strong>「平均都对」的项目，可能一个能用一个不能用</strong>——这就是为什么标定报告里必须同时给均值与标准差，只给「平均误差 0.02 m」是没信息量的。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个「想当然」的期望等式，全是错的</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>$\operatorname{E}[XY]=\operatorname{E}[X]\operatorname{E}[Y]$</strong> 只在独立（更准确地说，不相关）时成立。一般情形：$\operatorname{E}[XY]=\operatorname{E}[X]\operatorname{E}[Y]+\operatorname{Cov}(X,Y)$。</li>
+    <li><strong>$\operatorname{E}[1/X]\ne1/\operatorname{E}[X]$</strong>，而且由 Jensen 不等式，前者<strong>总是大于等于</strong>后者（$X&gt;0$）。具体数字：一半里程跑 10 L/100km（合 10 km/L），一半跑 6 L/100km（合 16.67 km/L）。平均油耗是 $8$ L/100km，但「平均每升跑多远」不是 $1/8=12.5$ km/L，而是 $\frac{10+16.67}{2}=13.33$ km/L——<strong>差 6.7%，方向是「每升公里数被高估」</strong>。「油耗」与「每升公里数」是倒数关系，两者不可能同时是「可加的平均量」。</li>
+    <li><strong>$\operatorname{E}[X^2]\ne(\operatorname{E}[X])^2$</strong>，差值就是方差。用它算「均方误差」时如果把两者搞混，会系统性地低估误差。</li>
+  </ol>
+</div>
+
+<h2 id="s10"><span class="num">10</span>三个必背的分布：二项、泊松、几何</h2>
+
+<p>分布有无穷多个，但车上的计数问题九成落在三个模型里。它们的共同点是：都由「重复做同一件有随机性的事」产生，区别只在「固定次数还是固定时间」「数成功还是数等待」。</p>
+
+<h3>二项分布：固定次数，数成功</h3>
+
+<p>做 $n$ 次<strong>独立</strong>的试验，每次成功的概率都是 $p$。记 $X$ 为成功次数，则 $X\sim\operatorname{Bin}(n,p)$，其 pmf 是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(X=k)=\binom{n}{k}p^k(1-p)^{n-k},\qquad k=0,1,\dots,n.</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>这个式子有两个因子，各有清楚的含义：$p^k(1-p)^{n-k}$ 是「某一种特定的成功/失败排列」的概率（由独立性，乘法公式直接给出）；$\binom{n}{k}$ 是「这样的排列有多少种」（由第 2 节的组合计数）。两者相乘，就是「恰好 $k$ 次成功」的总概率。</p>
+
+<p>期望与方差有一个几乎不用算的推导。令 $X_i$ 是第 $i$ 次的指示变量，则 $X=X_1+\cdots+X_n$，且 $X_i$ 独立同分布、$\operatorname{E}[X_i]=p$、$\operatorname{Var}(X_i)=p(1-p)$（因为 $X_i^2=X_i$，所以 $\operatorname{E}[X_i^2]=p$，方差 $=p-p^2$）。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{E}[X]=np,\qquad \operatorname{Var}(X)=np(1-p).</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>期望用了线性性（不需要独立），方差用了独立性（式 27）。<strong>哪一步用了哪个前提，值得记清楚</strong>——这是本单元里最常见的「证明记住了但条件忘了」的地方。</p>
+
+<p>一个车上的算例：某 ECU 有 20 个焊点，单点虚焊概率 0.1%（假设独立）。至少一个虚焊的概率是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">1-(1-0.001)^{20}=1-0.98018=0.0198\approx2\%.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>单点 0.1% 听起来可以忽略，20 个点就有 2% 的板子有问题。这就是「用补事件算至少一个」的典型用法（式 4）。若要做到整板不良率低于 0.1%，单点必须降到 $5\times10^{-5}$ 量级——一个数量级的差距，往往意味着工艺要换代，而不是加一道检验。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.8,31.5], "y":[0,0.42], "w":580, "h":360, "grid":1, "axis":1, "legend":0,
+  "xlabel":"k", "title":"p = 0.3 固定，n 从 5 增到 30：右偏的柱群长成了对称的钟形（纵轴 P(X=k)，横轴 k）",
+  "series":[
+    {"points":[[0,0.1681],[1,0.3601],[2,0.3087],[3,0.1323],[4,0.0283],[5,0.0024]], "mark":"dot", "color":"indigo", "size":4.2},
+    {"fn":"0.3893*exp(-(x-1.5)^2/2.1)", "color":"indigo", "dash":1, "width":1.8},
+    {"points":[[1,0.0003],[2,0.0018],[3,0.0072],[4,0.0208],[5,0.0464],[6,0.0829],[7,0.1219],[8,0.1501],[9,0.1573],[10,0.1416],[11,0.1103],[12,0.0749],[13,0.0444],[14,0.0231],[15,0.0106],[16,0.0042],[17,0.0015],[18,0.0005],[19,0.0001]], "mark":"dot", "color":"gold", "size":3},
+    {"fn":"0.1589*exp(-(x-9)^2/6.3)", "color":"gold", "dash":1, "width":1.8},
+    {"text":[3.1,0.345,"n = 5（右偏）"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[12.2,0.235,"n = 30（近对称）"], "color":"gold", "size":11, "anchor":"start"},
+    {"text":[17.6,0.075,"虚线：同均值同方差的正态密度"], "color":"muted", "size":9.5, "anchor":"start"}
+  ]
+}
+</script></div>
+
+<p>这张图有两个读法，第二个更重要。</p>
+
+<p><strong>读法一：形状在变。</strong>$n=5$ 时分布明显右偏（峰值在 $k=1$，长尾在右边），$n=30$ 时几乎左右对称。偏度大致按 $1/\sqrt n$ 衰减，所以「小样本的计数分布是不对称的」——这一点在 u10 讲小样本 $t$ 检验时会回来。</p>
+
+<p><strong>读法二：虚线贴得惊人地好。</strong>两条虚线都是正态密度，只用了 $\mu=np$ 与 $\sigma^2=np(1-p)$ 两个数，就把柱子的形状描述得八九不离十。$n=30$ 时几乎重合。这正是第 12 节中心极限定理的一个特例：<strong>二项分布是 $n$ 个独立小量的和，所以它必然趋近正态。</strong></p>
+
+<h3>泊松分布：固定时间，数次数</h3>
+
+<p>二项要求 $n$ 已知，可很多问题没有 $n$：一段里程报了几次码、一小时来了几条报文、一批货有多少缺陷点。这类「连续时间里随机发生、各段互不影响」的计数用泊松分布：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(X=k)=\frac{\lambda^k}{k!}e^{-\lambda},\qquad k=0,1,2,\dots,\quad \lambda&gt;0.</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>它只有一个参数 $\lambda$，而且 $\operatorname{E}[X]=\operatorname{Var}(X)=\lambda$——<strong>均值等于方差</strong>，这是泊松独有的签名。这条签名非常有用：拿实测数据算一下均值与方差，如果方差远大于均值，说明数据不是泊松的（这叫过度离散，overdispersion），通常意味着「事件之间有聚集」。</p>
+
+<p>泊松是二项的极限，推导只有一步。令 $p=\lambda/n$（稀有事件，$n$ 大），把式 (28) 展开：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\binom{n}{k}\Big(\frac{\lambda}{n}\Big)^k\Big(1-\frac{\lambda}{n}\Big)^{n-k}
+=\frac{n(n-1)\cdots(n-k+1)}{n^k}\cdot\frac{\lambda^k}{k!}\cdot\Big(1-\frac{\lambda}{n}\Big)^{n}\Big(1-\frac{\lambda}{n}\Big)^{-k}.</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>当 $n\to\infty$：第一个因子 $\to1$（$k$ 固定，分子 $k$ 个因子各被 $n$ 除一次）；第三个因子 $\to e^{-\lambda}$（这是 $e$ 的定义之一，回指 u03）；第四个 $\to1$。剩下 $\dfrac{\lambda^k}{k!}e^{-\lambda}$，正是式 (31)。</p>
+
+<p>数值上这个近似有多好？取 $n=1000$、$p=0.002$（$\lambda=2$）：</p>
+
+<table>
+  <thead><tr><th class="num" style="width:12%">$k$</th><th class="num" style="width:24%">二项 $(1000,0.002)$</th><th class="num" style="width:22%">泊松 $\lambda=2$</th><th class="num" style="width:18%">差</th><th>说明</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0</td><td class="num">0.135065</td><td class="num">0.135335</td><td class="num">0.00027</td><td>$e^{-2}=0.1353$ 是最容易记的锚点</td></tr>
+    <tr><td class="num">1</td><td class="num">0.270670</td><td class="num">0.270671</td><td class="num">0.000001</td><td>几乎完全一致</td></tr>
+    <tr><td class="num">2</td><td class="num">0.270942</td><td class="num">0.270671</td><td class="num">0.00027</td><td>一致到第四位</td></tr>
+    <tr><td class="num">3</td><td class="num">0.180628</td><td class="num">0.180447</td><td class="num">0.00018</td><td>一致到第四位</td></tr>
+    <tr><td class="num">4</td><td class="num">0.090223</td><td class="num">0.090224</td><td class="num">0.000001</td><td>纯属巧合</td></tr>
+    <tr><td class="num">5</td><td class="num">0.036017</td><td class="num">0.036089</td><td class="num">0.00007</td><td>尾部开始有点差</td></tr>
+  </tbody>
+</table>
+
+<p>误差在 $10^{-4}$ 量级，对工程判断毫无影响。所以「$n$ 大、$p$ 小、$np$ 适中」时，可以放心用泊松——它把「两个参数」压成「一个参数」，而少一个参数在数据少的时候是巨大的优势。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.6,7.6], "y":[0,0.32], "w":540, "h":340, "grid":1, "axis":1, "legend":0,
+  "xlabel":"k",
+  "title":"实心点：泊松 λ=2；空心圈：二项 (n=1000, p=0.002)。两者几乎完全重合",
+  "series":[
+    {"points":[[0,0.13506],[1,0.27067],[2,0.27094],[3,0.18063],[4,0.09022],[5,0.03602],[6,0.01197],[7,0.00341]], "mark":"open", "color":"gold", "size":6.4},
+    {"points":[[0,0.13534],[1,0.27067],[2,0.27067],[3,0.18045],[4,0.09022],[5,0.03609],[6,0.01203],[7,0.00344]], "mark":"dot", "color":"indigo", "size":3.2},
+    {"text":[3.7,0.30,"实心：泊松 λ = 2"], "color":"indigo", "size":10, "anchor":"start"},
+    {"text":[3.7,0.265,"空心：二项 n=1000, p=0.002"], "color":"gold", "size":10, "anchor":"start"},
+    {"text":[3.7,0.228,"λ = np = 2"], "color":"muted", "size":9.5, "anchor":"start"}
+  ]
+}
+</script></div>
+
+<p>泊松在车上的用法，关键是把 $\lambda$ 换成「率 × 时间」：如果某类误报平均每 1000 km 出现 2 次，那么 300 km 的 $\lambda=0.6$，一天不报警的概率是 $e^{-0.6}=0.549$——<strong>接近一半的日子里，这台车「看起来完全正常」</strong>。这也解释了为什么「路试没出现问题」从来不能作为「没问题」的证据：它只说明你跑了很短的一段。</p>
+
+<h3>几何分布：等你成功为止</h3>
+
+<p>第三个模型数的是「等待」：独立重复试验，每次成功概率 $p$，记 $X$ 为<strong>第一次成功所需的试验次数</strong>，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(X=k)=(1-p)^{k-1}p,\qquad k=1,2,\dots;\qquad
+\operatorname{E}[X]=\frac1p,\quad \operatorname{Var}(X)=\frac{1-p}{p^2}.</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>期望 $1/p$ 的直觉很清楚：成功概率 $p$，平均每 $1/p$ 次成功一次。$p=0.1$ 时平均 10 次，标准差 $\sqrt{90}=9.49$——<strong>标准差和均值几乎一样大</strong>，这是几何分布与「长尾」的标志：平均值 10 次，但经常要等 30 次以上（$\Pr(X&gt;30)=0.9^{30}=0.042$）。</p>
+
+<p>它有一个非常特别的性质：<strong>无记忆性</strong>。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(X&gt;m+n\mid X&gt;m)=\Pr(X&gt;n),\qquad m,n\ge0.</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>证明一行：$\Pr(X&gt;m)=(1-p)^m$，所以 $\dfrac{(1-p)^{m+n}}{(1-p)^m}=(1-p)^n$。含义是：<strong>「已经失败了 $m$ 次」这件事，完全不改变你还要等多久的分布。</strong>漏检了 9 次之后，第 10 次成功的概率还是 $p$，不是「该轮到我了」。</p>
+
+<p>工程上的例子：某间歇性故障每次上电有 10% 的概率复现。那么「第一次复现发生在第几次上电」服从 $p=0.1$ 的几何分布，期望 10 次上电；而「前 5 次都不复现」的概率是 $0.9^5=0.5905$——超过一半。所以「客户说没复现」完全不能作为「没有这个故障」的依据，除非你上电了足够多次：要 95% 的把握看到一次，需要 $n=\ln0.05/\ln0.9=28.4$，也就是 29 次上电。<strong>这个数字应该写进诊断流程，而不是靠「再试试看」。</strong></p>
+
+<table>
+  <thead><tr><th style="width:18%">分布</th><th style="width:26%">问题形式</th><th style="width:22%">参数</th><th>车上的例子</th></tr></thead>
+  <tbody>
+    <tr><td>二项 $\operatorname{Bin}(n,p)$</td><td>固定 $n$ 次试验，数成功</td><td>$n$ 已知，$p$ 待估</td><td>20 个焊点里几个虚焊；100 个报文里几个丢失</td></tr>
+    <tr><td>泊松 $\operatorname{Pois}(\lambda)$</td><td>固定时间/里程，数次数</td><td>$\lambda=$ 率 $\times$ 时长</td><td>每千公里误报数；每帧的虚警数</td></tr>
+    <tr><td>几何 $\operatorname{Geo}(p)$</td><td>数到第一次成功为止</td><td>$p$ 待估</td><td>第几次上电才复现；第几次尝试才连上</td></tr>
+  </tbody>
+</table>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个模型的假设，在车上都容易被违反</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>二项要求「独立同分布」。</strong>同一批次的件、同一个工位的焊点，相关性很强。若 20 个焊点里有 5 个是同一台设备焊的，那「20 个独立」就是假的，整板不良率会比式 (30) 高得多。</li>
+    <li><strong>泊松要求「独立增量」且方差等于均值。</strong>持续性故障会连续报码（一次故障点亮几十个循环），这时方差远大于均值。工程上应该先做过度离散检验，或者改用负二项分布（u10 会提一句）。</li>
+    <li><strong>几何要求「每次独立」。</strong>如果故障是「一旦触发就持续存在」，那它根本不是几何分布，而是「一次性事件」——第 2 次上电不是新的试验，是同一个状态的延续。这也是为什么「间歇性」与「持续性」必须分开建模。</li>
+  </ol>
+</div>
+
+<h2 id="s11"><span class="num">11</span>大数定律：为什么平均会稳定</h2>
+
+<p>前面所有的「概率」都是一个理论上的数。我们凭什么相信「抛 1000 次硬币，正面比例接近 1/2」？这不是定义，这是一个<strong>定理</strong>，而且它可以被证明。</p>
+
+<p>证明只需要一个不等式，这个不等式本身也值得记住，因为它给出「用平均估计概率需要多少样本」的最粗的界。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 马尔可夫不等式与切比雪夫不等式 <em>MARKOV / CHEBYSHEV</em></div>
+  <p>设 $X\ge0$ 且 $\operatorname{E}[X]&lt;\infty$。则对任意 $a&gt;0$，</p>
+  <script type="text/x-tex" data-display="1">\Pr(X\ge a)\le\frac{\operatorname{E}[X]}{a}.</script>
+  <p>设 $\operatorname{E}[X]=\mu$、$\operatorname{Var}(X)=\sigma^2&lt;\infty$。则对任意 $\varepsilon&gt;0$，</p>
+  <script type="text/x-tex" data-display="1">\Pr\big(|X-\mu|\ge\varepsilon\big)\le\frac{\sigma^2}{\varepsilon^2}.</script>
+  <div class="proof">
+    <p><strong>马尔可夫</strong>：把 $X$ 拆成两块——$X\ge a$ 的部分与 $X&lt;a$ 的部分。因为 $X\ge0$，</p>
+    <script type="text/x-tex" data-display="1">\operatorname{E}[X]=\operatorname{E}[X\mathbf 1_{X\ge a}]+\operatorname{E}[X\mathbf 1_{X&lt;a}]\ge a\,\Pr(X\ge a)+0.</script>
+    <p>第一个不等号用了「在 $X\ge a$ 上 $X\ge a$」与「第二块非负」。两边除以 $a$ 即得。</p>
+    <p><strong>切比雪夫</strong>：对非负随机变量 $Y=(X-\mu)^2$ 与 $a=\varepsilon^2$ 用马尔可夫不等式：</p>
+    <script type="text/x-tex" data-display="1">\Pr\big((X-\mu)^2\ge\varepsilon^2\big)\le\frac{\operatorname{E}[(X-\mu)^2]}{\varepsilon^2}=\frac{\sigma^2}{\varepsilon^2}.</script>
+    <p>而 $(X-\mu)^2\ge\varepsilon^2\iff|X-\mu|\ge\varepsilon$。$\blacksquare$</p>
+  </div>
+</div>
+
+<p>这两个不等式都是「单边」的，都很松，但都<strong>不需要知道分布的形状</strong>——只用到均值与方差。这就是它们存在的意义：在没有分布假设时，它们是唯一能说的话。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 弱大数定律 <em>WEAK LAW OF LARGE NUMBERS</em></div>
+  <p>设 $X_1,X_2,\dots$ 独立同分布，$\operatorname{E}[X_i]=\mu$、$\operatorname{Var}(X_i)=\sigma^2&lt;\infty$，令 $\bar X_n=\frac1n\sum_{i=1}^{n}X_i$。则对任意 $\varepsilon&gt;0$，</p>
+  <script type="text/x-tex" data-display="1">\Pr\big(|\bar X_n-\mu|\ge\varepsilon\big)\le\frac{\sigma^2}{n\varepsilon^2}\;\longrightarrow\;0\qquad(n\to\infty).</script>
+  <p>也就是说，$\bar X_n$ 依概率收敛到 $\mu$：样本量越大，平均值离真值超过 $\varepsilon$ 的概率越小。</p>
+  <div class="proof">
+    <p>由期望的线性性（不需要独立），$\operatorname{E}[\bar X_n]=\frac1n\sum\operatorname{E}[X_i]=\mu$。由方差的可加性（<strong>这里用到独立</strong>），</p>
+    <script type="text/x-tex" data-display="1">\operatorname{Var}(\bar X_n)=\frac{1}{n^2}\sum_{i=1}^{n}\operatorname{Var}(X_i)=\frac{\sigma^2}{n}.</script>
+    <p>对 $\bar X_n$ 用切比雪夫不等式：$\Pr(|\bar X_n-\mu|\ge\varepsilon)\le\dfrac{\sigma^2/n}{\varepsilon^2}=\dfrac{\sigma^2}{n\varepsilon^2}$。右边随 $n\to\infty$ 趋于零。$\blacksquare$</p>
+  </div>
+</div>
+
+<p>整个证明的核心只有一行：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{Var}(\bar X_n)=\frac{\sigma^2}{n}
+\quad\Longrightarrow\quad
+\sigma_{\bar X}=\frac{\sigma}{\sqrt n}.</script>
+<span class="tag">(35)</span>
+</div>
+
+<p><strong>平均值的方差按 $1/n$ 缩小，标准差按 $1/\sqrt n$ 缩小。</strong>这条「$\sqrt n$ 定律」是整个实验科学的地基。它说的是一件很反直觉的事：要把精度提高一倍，样本量要翻<strong>四倍</strong>。从 $\sigma=1.4$ m 的制动距离数据里，用 30 组得到均值标准误 $1.4/\sqrt{30}=0.256$ m；要把标准误压到 0.1 m，需要 $n=(1.4/0.1)^2=196$ 组。压到 0.05 m，需要 784 组。这就是为什么高精度标定那么贵。</p>
+
+<p>用具体数字看一眼切比雪夫有多松。$\sigma=1.4$、$n=100$、$\varepsilon=0.5$：切比雪夫给</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\Pr(|\bar X_{100}-\mu|\ge0.5)\le\frac{1.4^2}{100\times0.5^2}=0.0784,</script>
+<span class="tag">(36)</span>
+</div>
+
+<p>也就是「最多 7.84%」。而第 12 节会用中心极限定理算出真实值约 <strong>0.036%</strong>——松了 220 倍。它没有错，只是必须对所有可能的分布都成立，代价就是极度保守。<strong>知道分布形状时用 CLT，不知道时才用切比雪夫</strong>，这是概率论在工程里最实用的一条分工。</p>
+
+<h3>赌徒谬误：平均不是「补偿」出来的</h3>
+
+<p>大数定律常被误读成「漏了的会补回来」。这是错的，而且错得很有害。</p>
+
+<p>设前 100 次抛硬币出现了 70 次正面（频率 0.7）。要让总的频率回到 0.5，后面 900 次需要多少次正面？解 $\frac{70+x}{1000}=0.5$ 得 $x=430$，即 <strong>47.8%</strong>——比一半还<strong>低</strong>一点点。而后面 900 次的期望正面数是 450。</p>
+
+<p>换句话说：<strong>不需要「多出反面」来补偿，只需要让那 70 次被 1000 稀释掉。</strong>频率趋近 0.5，靠的是分母变大，不是分子反向修正。这就是「独立」的含义：硬币没有记忆，它不知道你前面抛出了什么。</p>
+
+<p>这正是不该把「平均值」误读成「补偿机制」的原因。一台车报了 3 次误报，第 4 次「更可能是真的」吗？只有当「故障率随时间上升」或「多次报警共享某个原因」时才是；若独立同分布，第 4 次只是把赔率再乘 49.5 而已。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>大数定律真正在说什么</div>
+  <p>它在说：<strong>「平均」这个操作是一种信息压缩，而压缩的代价是可以定量的。</strong>你把 $n$ 个数换成一个数，丢掉了散布，但换来了 $1/\sqrt n$ 的精度。所以「平均」不是一种偷懒，它是一笔有明确汇率的交易：精度 $\times$ $\sqrt n$ = 常数。</p>
+  <p>它同时解释了为什么「概率」这个东西在现实里可以被测量：一次试验说明不了什么，但 $n$ 次试验的频率会稳定到概率附近。这是第 6 节那个「先验」能够被统计出来的前提——没有大数定律，「1% 的故障率」只是一句空话。</p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>中心极限定理：无序中涌现秩序</h2>
+
+<p>大数定律说「平均会收敛」，但没说<strong>收敛得多快、以什么形状波动</strong>。这两个问题的答案就是中心极限定理（central limit theorem, CLT），它是概率论送给我们最贵的一份礼物。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 中心极限定理 <em>CENTRAL LIMIT THEOREM</em></div>
+  <p>设 $X_1,X_2,\dots$ 独立同分布，$\operatorname{E}[X_i]=\mu$、$\operatorname{Var}(X_i)=\sigma^2\in(0,\infty)$。则对任意实数 $z$，</p>
+  <script type="text/x-tex" data-display="1">\Pr\Big(\frac{\bar X_n-\mu}{\sigma/\sqrt n}\le z\Big)\;\longrightarrow\;\Phi(z)=\frac{1}{\sqrt{2\pi}}\int_{-\infty}^{z}e^{-t^2/2}\,\mathrm dt
+  \qquad(n\to\infty).</script>
+  <p>等价地，$\dfrac{S_n-n\mu}{\sigma\sqrt n}=\sqrt n\,\dfrac{\bar X_n-\mu}{\sigma}$ 依分布收敛到标准正态 $\mathcal N(0,1)$。</p>
+</div>
+
+<p>它和前面的定理有一个本质区别：<strong>结论与原来的分布无关</strong>。$X_i$ 可以是均匀的、指数的、二项的，只要方差有限，平均值的标准化分布<strong>统统</strong>趋于同一个钟形——原来的分布只通过 $\mu$ 与 $\sigma$ 两个数影响结果，其余细节全部被抹掉。</p>
+
+<p>再把开场的数字放进来。$\sigma=1.4$ m、$n=100$，那么 $\bar X_{100}$ 的标准误是 $1.4/\sqrt{100}=0.14$ m。于是「均值落在真值 $\pm0.28$ m（$2\sigma$）内」的概率约 95%。这就是 CLT 给工程的第一件东西：<strong>误差条</strong>。u10 会把这件事做成置信区间。</p>
+
+<div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-4.4,4.4], "y":[-0.04,1.72], "w":620, "h":430, "grid":1, "axis":0, "legend":0,
+  "title":"均匀分布的和：n = 1, 2, 30 的标准分直方图（每档 6 万次模拟，密度已归一化）",
+  "series":[
+    {"text":[-4.0,-0.055,"-4"], "color":"muted", "size":9.5},
+    {"text":[-2.0,-0.055,"-2"], "color":"muted", "size":9.5},
+    {"text":[0.0,-0.055,"0"], "color":"muted", "size":9.5},
+    {"text":[2.0,-0.055,"2"], "color":"muted", "size":9.5},
+    {"text":[4.0,-0.055,"4"], "color":"muted", "size":9.5},
+    {"text":[4.35,-0.055,"z"], "color":"muted", "size":10, "anchor":"end"},
+    {"rect":[-2.52,0,-1.68,0.017], "color":"indigo", "opacity":0.55},
+    {"rect":[-1.68,0,-0.84,0.288], "color":"indigo", "opacity":0.55},
+    {"rect":[-0.84,0,0,0.289], "color":"indigo", "opacity":0.55},
+    {"rect":[0,0,0.84,0.287], "color":"indigo", "opacity":0.55},
+    {"rect":[0.84,0,1.68,0.292], "color":"indigo", "opacity":0.55},
+    {"rect":[1.68,0,2.52,0.017], "color":"indigo", "opacity":0.55},
+    {"rect":[-2.4,0.62,-1.8,0.679], "color":"teal", "opacity":0.55},
+    {"rect":[-1.8,0.62,-1.2,0.779], "color":"teal", "opacity":0.55},
+    {"rect":[-1.2,0.62,-0.6,0.878], "color":"teal", "opacity":0.55},
+    {"rect":[-0.6,0.62,0,0.977], "color":"teal", "opacity":0.55},
+    {"rect":[0,0.62,0.6,0.98], "color":"teal", "opacity":0.55},
+    {"rect":[0.6,0.62,1.2,0.879], "color":"teal", "opacity":0.55},
+    {"rect":[1.2,0.62,1.8,0.776], "color":"teal", "opacity":0.55},
+    {"rect":[1.8,0.62,2.4,0.678], "color":"teal", "opacity":0.55},
+    {"rect":[-3.267,1.24,-2.8,1.244], "color":"gold", "opacity":0.55},
+    {"rect":[-2.8,1.24,-2.333,1.255], "color":"gold", "opacity":0.55},
+    {"rect":[-2.333,1.24,-1.867,1.286], "color":"gold", "opacity":0.55},
+    {"rect":[-1.867,1.24,-1.4,1.35], "color":"gold", "opacity":0.55},
+    {"rect":[-1.4,1.24,-0.933,1.446], "color":"gold", "opacity":0.55},
+    {"rect":[-0.933,1.24,-0.467,1.55], "color":"gold", "opacity":0.55},
+    {"rect":[-0.467,1.24,0,1.619], "color":"gold", "opacity":0.55},
+    {"rect":[0,1.24,0.467,1.622], "color":"gold", "opacity":0.55},
+    {"rect":[0.467,1.24,0.933,1.55], "color":"gold", "opacity":0.55},
+    {"rect":[0.933,1.24,1.4,1.447], "color":"gold", "opacity":0.55},
+    {"rect":[1.4,1.24,1.867,1.346], "color":"gold", "opacity":0.55},
+    {"rect":[1.867,1.24,2.333,1.286], "color":"gold", "opacity":0.55},
+    {"rect":[2.333,1.24,2.8,1.255], "color":"gold", "opacity":0.55},
+    {"rect":[2.8,1.24,3.267,1.244], "color":"gold", "opacity":0.55},
+    {"fn":"0.3989*exp(-x^2/2)+1.24", "color":"crimson", "dash":1, "width":1.8},
+    {"seg":[[-4.15,0],[4.15,0]], "color":"muted", "width":1},
+    {"seg":[[-4.15,0.62],[4.15,0.62]], "color":"muted", "width":1},
+    {"seg":[[-4.15,1.24],[4.15,1.24]], "color":"muted", "width":1},
+    {"text":[-4.07,0.2,"n = 1"], "color":"indigo", "size":11, "anchor":"start"},
+    {"text":[-4.07,0.82,"n = 2"], "color":"teal", "size":11, "anchor":"start"},
+    {"text":[-4.07,1.44,"n = 30"], "color":"gold", "size":11, "anchor":"start"},
+    {"text":[-4.07,1.62,"虚线：标准正态密度"], "color":"crimson", "size":9.5, "anchor":"start"}
+  ]
+}
+</script></div>
+
+<p>三档的峰值密度分别约 0.289、0.360、0.382，而标准正态的峰值是 $1/\sqrt{2\pi}=0.3989$。<strong>形状在变，峰高也在向 0.399 收敛</strong>——这三行柱子把 CLT 的两句话都画出来了：分布趋于正态，而且连高度都对。</p>
+
+<p>还有一个工程上很好用的小推论：<strong>12 个 $U(0,1)$ 随机数之和减去 6，近似 $\mathcal N(0,1)$</strong>。因为单个 $U(0,1)$ 的均值是 $1/2$、方差是 $1/12$，12 个相加均值是 6、方差是 1。它说明 CLT 的收敛有多快：12 个就够用。</p>
+
+<table>
+  <thead><tr><th class="num" style="width:20%">$z$</th><th class="num" style="width:26%">$\Pr(|Z|\le z)$</th><th class="num" style="width:24%">双侧尾部</th><th>工程用法</th></tr></thead>
+  <tbody>
+    <tr><td class="num">1.00</td><td class="num">0.6827</td><td class="num">0.317</td><td>「$1\sigma$」：约三分之二</td></tr>
+    <tr><td class="num">1.96</td><td class="num">0.9500</td><td class="num">0.0500</td><td>95% 区间；u10 的主角</td></tr>
+    <tr><td class="num">2.00</td><td class="num">0.9545</td><td class="num">0.0455</td><td>「$2\sigma$」：约 95%</td></tr>
+    <tr><td class="num">2.58</td><td class="num">0.9900</td><td class="num">0.0100</td><td>99% 区间</td></tr>
+    <tr><td class="num">3.00</td><td class="num">0.9973</td><td class="num">0.0027</td><td>「$3\sigma$」：约千分之三</td></tr>
+  </tbody>
+</table>
+
+<p>这张表是「$3\sigma$ 原则」的来源，也是它的界限：$3\sigma$ 对应 $0.27\%$，这个数字只对<strong>正态</strong>成立。对重尾分布，$3\sigma$ 之外的概率可能大几十倍。所以「超出 $3\sigma$ 就报警」这条规则的正确说法是：<strong>「若误差近似正态，则误报率约 0.27%」</strong>——前提不能省。</p>
+
+<h3>误差叠加：为什么 $\sqrt{\cdot}$ 而不是 $+$</h3>
+
+<p>CLT 最有用的工程推论是误差的合成方式。若有 $m$ 个<strong>独立</strong>的误差源，标准差分别是 $\sigma_1,\dots,\sigma_m$，那么总误差的标准差是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\sigma_{\text{总}}=\sqrt{\sigma_1^2+\cdots+\sigma_m^2}.</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>不是相加，是「平方和开根」。这意味着<strong>大误差主导，小误差几乎不算数</strong>：三个 $0.1$ 加一个 $0.5$，结果是 $\sqrt{0.01\times3+0.25}=\sqrt{0.28}=0.529$，只比 $0.5$ 大一点。而如果是相关的（同向叠加），就要直接相加，得到 $0.8$——<strong>差 50%</strong>。「平方和」与「直接和」之间，就是「独立」与「相关」的区别。</p>
+
+<p>这条规则解释了两件事。第一，<strong>想提高精度，先找出最大的那个误差源</strong>，把它砍半，比把三个小误差各砍一半有效得多。第二，<strong>不同误差源不能「平均掉」</strong>：把同一个量测 10 次取平均，只能压掉随机噪声（按 $1/\sqrt{10}=0.316$），压不掉系统性偏差（标定误差、安装偏差）——因为它们每次都一样，不独立。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>CLT 什么时候不给面子</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>方差无限时，它彻底失效。</strong>柯西分布（$f(x)=\frac{1}{\pi(1+x^2)}$）的均值与方差都不存在，$n$ 个柯西的平均<strong>还是柯西</strong>，一点都没变正态。这类「重尾」在金融、网络流量、极端故障里真实存在。</li>
+    <li><strong>样本相关时，$\sqrt n$ 是假的。</strong>若相邻样本正相关，$n$ 个样本的信息量远小于 $n$，有效样本量 $n_{\text{eff}}=n/(1+2\rho)$ 量级。这就是「跑了一万公里路试，实际独立样本只有几百个」的原因。</li>
+    <li><strong>「近似正态」不等于「就是正态」。</strong>$n=30$ 时二项分布已经很像正态，但尾部概率仍然差得多（第 10 节那张表里 $k=0$ 的相对误差是 $0.2\%$，而尾部本来就只有 $0.2\%$）。要估极端事件（$10^{-6}$ 级），必须用精确分布或极值理论，不能靠 CLT 外推。</li>
+  </ol>
+</div>
+
+<h2 id="s13"><span class="num">13</span>工程现场：把概率装到车上</h2>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 三个用后验做的决定</div>
+
+  <p><strong>① 阈值不是「准不准」的问题，是「贵不贵」的问题。</strong>设某 DTC 的真实故障率 1%，车队 10 万台。误报一次的成本约 2 000 元（进店检查、误换件、客户不满），漏报一次的成本约 80 000 元（排放超标、法规召回、保修扩大）。三种判定阈值的账：</p>
+
+  <table>
+    <thead><tr><th style="width:20%">方案</th><th class="num" style="width:15%">虚警率</th><th class="num" style="width:15%">漏报率</th><th class="num" style="width:14%">误报台次</th><th class="num" style="width:12%">漏报台次</th><th class="num">总代价（万元）</th></tr></thead>
+    <tbody>
+      <tr><td>A 宽松</td><td class="num">2.0%</td><td class="num">5%</td><td class="num">1 980</td><td class="num">50</td><td class="num">796</td></tr>
+      <tr><td>B 严格</td><td class="num">0.2%</td><td class="num">15%</td><td class="num">198</td><td class="num">150</td><td class="num">1 240</td></tr>
+      <tr><td><strong>C 折中</strong></td><td class="num">0.7%</td><td class="num">8%</td><td class="num">693</td><td class="num">80</td><td class="num"><strong>779</strong></td></tr>
+    </tbody>
+  </table>
+
+  <p>最「准」的方案 B（虚警最少，只有 198 次误报）<strong>最贵</strong>，因为它放走了 150 台真故障。C 比 A 好一点，比 B 好很多。注意这里没有任何「提高准确率」的技术动作，只有<strong>沿着 ROC 曲线滑动阈值</strong>：三个方案的灵敏度与虚警率此消彼长，成本此消彼长，最优在中间。</p>
+  <p>最优点的判据可以算出来。把总代价写成 $\text{cost}=99\,000\,c_f F+1\,000\,c_m M$（$F$ 虚警率、$M$ 漏报率），在最优处移动阈值带来的两项变化必须抵消：</p>
+  <script type="text/x-tex" data-display="1">\frac{\Delta M}{\Delta F}=-2.475\qquad(\text{在最优点附近}).</script>
+  <p>读法是：<strong>「虚警率每升 1 个百分点，必须换来漏报率下降 2.5 个百分点以上，才值得。」</strong>这个「汇率」只由成本与先验决定，与算法无关。它是把「误报漏报权衡」从一句口号变成一个数的办法。同样的算术在雷达、ADAS 的 AEB 触发、医疗筛查里完全一致，只是换掉那几个价格。</p>
+
+  <p><strong>② 雷达虚警：为什么指标要用 $10^{-6}$ 来谈。</strong>某 24 GHz 雷达一帧有 512 个检测单元，单元虚警率 $10^{-5}$，帧率 10 Hz。一帧里至少一个虚警的概率是</p>
+  <script type="text/x-tex" data-display="1">1-(1-10^{-5})^{512}\approx512\times10^{-5}=5.1\times10^{-3},</script>
+  <p>平均每 $1/0.005107=195.8$ 帧出一次虚警，也就是<strong>大约 20 秒一次</strong>。对一个要跑高速的功能来说，这个频率完全不可接受——司机会在一分钟内看到三次「幽灵目标」。</p>
+  <p>若要求「10 分钟一次」，即 6 000 帧一次，则每帧 $1.67\times10^{-4}$，每单元 $3.26\times10^{-7}$——比原来小 30 倍。用高斯近似算一下代价：检测率 90% 时，$10^{-5}$ 的虚警需要信噪比 11.9 dB，$3.26\times10^{-7}$ 需要 12.9 dB；若同时要把检测率从 90% 提到 99%，还要再加 1.3 dB（14.3 dB）。</p>
+  <p>这三个数字说明了一件反直觉的事：<strong>在低虚警区，虚警率降 30 倍只值 1 dB，而检测率从 90% 到 99% 却要 1.3 dB。</strong>功率预算紧张时，把指标从「99% 检测、$10^{-5}$ 虚警」调成「90% 检测、$3\times10^{-7}$ 虚警」，可能比加功率划算——但这要回到①的代价表去算。<em>（本节用高斯平移模型近似；真实雷达是包络检测，曲线形状不同，但「低虚警区非常陡」这个定性结论一致。）</em></p>
+
+  <p><strong>③ 标定验证：多少样本才够。</strong>「验证误报率不超过 1%」这句话，只有配上样本量才有意义。三个常用口径：</p>
+
+  <table>
+    <thead><tr><th style="width:38%">要证明的事</th><th style="width:26%">算法</th><th class="num" style="width:16%">样本量</th><th>含义</th></tr></thead>
+    <tbody>
+      <tr><td>误报率 $&lt;1\%$（一次都没误报）</td><td>「三倍法则」$3/p$</td><td class="num">300</td><td>95% 置信上界约 $3/300=1\%$</td></tr>
+      <tr><td>误报率 $2\%$，精度 $\pm0.2\%$</td><td>$1.96^2p(1-p)/e^2$</td><td class="num">18 824</td><td>要给区间，不是只给点估计</td></tr>
+      <tr><td>区分供应商甲 1% 与乙 2%</td><td>两比例检验，$\alpha=0.05$、功效 0.8</td><td class="num">每组 2 317</td><td>「有没有差别」需要更多样本</td></tr>
+    </tbody>
+  </table>
+
+  <p>第二行最容易被低估：把 $2\%$ 估到 $\pm0.2\%$ 需要近两万次试验。所以「台架跑了 500 次没出问题」什么也证明不了——按三倍法则，它只给出「率 $&lt;0.6\%$」。<strong>样本量与精度是平方关系</strong>（式 35 反过来用）：精度提 10 倍，样本要 100 倍。</p>
+</div>
+
+<p>三件事的共同结构是：<strong>先验 → 证据 → 后验 → 代价。</strong>概率论负责前三步（该不该换件、该不该报警、该不该放行），第四步是工程判断；但没有前三步，第四步只能靠嗓门。</p>
+
+<h2 id="s14"><span class="num">14</span>LAB：用 10 万次模拟验证一个除法</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 蒙特卡洛、两次阳性、后验曲线、样本量</div>
+  <p>目标三件事：① 用 10 万次模拟验证 $1/3$ 这个后验；② 看两次阳性从 96% 掉到 12% 的过程；③ 扫一遍「后验随先验变化」，并用模拟说明「300 次试验零故障」到底证明了什么。</p>
+  <p>思路很朴素：<strong>造 10 万台虚拟车，让它们按真实规则坏、按真实规则报码，然后只数人头。</strong>这就是蒙特卡洛——用「频率」去逼近「概率」，而它成立的理由正是第 11 节的大数定律。</p>
+
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(20260905)
+N = 100_000
+prior, sens, spec = 0.01, 0.99, 0.98
+fpr = 1.0 - spec
+
+
+def bayes(p, k=1):
+    """k 次独立阳性之后的后验，闭式解"""
+    num = sens ** k * p
+    return num / (num + fpr ** k * (1.0 - p))
+
+
+def simulate(p, k=1, n=N, rng=rng):
+    """造 n 台虚拟车，返回 (后验估计, 阳性台数, 真病台数)"""
+    sick = rng.random(n) &lt; p
+    hit = np.ones(n, dtype=bool)
+    for _ in range(k):
+        hit &amp;= np.where(sick, rng.random(n) &lt; sens, rng.random(n) &lt; fpr)
+    npos = int(hit.sum())
+    return (int((hit &amp; sick).sum()) / npos if npos else np.nan), npos, int((hit &amp; sick).sum())
+
+
+print("=== 1) one positive test ===")
+est, npos, nhit = simulate(prior)
+print(f"positive {npos:6d}   true sick {nhit:5d}")
+print(f"MC      P(sick|+) = {est:.4f}")
+print(f"formula P(sick|+) = {bayes(prior):.4f}")
+
+print("\n=== 2) two independent positive tests ===")
+est2, npos2, nhit2 = simulate(prior, k=2)
+print(f"positive {npos2:6d}   true sick {nhit2:5d}")
+print(f"MC      P(sick|++) = {est2:.4f}")
+print(f"formula P(sick|++) = {bayes(prior, 2):.4f}")
+
+print("\n=== 3) two positives, but 30% of cars have a drifting sensor ===")
+bad = 0.30
+sick = rng.random(N) &lt; prior
+drift = rng.random(N) &lt; bad
+fpr_i = np.where(drift, 0.50, fpr)          # 漂移车：虚警率 50%
+hit = np.ones(N, dtype=bool)
+for _ in range(2):
+    hit &amp;= np.where(sick, rng.random(N) &lt; sens, rng.random(N) &lt; fpr_i)
+npos3, nhit3 = int(hit.sum()), int((hit &amp; sick).sum())
+f2 = (1 - bad) * fpr ** 2 + bad * 0.50 ** 2
+print(f"positive {npos3:6d}   true sick {nhit3:5d}")
+print(f"MC      P(sick|++) = {nhit3 / npos3:.4f}")
+print(f"formula P(sick|++) = {sens**2 * prior / (sens**2 * prior + f2 * (1 - prior)):.4f}")
+
+print("\n=== 4) posterior vs prior (N = 100000 each) ===")
+print(" prior   MC(1+)  MC(2+)   bayes(1+)  bayes(2+)")
+for p in [0.001, 0.002, 0.005, 0.01, 0.02, 0.05, 0.10, 0.20, 0.50]:
+    e1, _, _ = simulate(p)
+    e2, _, _ = simulate(p, k=2)
+    print(f"{p:6.3f}{e1:9.4f}{e2:9.4f}{bayes(p):11.4f}{bayes(p, 2):11.4f}")
+print(f"posterior = 0.5 needs prior = {fpr / (sens + fpr):.4f}")
+print(f"posterior = 0.9 needs prior = {9 * fpr / (sens + 9 * fpr):.4f}")
+
+print("\n=== 5) how many runs to prove a 1% false-alarm rate ===")
+rate = 0.01
+n_trials, n_runs = 300, 2000
+zero = 0
+obs = np.empty(n_runs)
+for i in range(n_runs):
+    f = int((rng.random(n_trials) &lt; rate).sum())
+    obs[i] = f / n_trials
+    zero += (f == 0)
+print(f"true false-alarm rate {rate:.3f}, {n_runs} runs of {n_trials} tests")
+print(f"observed rate: mean {obs.mean():.4f}  sd {obs.std(ddof=1):.4f}")
+print(f"runs with zero false alarm: {zero} ({zero / n_runs:.3f})")
+print(f"e^-3 = {np.exp(-3):.4f}   rule of three upper bound = 3/{n_trials} = {3 / n_trials:.4f}")
+</code></pre>
+
+  <p><strong>预期输出</strong>（用 <code>numpy.random.default_rng(20260905)</code>，同一台机器上可复现；换 NumPy 版本可能有末位差异）：</p>
+
+<pre><code>=== 1) one positive test ===
+positive   3022   true sick   980
+MC      P(sick|+) = 0.3243
+formula P(sick|+) = 0.3333
+
+=== 2) two independent positive tests ===
+positive   1012   true sick   970
+MC      P(sick|++) = 0.9585
+formula P(sick|++) = 0.9612
+
+=== 3) two positives, but 30% of cars have a drifting sensor ===
+positive   8363   true sick  1018
+MC      P(sick|++) = 0.1217
+formula P(sick|++) = 0.1162
+
+=== 4) posterior vs prior (N = 100000 each) ===
+ prior   MC(1+)  MC(2+)   bayes(1+)  bayes(2+)
+ 0.001   0.0520   0.6395     0.0472     0.7104
+ 0.002   0.0845   0.8636     0.0902     0.8308
+ 0.005   0.2114   0.9342     0.1992     0.9249
+ 0.010   0.3258   0.9583     0.3333     0.9612
+ 0.020   0.5065   0.9800     0.5025     0.9804
+ 0.050   0.7310   0.9931     0.7226     0.9923
+ 0.100   0.8404   0.9975     0.8462     0.9963
+ 0.200   0.9256   0.9987     0.9252     0.9984
+ 0.500   0.9799   0.9997     0.9802     0.9996
+posterior = 0.5 needs prior = 0.0198
+posterior = 0.9 needs prior = 0.1538
+
+=== 5) how many runs to prove a 1% false-alarm rate ===
+true false-alarm rate 0.010, 2000 runs of 300 tests
+observed rate: mean 0.0101  sd 0.0059
+runs with zero false alarm: 95 (0.048)
+e^-3 = 0.0498   rule of three upper bound = 3/300 = 0.0100
+</code></pre>
+
+  <p><strong>怎么读这五段：</strong></p>
+  <ul style="margin:.3rem 0">
+    <li><strong>第 1 段：模拟 0.3243 vs 公式 0.3333。</strong>差 0.009。这不是「模拟不准」，而是<strong>二项噪声</strong>：3 022 个阳性里，真病的个数服从 $\operatorname{Bin}(3022,\,1/3)$，标准差 $\sqrt{3022\cdot\frac13\cdot\frac23}=25.9$，折成比例是 $25.9/3022=0.0086$。观测偏差 0.009 正好是一个标准差。<em>这里是第一个值得停下来的地方：蒙特卡洛的误差本身服从 CLT，所以它也有误差条。</em></li>
+    <li><strong>第 2 段：0.9585 vs 0.9612，且阳性只剩 1 012 个。</strong>两次独立阳性的概率是 $0.0297^2=0.00088$，10 万台里约 88 台——实际 1 012 个，因为「真病且两次都报」贡献了 970 个。注意 1 012 个阳性里 970 个是真病，比例 0.9585。<strong>「阳性数急剧减少、阳性里的真病比例急剧上升」，这两件事同时发生</strong>，这正是贝叶斯更新的样子。</li>
+    <li><strong>第 3 段：0.1217 vs 0.1162，阳性暴涨到 8 363。</strong>只改了一件事：30% 的车虚警率从 2% 变成 50%。阳性数从 1 012 涨到 8 363（八倍），后验从 96% 掉到 12%。<strong>模拟与公式都在告诉你：「复测有效」这个结论，完全依赖于两次检测不共享误差源。</strong></li>
+    <li><strong>第 4 段：两列模拟值在两列公式值附近抖动，误差约 $1/\sqrt{n_{\text{pos}}}$。</strong>先验 0.001 那一行抖得最厉害，因为阳性样本最少（先验越小，阳性越稀）。这是蒙特卡洛的通用规律：<em>稀有事件要按 $1/p$ 增加样本量。</em></li>
+    <li><strong>第 5 段：300 次试验跑 2 000 遍，有 95 遍「一次误报都没有」。</strong>比例 0.048，而理论值 $e^{-3}=0.0498$（因为 $300\times1\%=3$，零次事件服从 $\operatorname{Pois}(3)$）。这 95 遍里，如果有人只看「零故障」，他会宣布「误报率是 0」——而真实值是 1%。<strong>这就是「三倍法则」的来历：零故障只能给出上界 $3/n$，不能给出点估计。</strong></li>
+  </ul>
+
+  <p><strong>自己动手改两处：</strong>① 把 <code>bad</code> 从 0.30 改成 0.05（只有 5% 的车漂移），看第 3 段的后验回到多少（约 0.72——相关性只要存在一点，就足以把 96% 拉下来）；② 把第 5 段的 <code>n_trials</code> 从 300 改成 3 000，看「零故障」的比例是否变成 $e^{-30}$ 量级（此时它才真的能证明 1%）。</p>
+</div>
+
+<h2 id="s15"><span class="num">15</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 一条 CAN 报文要经过三个网关转发，每跳的丢帧率是 1%，各跳独立。求：(1) 一帧端到端成功送达的概率；(2) 端到端丢帧率；(3) 若要求端到端丢帧率低于 0.1%，每跳丢帧率最多是多少？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 三跳都成功才成功，由独立性（式 8 的乘法形式）：$0.99^3=0.970299$。</p>
+      <p>(2) 由补事件（式 4）：$1-0.970299=0.029701$，约 <strong>2.97%</strong>。注意它<strong>不是</strong> $3\times1\%=3\%$——精确值是 $3p-3p^2+p^3=0.03-0.0003+0.000001$，直接相加多算了「两跳同时丢」的重叠部分（容斥，式 5）。</p>
+      <p>(3) 解 $(1-p)^3\ge0.999$：$p\le1-0.999^{1/3}=1-0.999667=3.33\times10^{-4}$，即每跳丢帧率要降到 <strong>0.033%</strong>。比原来的 1% 严 30 倍——因为三段串联把误差放大了 3 倍，而「压 3 倍」在概率上要求「压 30 倍」（$3p$ 的线性近似只在小 $p$ 时成立，这里 $p$ 要降到 $10^{-4}$ 量级才够）。</p>
+      <p><strong>要点：</strong>串联系统的可靠性按乘法衰减。把端到端指标直接除以跳数分配下去，只在小 $p$ 时近似成立，且方向<strong>偏乐观</strong>。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 某 DTC 报码有三个可能来源：① 真故障（先验 1%，报码概率 99%）；② 传感器漂移（先验 0.5%，报码概率 60%）；③ 其他干扰（其余情况，报码概率 1%）。求报码总概率，以及「报码时是真故障」的后验。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>三类互斥且穷尽，是 $\Omega$ 的分割（$0.01+0.005+0.985=1$），直接用全概率公式 (11)：</p>
+      <script type="text/x-tex" data-display="1">\Pr(+)=0.01\times0.99+0.005\times0.6+0.985\times0.01
+      =0.0099+0.0030+0.00985=0.02275.</script>
+      <p>再套贝叶斯：</p>
+      <script type="text/x-tex" data-display="1">\Pr(\text{真故障}\mid +)=\frac{0.0099}{0.02275}=0.4352.</script>
+      <p>所以约 <strong>43.5%</strong>。比只有两个来源时的 33.3% 高了 10 个百分点，原因很实在：把「其他干扰」的虚警率从 2% 降到 1%，假阳性的总量从 0.0198 降到 0.00985，整整少了一半。</p>
+      <p><strong>要点：</strong>分母里多一个「坏原因」，后验就往下走；少一个，就往上走。如果漏掉「传感器漂移」这一类，分母算成 $0.0099+0.00985=0.01975$，后验变成 $0.501$——凭空多了 7 个百分点。<strong>分割要穷尽，这不是形式要求，它直接决定结论。</strong></p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 抛两枚公平硬币，记 $A$ =「第一枚正面」，$B$ =「第二枚正面」，$C$ =「两枚结果相同」。(1) 验证三者两两独立；(2) 验证三者不相互独立；(3) 解释为什么 $C$ 不能当作「第三个独立信息源」。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) $\Pr(A)=\Pr(B)=\Pr(C)=1/2$。$\Pr(A\cap B)=1/4=\Pr(A)\Pr(B)$；$\Pr(A\cap C)$：$A$ 与 $C$ 同时发生意味着「第一枚正且两枚相同」= 两枚都正，概率 $1/4=\Pr(A)\Pr(C)$；同理 $\Pr(B\cap C)=1/4$。三对全部满足乘积等式，故两两独立。</p>
+      <p>(2) $\Pr(A\cap B\cap C)$：「两枚都正」与「两枚相同」同时成立，就是「两枚都正」，概率 $1/4$；但 $\Pr(A)\Pr(B)\Pr(C)=1/8$。$1/4\ne1/8$，故不相互独立。</p>
+      <p>（若把 $C$ 取成「两枚结果不同」，交就是空集，概率 $0$，同样不等于 $1/8$。两种取法都能做反例，因为 $C$ 由 $A,B$ 完全决定。）</p>
+      <p>(3) 因为 $C$ 是 $A$ 与 $B$ 的确定性函数（$C=\mathbf 1\{A=B\}$，即异或取反）。知道任意两个，第三个就唯一确定，所以第三个<strong>不携带任何新信息</strong>。工程上 $C$ 的角色是<strong>校验位</strong>：它能发现传输错误（两两比对不一致就报警），但它不是第三个传感器。做三取二表决时如果把校验位算进去，等于把同一个测量数了两遍，表决的门槛被悄悄降低。</p>
+      <p><strong>要点：</strong>独立性需要验证所有 $2^n-n-1$ 个子集；「两两独立」只覆盖了二元子集，是最常见的不充分条件。而在设计冗余时，「相关性」不只来自物理，也可能来自<strong>数学上的函数依赖</strong>。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 某板卡有 20 个焊点，单点虚焊概率 0.2%，各点独立。求：(1) 期望虚焊点数；(2) 至少一个虚焊的概率；(3) 若实测整板不良率是 8%，而模型预测是 3.9%，给出两种都能解释 8% 的假设，并说明用哪个统计量可以区分它们。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 由线性性（不需要独立）：$\operatorname{E}[X]=20\times0.002=0.04$。注意这个 0.04 是「平均每块板 0.04 个虚焊点」，不是概率。</p>
+      <p>(2) 由补事件：$1-(1-0.002)^{20}=1-0.998^{20}=1-0.96075=0.03925$，约 <strong>3.93%</strong>。</p>
+      <p>(3) 两种假设，都能把「至少一个」推到 8%：</p>
+      <p><strong>假设甲：单点概率被低估。</strong>保持独立，反解 $1-(1-p)^{20}=0.08$ 得 $p=1-0.92^{1/20}=0.00416$，即真实单点虚焊率约 <strong>0.42%</strong>，是假设值的两倍多。这类原因通常是工艺漂移：锡膏、温度曲线、元件批次。</p>
+      <p><strong>假设乙：存在共因。</strong>单点仍是 0.2%，但有 $c$ 比例的板子「整板工艺失控」，20 个点全坏。则</p>
+      <script type="text/x-tex" data-display="1">\Pr(\text{至少一个})=c+(1-c)\times0.03925=0.08
+      \;\Longrightarrow\;c=0.0424.</script>
+      <p>即约 <strong>4.2%</strong> 的板子有共因问题。这类原因通常是设备、夹具、来料批次。</p>
+      <p><strong>怎么区分？看「坏板上的坏点数」。</strong>假设甲下，虚焊点数服从 $\operatorname{Bin}(20,0.00416)$，其中恰好 1 个点的概率是 $0.0769$，2 个及以上的概率只有 $0.0031$——<strong>坏板上几乎总是只有 1 个点</strong>。假设乙下，坏板一坏就是 20 个点，分布是「要么 0 要么 20」的两点分布。</p>
+      <p>所以只需要一个计数：抽 100 块不良板，数它们的虚焊点数。<strong>全是 1 个 → 查工艺；全是 20 个 → 查共因；两者混合 → 两个原因都有。</strong>均值相同（都是 0.04 附近），方差却差了三个数量级——这正是第 10 节说的「方差/均值之比是泊松假设的签名」。</p>
+      <p><strong>要点：</strong>「不良率高」有两个完全不同的病因，一个改参数、一个改设备，而它们的<strong>均值统计量几乎一样</strong>。能区分它们的是<strong>散布</strong>，不是均值。这也是为什么质量报告里必须同时给均值与标准差（第 9 节）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 某定位误差由四个独立来源合成：三个各 $0.1$ m，一个 $0.3$ m。(1) 求总标准差；(2) 若四个来源完全正相关（同向），总标准差是多少？(3) 要把总标准差压到 $0.2$ m，只改最大的那个源，要把它降到多少？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 由式 (37)：$\sigma_{\text{总}}=\sqrt{0.01+0.01+0.01+0.09}=\sqrt{0.12}=0.346$ m。</p>
+      <p>(2) 完全正相关时直接相加：$0.1+0.1+0.1+0.3=0.6$ m。比独立时大 <strong>73%</strong>。这个差距就是「相关」的代价——注意它不是因为某个源变大了，而是因为误差不再互相抵消。</p>
+      <p>(3) 设最大的源降到 $s$：$\sqrt{0.03+s^2}=0.2\Rightarrow s^2=0.04-0.03=0.01\Rightarrow s=0.1$ m。也就是说，要把 $0.3$ 压到 $0.1$，<strong>降 67%</strong>；而如果把三个 $0.1$ 全部消掉（不可能的极端），总标准差也只从 $0.346$ 降到 $0.3$。</p>
+      <p><strong>要点：</strong>平方和开根意味着「大者主导」。优化误差预算的第一步永远是<strong>排序</strong>，不是平均用力。这也解释了为什么「把所有传感器都升级一档」通常是最贵的方案，而不是最有效的方案。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 沿用第 6 节的 DTC：先验 1%、灵敏度 99%、特异度 98%。(1) 独立假设下，两次阳性的后验是多少？(2) 若 30% 的车装了漂移传感器（虚警率 50%），后验是多少？(3) 要让后验超过 99%，在独立假设下需要几次阳性？(4) 在 (2) 的模型里，要让后验超过 99% 需要几次？并解释为什么比 (3) 多这么多。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 用赔率最快（式 14）：先验赔率 $1:99$，似然比 $0.99/0.02=49.5$，两次乘两遍：$49.5^2/99=24.75$，概率 $=24.75/25.75=0.9612$，即 <strong>96.1%</strong>。与第 6 节表格一致。</p>
+      <p>(2) 先算两次都假阳的概率（式 20）：$0.7\times0.0004+0.3\times0.25=0.07528$。再用贝叶斯：</p>
+      <script type="text/x-tex" data-display="1">\Pr(\text{坏}\mid ++)=\frac{0.9801\times0.01}{0.9801\times0.01+0.07528\times0.99}=0.1162.</script>
+      <p>即 <strong>11.6%</strong>。与 (1) 差了 8 倍多，唯一变化是「两次误报是否共享同一个漂移状态」。</p>
+      <p>(3) 解 $49.5^k/99&gt;99$，即 $49.5^k&gt;9801$，$k&gt;\ln 9801/\ln 49.5=9.19/3.90=2.36$，所以 $k=3$：赔率 $=49.5^3/99=1225$，概率 $99.92\%$。<strong>三次独立阳性就够了。</strong></p>
+      <p>(4) 逐次代数，用 (2) 的分母 $\Pr(++\mid\text{好})$ 的推广形式 $0.7\times0.02^k+0.3\times0.5^k$：</p>
+      <table>
+        <thead><tr><th class="num">$k$</th><th class="num">3</th><th class="num">5</th><th class="num">8</th><th class="num">10</th><th class="num">12</th></tr></thead>
+        <tbody>
+          <tr><td>相关模型</td><td class="num">20.7%</td><td class="num">50.6%</td><td class="num">88.8%</td><td class="num">96.9%</td><td class="num">99.19%</td></tr>
+          <tr><td>独立模型</td><td class="num">99.92%</td><td class="num">99.999%</td><td class="num">≈100%</td><td class="num">≈100%</td><td class="num">≈100%</td></tr>
+        </tbody>
+      </table>
+      <p>所以相关情形下要 <strong>12 次</strong>，独立情形下只要 3 次——<strong>四倍的代价</strong>。</p>
+      <p>原因可以用「有效似然比」说清楚。在相关模型里，分母的假阳项是 $0.99\,(0.7\times0.02^k+0.3\times0.5^k)$。$k$ 小的时候 $0.02^k$ 那一项还占一点份量；$k$ 一大，$0.5^k$ 完全主导，于是分母按 $0.5^k$ 衰减，而不是按 $0.02^k$ 衰减。每一次阳性能提供的「赔率倍数」因此从</p>
+      <script type="text/x-tex" data-display="1">\frac{0.99}{0.02}=49.5
+      \quad\text{退化为}\quad
+      \frac{0.99}{0.5}=1.98.</script>
+      <p>49.5 与 1.98 差 25 倍。赔率每轮只乘 1.98，要把 $1:99$ 的起点赔率推到 $99:1$（即 99%），需要 $1.98^k&gt;99\times99=9801$，$k&gt;13.5$——与上表的 12 次量级一致（因为前几次还有 $0.02^k$ 那项帮忙，所以略快）。</p>
+      <p><strong>结论要说得准确：「复测」在相关情形下不是无效，而是每一次的价值被相关性打了折（49.5 → 1.98）。</strong>这个说法比「没用」更有用，因为它告诉你正确的应对不是「多测几次」，而是<strong>换误差源</strong>——换仪器、换工况、换时间、换人。把 12 次相同条件下的复测，换成 3 次真正独立的检测，才是划算的。</p>
+      <p><strong>要点：</strong>贝叶斯更新对独立性极其敏感。而独立性无法从数据里「顺便」得到：它必须由物理设计保证，或者在模型里显式建模（这正是 u10 之后分层模型与混合模型的动机）。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 你要向评审证明「本算法的误报率不超过 1%」，手上有 300 次台架试验，结果一次误报都没有。(1) 这个结果能支持什么结论？(2) 评审要求「把误报率估到 $\pm0.3\%$」，需要多少样本？(3) 如果试验是「同一台车连续跑 300 次」，结论会被怎样削弱？给出定量的说法。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>(1) 由「三倍法则」：$n$ 次试验零事件时，真实率的 95% 置信上界约 $3/n=3/300=1\%$。所以你可以说「有 95% 把握，误报率不超过 1%」，<strong>但不能说「误报率是 0」</strong>。第 14 节第 5 段已经用模拟演示了这件事：真实率 1% 时，300 次里零误报的概率是 $e^{-3}=5\%$——也就是说，<strong>一个 1% 的系统，有 5% 的机会表现成「完美」</strong>。</p>
+      <p>(2) 要给出区间，用 $n=\dfrac{z^2p(1-p)}{e^2}$。以 $p=1\%$、$e=0.3\%$、$z=1.96$：$n=\dfrac{3.8416\times0.0099}{9\times10^{-6}}=4\,226$。样本量从 300 跳到 4 226，是<strong>精度要求从「给上界」变成「给区间」的代价</strong>——注意这不是同一个问题。</p>
+      <p>(3) 同一台车连续跑 300 次，样本高度相关（同一批件、同一标定、同一环境），有效样本量 $n_{\text{eff}}=n/(1+2\rho)$ 量级。若相邻试验的相关系数 $\rho=0.5$，则 $n_{\text{eff}}=300/2=150$，上界从 1% 放宽到 $3/150=2\%$；若 $\rho=0.9$，$n_{\text{eff}}=300/2.8=107$，上界变成 $2.8\%$。</p>
+      <p><strong>定量说法：</strong>「300 次试验、零误报」在独立假设下给出「$\le1\%$（95% 置信）」；若样本相关性 $\rho=0.5$，同一句话只能支持「$\le2\%$」。这就是为什么台架试验要用<strong>多台车、多批次、多环境</strong>——不是为了「更全面」，是为了让 300 这个数字真的等于 300 个独立信息。</p>
+      <p><strong>要点：</strong>样本量公式里藏着一个假设：样本独立。所有「多少样本才够」的答案，都是「独立样本」的答案；一旦相关，真实的样本量需求会按 $1+2\rho$ 的因子放大。这条比公式本身更值得写进试验大纲。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s16"><span class="num">16</span>自测与速查</h2>
+
+<div class="quiz" data-answer="C">
+  <div class="q">某 DTC 的先验 1%、灵敏度 99%、特异度 98%。一条码报出来，真故障的后验约是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>99%：仪器有 99% 的灵敏度</button>
+  <button class="opt" data-k="B"><span class="key">B</span>50%：报或不报，各一半</button>
+  <button class="opt" data-k="C"><span class="key">C</span>33%：假阳性（1.98%）是真阳性（0.99%）的两倍</button>
+  <button class="opt" data-k="D"><span class="key">D</span>2%：误报率就是报码后仍然误判的比例</button>
+  <div class="fb">C 正确。$0.99\times0.01/(0.99\times0.01+0.02\times0.99)=0.0099/0.0297=1/3$。A 把似然当成了后验（条件反置）；B 是把「两种结果」当成了「等可能」；D 把误报率 $\Pr(+\mid\text{好})$ 当成了 $\Pr(\text{好}\mid+)$，方向正好反了——报码后有 67% 是误报，不是 2%。</div>
+</div>
+
+<div class="quiz" data-answer="A">
+  <div class="q">设 $\Pr(A)=0.3$、$\Pr(B)=0.4$，且 $A$ 与 $B$ 互斥。下列关于 $\Pr(A\mid B)$ 与独立性的说法，正确的是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$\Pr(A\mid B)=0$，且 $A$ 与 $B$ 一定不独立</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$\Pr(A\mid B)=0.3$，因为互斥不影响条件概率</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$\Pr(A\mid B)=0$，且 $A$ 与 $B$ 独立（因为不能同时发生）</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\Pr(A\mid B)=0.12$，因为要相乘</button>
+  <div class="fb">A 正确。互斥意味着 $A\cap B=\varnothing$，所以 $\Pr(A\mid B)=0/\Pr(B)=0$。而独立要求 $\Pr(A\cap B)=\Pr(A)\Pr(B)=0.12\ne0$，故不独立——事实上互斥是<strong>最强的一种相关</strong>：知道 $B$ 发生，$A$ 的概率从 0.3 直接掉到 0。C 混淆了「互斥」与「独立」，它们是反义词（唯一例外是其中一个概率为零）；B 与 D 分别错在「互斥不影响」和「把条件概率当联合概率」。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">样本量从 100 增加到 400，样本均值的标准差（标准误）变为原来的：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$1/4$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$1/2$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$1/16$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>不变，只是更接近正态</button>
+  <div class="fb">B 正确。$\sigma_{\bar X}=\sigma/\sqrt n$，$n$ 变 4 倍，标准误除以 $\sqrt4=2$。<strong>方差</strong>才是变成 $1/4$（A 是方差的比例，不是标准差）；C 是 $1/16$，来自「方差除以 4 再平方」的混乱；D 错在把两件事混了——CLT 管<strong>形状</strong>（趋近正态），大数定律管<strong>宽度</strong>（$\sigma/\sqrt n\to0$），两者同时在发生。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:22%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>概率空间</td><td>$(\Omega,\mathcal F,\Pr)$：非负、$\Pr(\Omega)=1$、互斥可加</td></tr>
+    <tr><td>推论</td><td>$\Pr(A^c)=1-\Pr(A)$；$\Pr(A\cup B)=\Pr(A)+\Pr(B)-\Pr(A\cap B)$；$A\subseteq B\Rightarrow\Pr(A)\le\Pr(B)$</td></tr>
+    <tr><td>条件概率</td><td>$\Pr(A\mid B)=\Pr(A\cap B)/\Pr(B)$；改的是分母，不是分子</td></tr>
+    <tr><td>乘法公式</td><td>$\Pr(A\cap B)=\Pr(A\mid B)\Pr(B)=\Pr(B\mid A)\Pr(A)$</td></tr>
+    <tr><td>全概率</td><td>$A_i$ 为分割时 $\Pr(B)=\sum_i\Pr(B\mid A_i)\Pr(A_i)$</td></tr>
+    <tr><td>贝叶斯</td><td>$\Pr(H\mid E)=\frac{\Pr(E\mid H)\Pr(H)}{\Pr(E)}$；后验 $\propto$ 似然 $\times$ 先验</td></tr>
+    <tr><td>赔率形式</td><td>后验赔率 $=$ 似然比 $\times$ 先验赔率；$k$ 次独立阳性 $\Rightarrow$ 乘 $k$ 次似然比</td></tr>
+    <tr><td>独立</td><td>$\Pr(A\cap B)=\Pr(A)\Pr(B)\iff\Pr(A\mid B)=\Pr(A)$；互斥 $\ne$ 独立；两两独立 $\ne$ 相互独立</td></tr>
+    <tr><td>期望</td><td>$\operatorname{E}[X]=\sum xp(x)$ 或 $\int xf$；<strong>线性性无条件成立</strong>：$\operatorname{E}[aX+bY]=a\operatorname{E}X+b\operatorname{E}Y$</td></tr>
+    <tr><td>方差</td><td>$\operatorname{Var}X=\operatorname{E}[X^2]-(\operatorname{E}X)^2$；$\operatorname{Var}(aX+b)=a^2\operatorname{Var}X$；独立时 $\operatorname{Var}(X+Y)=\operatorname{Var}X+\operatorname{Var}Y$</td></tr>
+    <tr><td>二项</td><td>$\Pr(X=k)=\binom{n}{k}p^k(1-p)^{n-k}$；$\operatorname{E}=np$，$\operatorname{Var}=np(1-p)$；指示变量法：$\operatorname{E}[\mathbf 1_A]=\Pr(A)$</td></tr>
+    <tr><td>泊松</td><td>$\Pr(X=k)=\frac{\lambda^k}{k!}e^{-\lambda}$；$\operatorname{E}=\operatorname{Var}=\lambda$；$\lambda=np$（$n$ 大 $p$ 小时二项的极限）</td></tr>
+    <tr><td>几何</td><td>$\Pr(X=k)=(1-p)^{k-1}p$；$\operatorname{E}=1/p$；无记忆：$\Pr(X&gt;m+n\mid X&gt;m)=\Pr(X&gt;n)$</td></tr>
+    <tr><td>切比雪夫</td><td>$\Pr(|X-\mu|\ge\varepsilon)\le\sigma^2/\varepsilon^2$；不用分布形状，但很松</td></tr>
+    <tr><td>大数定律</td><td>$\operatorname{Var}(\bar X_n)=\sigma^2/n$，故 $\bar X_n\to\mu$（依概率）；$\sigma_{\bar X}=\sigma/\sqrt n$</td></tr>
+    <tr><td>中心极限</td><td>$\frac{\bar X-\mu}{\sigma/\sqrt n}\Rightarrow\mathcal N(0,1)$；与母分布无关，只要方差有限</td></tr>
+    <tr><td>常用分位</td><td>$1.96\to95\%$，$2.58\to99\%$，$3\to99.73\%$</td></tr>
+    <tr><td>误差合成</td><td>独立时 $\sigma_{\text{总}}=\sqrt{\sum\sigma_i^2}$；相关时直接相加</td></tr>
+    <tr><td>样本量</td><td>精度 $\propto1/\sqrt n$；零事件上界 $\approx3/n$；$n=\frac{z^2p(1-p)}{e^2}$</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>「A 条件下 B 的概率」不等于「B 条件下 A 的概率」。</strong>前者是仪器的规格，后者是你的结论。它们之间差一个先验，而这个先验由人群决定、不由仪器决定。看到任何一个「准确率」，先问它的条件是谁。</li>
+    <li><strong>所有概率计算都是「拆成互斥的块，各自乘，再相加」。</strong>全概率公式是按原因拆，贝叶斯是拆完再按证据归一化。列清单列对了，公式就自己长出来了。</li>
+    <li><strong>独立性与样本量是两条最贵的假设。</strong>独立性决定了「复测」值不值钱（96% 还是 12%），有效样本量决定了「跑了一万次」到底算几次（$n$ 还是 $n/(1+2\rho)$）。两者都不能靠直觉，只能靠设计。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元把这里的「随机变量」变成可以<strong>拟合</strong>、可以<strong>检验</strong>的统计模型。<strong>u10 随机变量与统计推断</strong>要回答的问题是：你测了 30 组制动距离，均值 38.2 m、标准差 1.4 m，这个 38.2 有多可信？换一批数据会不会变成 39？——本单元第 12 节给你的那个 $\sigma/\sqrt n=0.256$ m，会在那里变成一条<strong>置信区间</strong>；第 11 节的 $\sqrt n$ 定律会变成「要 0.1 m 的精度需要多少样本」的公式；而第 6 节那个 33%，会以「先验怎么定」的形式重新出现，成为贝叶斯统计与频率统计的分岔口。如果说这一单元教你把不确定性写成数，下一单元就教你<strong>给这个数配一个误差条</strong>，并且判断两条误差条是不是真的不一样。</p>
+
+<script type="application/json" class="objectives">
+[
+  "用三条公理推出补事件、加法法则与布尔不等式，并说明概率不是频率也不是感觉",
+  "写出条件概率与乘法公式，并解释为什么 P(A|B) 与 P(B|A) 经常相差一个数量级",
+  "用全概率公式把一件事按原因拆开，逐条乘、再相加",
+  "用贝叶斯公式由先验与似然算出后验，并用赔率形式解释「阳性不等于有病」",
+  "判断两个事件是否独立，并给出「两两独立但不相互独立」的反例",
+  "计算二项、泊松、几何分布的期望与方差，并说出各自的适用前提",
+  "用切比雪夫不等式与中心极限定理分别给出均值误差的界，并解释两者为何差两个数量级",
+  "把误报/漏报的权衡写成一个期望代价，并据此选择阈值与试验样本量"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

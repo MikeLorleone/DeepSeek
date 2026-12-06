@@ -1,0 +1,1183 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>最小二乘与最优化 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u11" data-root="../">
+
+<p class="kicker">第二阶段 · 不确定与连续世界 · 第 11 单元</p>
+<h1>最小二乘与最优化</h1>
+<p class="lede">给一台相机做内参标定：拍 10 个位姿，每个位姿一张 4×5 的棋盘、20 个内角点，凑起来是 200 个点、400 个方程，而未知数只有 5 个。400 个方程不可能同时成立——像素有抖动，板子不平，镜头畸变也不止一阶。那"最接近的解"到底是什么？这一单元要回答的，就是"最近"这两个字的几何学；以及当"最近"不够用时（数据有离群点、模型是非线性的、还有约束），我们还能怎么问。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">400 个方程，5 个未知数</a></li>
+    <li><a href="#s2">最近的点：把拟合翻译成距离</a></li>
+    <li><a href="#s3">三种推导，一个答案</a></li>
+    <li><a href="#s4">正规方程：好公式，坏算法</a></li>
+    <li><a href="#s5">为什么是平方，不是绝对值</a></li>
+    <li><a href="#s6">加权最小二乘：当数据不平等</a></li>
+    <li><a href="#s7">非线性最小二乘：高斯-牛顿与 LM</a></li>
+    <li><a href="#s8">凸：局部最优就是全局最优</a></li>
+    <li><a href="#s9">梯度下降：一步一步下山</a></li>
+    <li><a href="#s10">带约束：拉格朗日乘子与 KKT</a></li>
+    <li><a href="#s11">工程现场：车上的四个最小二乘</a></li>
+    <li><a href="#s12">LAB：用 numpy 做一次标定</a></li>
+    <li><a href="#s13">习题</a></li>
+    <li><a href="#s14">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>400 个方程，5 个未知数</h2>
+
+<p>先把场景说具体。标定板上有 $5\times4=20$ 个内角点，格距 30 mm。相机用 10 个不同位姿拍摄它，每个位姿都能用角点检测找出这 20 个点。10×20 = 200 个点，每个点在图像上给出两个坐标 $(u,v)$，于是你手上有了</p>
+
+<script type="text/x-tex" data-display="1">200\times 2=400 \quad\text{个观测方程}.</script>
+
+<p>而你要标定的针孔模型只有 5 个内参：$f_x$、$f_y$（两个方向上的焦距，单位像素）、$c_x$、$c_y$（主点，也就是光轴与像平面的交点）、$k_1$（一阶径向畸变系数）。外参是每个位姿 6 个，但那部分可以先解耦掉。所以核心问题是：<strong>400 个方程，5 个未知数</strong>。</p>
+
+<p>如果这 400 个方程能同时成立，那就是一个奇迹。它们不能，原因很朴素：</p>
+
+<ul>
+  <li>角点检测的定位抖动大约 $\pm0.2$ 像素，这是传感器的噪声，不是模型能吸收的；</li>
+  <li>标定板印出来不是绝对平的，贴在铝板上还有微小翘曲；</li>
+  <li>真实镜头的高阶畸变、装配偏心、像素非方形，你只用一个 $k_1$ 去近似。</li>
+</ul>
+
+<p>所以正确的说法不是"方程组无解、标定失败"，而是"<strong>信息量过剩是标定的正常状态</strong>"。中学里遇到方程比未知数多，我们说"无解"，然后跳过；工程里遇到同样的局面，我们要做的是<strong>定义什么叫"错得最少"，然后把它算出来</strong>。</p>
+
+<p>"错得最少"这四个字里藏着两个需要定义的东西。第一，<strong>怎么量一个方程的错</strong>——用残差 $r_i$ 的绝对值，还是它的平方，还是别的？第二，<strong>怎么把 400 个错合成一个数</strong>——求和，还是取最大的那个？两个选择一组合，就是四种完全不同的标定方法，它们给出的 5 个内参不一样，对离群点的态度也不一样。</p>
+
+<p>最小二乘（least squares）做出的是最经典的那组选择：<strong>每个方程用残差的平方，400 个平方直接相加</strong>。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\text{找 } \hat{\mathbf{x}} \text{ 使 } S(\mathbf{x})=\sum_{i=1}^{400} r_i(\mathbf{x})^2=\|A\mathbf{x}-\mathbf{b}\|^2 \text{ 最小}.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>标定完成后，软件报出来的那个数是<strong>重投影均方根误差</strong>（RMS reprojection error）：把标定出的 5 个内参代回去，算出每个角点的预测位置，与实测位置相减，取平方平均再开根号。一台标得不错的工业相机，这个数在 $0.2$–$0.4$ 像素。它就是那 400 个方程无法同时成立时，留下的最小"总误差"。<em>这个数字不是精度的证明，而是矛盾的残留。</em></p>
+
+<h3>三种处境，其实只有一种数学</h3>
+
+<p>把问题写成矩阵，形式是干净的：$A\mathbf{x}\approx\mathbf{b}$，$A$ 是 $m\times n$。按 $m$ 与 $n$ 的关系分三种处境：</p>
+
+<table>
+  <thead><tr><th style="width:18%">处境</th><th style="width:22%">形状</th><th>几何图像</th><th style="width:26%">答案的样子</th></tr></thead>
+  <tbody>
+    <tr><td>恰好定</td><td>$m=n$，且 $A$ 可逆</td><td>$\operatorname{col}A$ 铺满整个 $\mathbb{R}^n$，$\mathbf{b}$ 一定在里面</td><td>$\mathbf{x}=A^{-1}\mathbf{b}$，唯一、精确</td></tr>
+    <tr><td>超定</td><td>$m&gt;n$</td><td>$\operatorname{col}A$ 只是 $\mathbb{R}^m$ 里的一个 $n$ 维"薄片"，$\mathbf{b}$ 一般不在上面</td><td>没有精确解；最小二乘给"最近点"</td></tr>
+    <tr><td>欠定</td><td>$m&lt;n$</td><td>$\ker A$ 非平凡，解构成一条（或一张）仿射子空间</td><td>无穷多解；常取范数最小的那个</td></tr>
+  </tbody>
+</table>
+
+<p>但要注意：<strong>形状不等于秩</strong>。$m&gt;n$ 只说明"一般"会超定；如果 $A$ 的列线性相关（比如你用了两组几乎相同的温度点去做标定），$\operatorname{rank}A&lt;n$，正规方程就不可逆，最小二乘解也不唯一。这件事在第 4 节与第 11 节会各出现一次，它是工程上最常见、也最容易被忽略的失效方式。</p>
+
+<p>本单元的主线是"超定"这一支：它把线性代数（投影）、微积分（求极值）、概率（最大似然）三样东西缝在了一起。而缝完之后你会发现，这条线上的工具可以一路推广到非线性模型、带约束的问题、甚至机器学习里的每一次训练。</p>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>把"拟合"翻译成"<strong>距离</strong>"，把"距离"翻译成"<strong>函数</strong>"，把"求最好"翻译成"<strong>求最小</strong>"。一旦完成这三步翻译，问题就从"我该怎么凑参数"变成"哪个点的函数值最小"，而后者有两件礼物：一个方程（导数等于零），一个几何（垂直）。</p>
+  <p>再往后一步：只要那个函数是<strong>凸</strong>的，"最小"就一定是"全局最小"，局部搜索不会掉进坑里。这条从"几何直觉"到"可计算"再到"可保证"的链条，是整个最优化学科最短的骨架。</p>
+</div>
+
+<h2 id="s2"><span class="num">2</span>最近的点：把拟合翻译成距离</h2>
+
+<p>现在做第一步翻译。$A\mathbf{x}$ 能取到的所有值，构成一个集合：</p>
+
+<script type="text/x-tex" data-display="1">\{\,A\mathbf{x} : \mathbf{x}\in\mathbb{R}^n\,\}=\operatorname{col}A\subseteq\mathbb{R}^m.</script>
+
+<p>这是 $A$ 的<strong>列空间</strong>（column space），一个嵌在 $\mathbb{R}^m$ 里的 $n$ 维子空间（$A$ 列满秩时）。它的物理含义很直白：<strong>你的模型能产生的全部可能的观测</strong>。相机模型只能产生满足针孔几何的 $(u,v)$；一条直线只能产生落在该直线上的 $y$；一个三次多项式只能产生三次曲线上的点。</p>
+
+<p>而实测的 $\mathbf{b}$ 是现实给出的那一个观测。它一般不在 $\operatorname{col}A$ 里——这不是运气问题，是维数问题。$\mathbb{R}^{400}$ 里的一个 5 维子空间，随机取一个点落进去的概率是零。就像在三维空间里随手扔一个点，它恰好落在你画的一张纸上的概率是零。</p>
+
+<p>于是"拟合"这个词有了精确含义：<strong>在 $\operatorname{col}A$ 上找一点，使它到 $\mathbf{b}$ 的距离最小</strong>。而 u07 第 12 节已经把这个点算出来了——它就是 $\mathbf{b}$ 在 $\operatorname{col}A$ 上的<strong>投影</strong>（projection）。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.4,4.1], "y":[-0.6,3.6], "w":520, "h":420, "grid":1,
+  "xlabel":"分量 1", "ylabel":"分量 2", "title":"最小二乘 = 把 b 投影到列空间上",
+  "series":[
+    {"seg":[[-0.3,-0.1],[4.0,1.3333]],"color":"muted","width":1.3,"dash":1},
+    {"arrow":[0,0,1,3],"color":"crimson","width":2.5},
+    {"arrow":[0,0,1.8,0.6],"color":"teal","width":2.5},
+    {"arrow":[1.8,0.6,1,3],"color":"gold","width":2.3},
+    {"points":[[1,3],[1.8,0.6]],"mark":"dot","color":"ink","size":4.2},
+    {"seg":[[2.0846,0.6949],[1.9898,0.9796]],"color":"ink","width":1.2},
+    {"seg":[[1.7051,0.8846],[1.9898,0.9796]],"color":"ink","width":1.2},
+    {"text":[1.02,3.22,"b = (1, 3)"],"color":"crimson","size":11.5,"anchor":"start"},
+    {"text":[1.55,0.32,"p = Pb = (1.8, 0.6)"],"color":"teal","size":11.5,"anchor":"end"},
+    {"text":[1.16,1.86,"e = b − p"],"color":"gold","size":11.5,"anchor":"start"},
+    {"text":[4.02,1.72,"col A = span{(3,1)}"],"color":"muted","size":11,"anchor":"end"},
+    {"text":[2.1,0.78,"90°"],"color":"ink","size":9.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">这里用二维做类比：红色是 $\mathbf{b}$，灰色虚线是模型能产生的一切（$\operatorname{col}A$，由 $(3,1)$ 张成的一维子空间）。真实的标定发生在 $\mathbb{R}^{400}$ 里，但几何是同一件事。</p>
+    <p>青色的 $\mathbf{p}$ 是 $\mathbf{b}$ 的投影，金色是残差 $\mathbf{e}=\mathbf{b}-\mathbf{p}$。注意那个直角：<strong>残差与列空间垂直</strong>。这不是画出来的，是被计算出来的——$\langle(1,3)-(1.8,0.6),(3,1)\rangle=\langle(-0.8,2.4),(3,1)\rangle=-2.4+2.4=0$。</p>
+    <p>为什么垂足就是最近点？因为若取列空间上另一点 $\mathbf{q}$，则 $\mathbf{b}-\mathbf{q}=(\mathbf{b}-\mathbf{p})+(\mathbf{p}-\mathbf{q})$，两块正交（一块在列空间的正交补里，一块在列空间里），勾股定理给出 $\|\mathbf{b}-\mathbf{q}\|^2=\|\mathbf{b}-\mathbf{p}\|^2+\|\mathbf{p}-\mathbf{q}\|^2$，比 $\|\mathbf{b}-\mathbf{p}\|^2$ 大，等号只在 $\mathbf{q}=\mathbf{p}$ 时成立。</p>
+  </div>
+</div>
+
+<p>把"垂直"写成方程。$\mathbf{p}=A\hat{\mathbf{x}}$，要求 $\mathbf{b}-A\hat{\mathbf{x}}$ 与 $\operatorname{col}A$ 里每个向量都垂直。只要与 $A$ 的每一列垂直就够了：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})=\mathbf{0}
+\quad\iff\quad
+A^{\mathsf{T}}A\,\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>这就是<strong>正规方程</strong>（normal equations）。"normal"在这里不是"正常"，而是"垂直"的老用法——它说的是"残差与列空间正交"这个条件。u07 推导过它，我们这里把它当成定理再写一遍，因为它值得被记住。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 正规方程与最近点 <em>NORMAL EQUATIONS</em></div>
+  <p>设 $A$ 是 $m\times n$ 实矩阵，$\operatorname{rank}A=n$（列满秩），$\mathbf{b}\in\mathbb{R}^m$。则正规方程</p>
+  <script type="text/x-tex" data-display="1">A^{\mathsf{T}}A\,\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}</script>
+  <p>有唯一解</p>
+  <script type="text/x-tex" data-display="1">\hat{\mathbf{x}}=(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}\mathbf{b},</script>
+  <p>并且它是唯一使 $\|A\mathbf{x}-\mathbf{b}\|$ 最小的 $\mathbf{x}$。此时残差 $\mathbf{r}=\mathbf{b}-A\hat{\mathbf{x}}$ 满足 $A^{\mathsf{T}}\mathbf{r}=\mathbf{0}$，即 $\mathbf{r}\perp\operatorname{col}A$。</p>
+  <div class="proof">
+    <p><strong>存在唯一。</strong>$A^{\mathsf{T}}A$ 是 $n\times n$ 对称矩阵。若 $A^{\mathsf{T}}A\mathbf{v}=\mathbf{0}$，两边左乘 $\mathbf{v}^{\mathsf{T}}$ 得 $\|A\mathbf{v}\|^2=\mathbf{v}^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{v}=0$，故 $A\mathbf{v}=\mathbf{0}$；列满秩给出 $\mathbf{v}=\mathbf{0}$。所以 $A^{\mathsf{T}}A$ 零空间平凡、可逆，正规方程有唯一解。</p>
+    <p><strong>它最小。</strong>记 $\mathbf{p}=A\hat{\mathbf{x}}$。对任意 $\mathbf{x}$，令 $\mathbf{w}=\mathbf{x}-\hat{\mathbf{x}}$，则 $A\mathbf{x}=\mathbf{p}+A\mathbf{w}$，且</p>
+    <script type="text/x-tex" data-display="1">\|\mathbf{b}-A\mathbf{x}\|^2=\|\mathbf{b}-\mathbf{p}-A\mathbf{w}\|^2
+    =\|\mathbf{b}-\mathbf{p}\|^2-2\langle\mathbf{b}-\mathbf{p},A\mathbf{w}\rangle+\|A\mathbf{w}\|^2.</script>
+    <p>中间那项为零，因为 $\langle\mathbf{b}-\mathbf{p},A\mathbf{w}\rangle=\mathbf{w}^{\mathsf{T}}\big(A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})\big)=\mathbf{w}^{\mathsf{T}}\mathbf{0}=0$——这正是正规方程。于是</p>
+    <script type="text/x-tex" data-display="1">\|\mathbf{b}-A\mathbf{x}\|^2=\|\mathbf{b}-\mathbf{p}\|^2+\|A\mathbf{w}\|^2\ge\|\mathbf{b}-\mathbf{p}\|^2,</script>
+    <p>等号当且仅当 $A\mathbf{w}=\mathbf{0}$，而列满秩意味着 $\mathbf{w}=\mathbf{0}$，即 $\mathbf{x}=\hat{\mathbf{x}}$。唯一性得证。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个证明里没有一处是"技巧"，全是恒等式。它的骨架和 u07 第 12 节证"垂足是最近点"完全一样——因为我们做的是同一件事。区别只在于：那里是向一个抽象子空间投影，这里是向 $\operatorname{col}A$ 投影，而 $A$ 来自一个具体的拟合问题。</p>
+
+<h3>残差竖线：最小二乘在一维长什么样</h3>
+
+<p>把维数降到最熟悉的情形。给九个点，用一条直线 $y=c_0+c_1x$ 去拟合。每个点的残差是 $r_i=y_i-(c_0+c_1x_i)$，而"残差与列空间垂直"翻译成：$\sum r_i=0$ 且 $\sum x_ir_i=0$。前者说残差均值为零，后者说残差与 $x$ 不相关。<strong>这两个"不相关"就是正规方程的两个分量。</strong></p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-0.3,4.4], "y":[-1.4,17.4], "w":560, "h":370, "grid":1,
+  "xlabel":"x", "ylabel":"y", "title":"直线拟合弯曲数据：残差竖线不是随机的",
+  "series":[
+    {"fn":"3.6633*x - 0.2692","label":"最小二乘直线","color":"indigo","width":2.2},
+    {"seg":[[0,1.245],[0,-0.269]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[0.5,1.581],[0.5,1.562]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[1,3.1],[1,3.394]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[1.5,4.419],[1.5,5.226]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[2,6.146],[2,7.057]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[2.5,8.162],[2.5,8.889]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[3,10.208],[3,10.721]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[3.5,12.96],[3.5,12.552]],"color":"gold","width":1.5,"dash":1},
+    {"seg":[[4,15.696],[4,14.384]],"color":"gold","width":1.5,"dash":1},
+    {"points":[[0,1.245],[0.5,1.581],[1,3.1],[1.5,4.419],[2,6.146],[2.5,8.162],[3,10.208],[3.5,12.96],[4,15.696]],"mark":"dot","color":"crimson","size":4.4,"label":"观测点"},
+    {"text":[0.12,14.9,"两端偏正、中间偏负：残差有结构"],"color":"muted","size":11,"anchor":"start"},
+    {"text":[2.05,1.5,"残差 = 观测 − 拟合"],"color":"gold","size":11,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">这九个点其实来自 $y=1+1.5x+0.55x^2$（加了很小的噪声），而我们硬用直线去拟合。最小二乘给出 $c_1=3.6633$、$c_0=-0.2692$，$R^2=0.9685$——看起来是个"很好的拟合"。</p>
+    <p>但看金色竖线：<strong>两端偏正、中间偏负，形状是一条开口向上的抛物线</strong>。残差不是随机的，它有结构。这说明模型里缺了 $x^2$ 这一项，而不是数据噪声大。换成二次拟合，残差平方和从 $6.54$ 掉到 $0.17$（小 38 倍），系数回到 $1.07$、$1.36$、$0.575$，与真值 $1$、$1.5$、$0.55$ 对上了。</p>
+    <p>所以最小二乘只回答"在这个模型下最近的点在哪"，它<strong>不回答"这个模型对不对"</strong>。后者要靠残差图、要靠换模型重算、要靠 u10 的假设检验。这是本单元第一个工程警告。</p>
+  </div>
+</div>
+
+<p>还有一件事值得在这里点明：残差竖线是<strong>竖直</strong>的，不是"垂直于直线"的。因为最小二乘最小化的是 $\sum r_i^2$，而 $r_i$ 是 $y$ 方向上的偏差。这两者不一样：如果 $x$ 也有噪声，竖直残差就不是最短距离，真正的最短距离要垂直于直线，那对应的是另一种问题（<strong>全最小二乘</strong>，total least squares，它和 u08 的 SVD 直接相关）。<em>选哪种残差，等于在问"哪个变量是准的、哪个变量是测的"。</em></p>
+
+<p>到此为止，我们只用了几何。接下来换两条完全不同的路走一遍，看它们是不是通向同一个地方。</p>
+
+<h2 id="s3"><span class="num">3</span>三种推导，一个答案</h2>
+
+<p>同一个解，我们从三条不同的路走到它。这不是炫技，而是这个单元最重要的一件事：<strong>三条路的每一步都不同，终点却严丝合缝地重合</strong>。先走完，再回头看它们为什么必须重合。</p>
+
+<h3>路一：几何（它是投影）</h3>
+
+<p>上一节已经走完了。$\mathbf{b}$ 在 $\operatorname{col}A$ 上的投影是 $A\hat{\mathbf{x}}$，残差垂直给出 $A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})=\mathbf{0}$。一句话：<strong>最小二乘解就是投影的坐标</strong>。</p>
+
+<p>注意这条路要求的东西最少：一个内积、一个子空间、一条"垂线段最短"。它没有用到导数，也没有用到概率。</p>
+
+<h3>路二：分析（它是驻点）</h3>
+
+<p>把目标写成一个标量函数，然后求它的极小值。这一步需要一点耐心，因为链式法则在矩阵上容易出现"转置放错位置"的错误。稳妥的做法是<strong>先展开成标量形式，再逐项求导</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{aligned}
+S(\mathbf{x})&=\|A\mathbf{x}-\mathbf{b}\|^2=(A\mathbf{x}-\mathbf{b})^{\mathsf{T}}(A\mathbf{x}-\mathbf{b})\\
+&=\mathbf{x}^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{x}-2\,\mathbf{b}^{\mathsf{T}}A\mathbf{x}+\mathbf{b}^{\mathsf{T}}\mathbf{b}.
+\end{aligned}</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>三项分别看。中间项 $\mathbf{b}^{\mathsf{T}}A\mathbf{x}$ 是 $\mathbf{x}$ 的线性函数，梯度是 $A^{\mathsf{T}}\mathbf{b}$（因为对 $\mathbf{x}$ 求梯度时，$\mathbf{c}^{\mathsf{T}}\mathbf{x}$ 的梯度是 $\mathbf{c}$）。第一项是二次型 $\mathbf{x}^{\mathsf{T}}M\mathbf{x}$，$M=A^{\mathsf{T}}A$ 对称，梯度是 $2M\mathbf{x}=2A^{\mathsf{T}}A\mathbf{x}$。第三项是常数，梯度为零。合起来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\nabla S(\mathbf{x})=2A^{\mathsf{T}}A\mathbf{x}-2A^{\mathsf{T}}\mathbf{b},
+\qquad
+\nabla^2S(\mathbf{x})=2A^{\mathsf{T}}A\ \succeq\ \mathbf{0}.</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>令梯度为零，得到 $A^{\mathsf{T}}A\mathbf{x}=A^{\mathsf{T}}\mathbf{b}$——和 (2) 一模一样。</p>
+
+<p>但"梯度为零"只说明是<strong>驻点</strong>，可能是极小、极大或鞍点。这里 Hessian 是 $2A^{\mathsf{T}}A$，它是一个<strong>半正定</strong>矩阵（对任意 $\mathbf{v}$，$\mathbf{v}^{\mathsf{T}}A^{\mathsf{T}}A\mathbf{v}=\|A\mathbf{v}\|^2\ge0$）。半正定意味着函数是<strong>凸</strong>的（第 8 节会正式讲），凸函数的驻点必是全局极小。如果 $A$ 列满秩，Hessian 还是<strong>正定</strong>的，那么极小点唯一。</p>
+
+<p>这就是为什么"求导等于零"这一步在这里是合法的：不是所有函数都能这么干，但二次函数可以。<em>你以后看到的每一个"直接令导数为零解出参数"，背后都藏着一个凸性假设。</em></p>
+
+<h3>路三：统计（它是最大似然）</h3>
+
+<p>前两条路都把 $\mathbf{b}$ 当成一个确定的向量。统计的看法不同：它认为 $\mathbf{b}$ 是<strong>带噪声的观测</strong>，而真正的模型是</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{b}=A\mathbf{x}_{\text{true}}+\boldsymbol{\varepsilon},
+\qquad
+\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\sigma^2I).</script>
+
+<p>噪声是独立同分布的高斯，均值为零。于是 $\mathbf{b}\sim\mathcal{N}(A\mathbf{x},\sigma^2I)$，它的密度是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">p(\mathbf{b};\mathbf{x})=(2\pi\sigma^2)^{-m/2}\exp\!\left(-\frac{\|\mathbf{b}-A\mathbf{x}\|^2}{2\sigma^2}\right).</script>
+<span class="tag">(5)</span>
+</div>
+
+<p><strong>最大似然</strong>（maximum likelihood）的意思是：取那个让"我看到的这组数据"最不意外的 $\mathbf{x}$。取对数（单调，不改变极值点）：</p>
+
+<script type="text/x-tex" data-display="1">\log p(\mathbf{b};\mathbf{x})=-\frac{m}{2}\log(2\pi\sigma^2)-\frac{1}{2\sigma^2}\|\mathbf{b}-A\mathbf{x}\|^2.</script>
+
+<p>第一项与 $\mathbf{x}$ 无关；第二项带着一个负号，所以<strong>让对数似然最大，等价于让 $\|\mathbf{b}-A\mathbf{x}\|^2$ 最小</strong>。归一化常数、$\sigma^2$、$2$ 都不影响极值点的位置，它们只影响似然的绝对高度。</p>
+
+<p>顺带还能拿到一个几何和分析给不出的东西：估计的<strong>不确定度</strong>。最大似然估计的渐近协方差是负对数似然的 Hessian 之逆：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{Cov}(\hat{\mathbf{x}})=\sigma^2\,(A^{\mathsf{T}}A)^{-1}.</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>这个式子信息量很大，我们读三遍：</p>
+
+<ul>
+  <li>$\sigma^2$ 越大（噪声越大），参数越不确定——符合直觉；</li>
+  <li>$(A^{\mathsf{T}}A)^{-1}$ 的对角元决定每个参数各自的方差，非对角元决定参数之间的<strong>相关性</strong>。标定时常见的"焦距和距离互相补偿"，在数学上就是这两个参数强负相关；</li>
+  <li>$\sigma^2(A^{\mathsf{T}}A)^{-1}$ 与正规方程的系数矩阵是同一个 $A^{\mathsf{T}}A$。所以<strong>算不准和不确定是同一个矩阵的两种读法</strong>：$A^{\mathsf{T}}A$ 的病态既让解对舍入误差敏感，也让解的置信区间膨胀。u08 第 10 节的条件数在这里第一次回来，后面还会回来两次。</li>
+</ul>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪 · 三条路，一个方程</div>
+  <p>把它们并排放：</p>
+  <table style="margin:.5rem 0">
+    <thead><tr><th style="width:16%">路</th><th style="width:32%">判据</th><th>写出来</th></tr></thead>
+    <tbody>
+      <tr><td>几何</td><td>残差与列空间正交</td><td>$\langle\mathbf{b}-A\hat{\mathbf{x}},\,A\boldsymbol{\delta}\rangle=0$ 对一切 $\boldsymbol{\delta}$</td></tr>
+      <tr><td>分析</td><td>沿任何方向的方向导数为零</td><td>$\dfrac{d}{dt}S(\hat{\mathbf{x}}+t\boldsymbol{\delta})\Big|_{t=0}=0$ 对一切 $\boldsymbol{\delta}$</td></tr>
+      <tr><td>统计</td><td>对数似然对参数的梯度为零</td><td>$\nabla_{\mathbf{x}}\log p(\mathbf{b};\hat{\mathbf{x}})=\mathbf{0}$</td></tr>
+    </tbody>
+  </table>
+  <p>三个判据长得完全不一样：一个是内积，一个是导数，一个是概率。但把它们算开，都落到同一个式子 $A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$ 上。</p>
+  <p><strong>为什么必须重合？</strong>因为三者共用同一个内积。几何说"垂直"，垂直是用内积定义的；分析说"方向导数为零"，方向导数就是内积 $\langle\nabla S(\boldsymbol{\delta}),\boldsymbol{\delta}\rangle$；统计说"似然梯度为零"，而高斯的对数似然正是 $\|\cdot\|^2$ 除以 $2\sigma^2$，范数又由内积诱导。三条路其实是同一件事的三个投影——<em>内积定了，三条路就都被钉死在一个点上</em>。</p>
+  <p>这个观察的实用价值在于：<strong>它同时告诉你在什么情况下三条路会分家</strong>。把内积换掉（加权、度量不同），"垂直"变了，三条路依然重合，但落到 $A^{\mathsf{T}}WA$。把噪声分布换掉（拉普拉斯噪声），似然里的平方变成绝对值，统计那条路就走向 L1 回归，而它<strong>不再等于投影</strong>——因为平方和与内积是绑定的。<strong>数学结构统一性的证据，同时也是它的适用边界。</strong></p>
+</div>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>三条路各自送你一件礼物</div>
+  <p><strong>几何</strong>送的是"解一定存在且唯一"的直观：垂足只有一个。它还送了一个纠错工具——如果你算出的残差与列空间不垂直，那一定是算错了。</p>
+  <p><strong>分析</strong>送的是推广能力：只要目标函数可微，就能照搬这套"展开—求梯度—令零"的流程去处理非线性问题（第 7 节）和带约束问题（第 10 节）。</p>
+  <p><strong>统计</strong>送的是误差棒：$\hat{\mathbf{x}}$ 有多可信、参数之间怎么相关、新来的数据会不会推翻它。u10 的置信区间在标定报告里就是以 (6) 的形式出现的。</p>
+</div>
+
+<h2 id="s4"><span class="num">4</span>正规方程：好公式，坏算法</h2>
+
+<p>公式 (2) 漂亮、干净、一行搞定。但如果你在代码里真的写 <code>x = inv(A.T @ A) @ A.T @ b</code>，你会在某个项目上被它坑得很惨。这一节讲清楚坑在哪，以及正确的做法。</p>
+
+<h3>坑一：条件数被平方</h3>
+
+<p>$A^{\mathsf{T}}A$ 的奇异值是 $A$ 的奇异值的平方：若 $A=U\Sigma V^{\mathsf{T}}$，则 $A^{\mathsf{T}}A=V\Sigma^2V^{\mathsf{T}}$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\kappa_2(A^{\mathsf{T}}A)=\frac{\sigma_{\max}^2}{\sigma_{\min}^2}=\kappa_2(A)^2.</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>u08 第 10 节说过：输入若有 $s$ 位有效数字，解只剩 $s-\log_{10}\kappa$ 位。走正规方程，$\kappa$ 变成 $\kappa^2$，<strong>有效数字直接掉一半</strong>。双精度约 16 位，所以只要 $\kappa(A)&gt;10^{8}$，正规方程给出的解就一位都不可信了——而 $\kappa(A)=10^8$ 在多项式拟合、病态标定里非常常见。</p>
+
+<p>下面这张表是真跑出来的。用 40 个点、在 $[0,1]$ 上拟合 $d$ 次多项式（数据<strong>完全无噪声</strong>，就是为了只看舍入误差），比较 <code>np.linalg.lstsq</code>（走 SVD）与正规方程（走 $A^{\mathsf{T}}A$）解出的系数误差：</p>
+
+<table>
+  <thead><tr><th class="num">次数 $d$</th><th class="num">$\kappa(V)$</th><th class="num">$\kappa(V^{\mathsf{T}}V)$</th><th class="num">SVD 解的系数误差</th><th class="num">正规方程的系数误差</th></tr></thead>
+  <tbody>
+    <tr><td class="num">10</td><td class="num">$2.0\times10^{7}$</td><td class="num">$4.1\times10^{14}$</td><td class="num">$7.6\times10^{-10}$</td><td class="num">$1.2\times10^{-2}$</td></tr>
+    <tr><td class="num">12</td><td class="num">$6.9\times10^{8}$</td><td class="num">$2.9\times10^{17}$</td><td class="num">$4.0\times10^{-8}$</td><td class="num">$28.0$</td></tr>
+  </tbody>
+</table>
+
+<p>读法：$d=12$ 时，真系数最大也就 $2$，而正规方程给出的系数<strong>错到 $28$</strong>——解已经彻底失效。同一个问题，SVD 的误差是 $4\times10^{-8}$，完全可用。注意 $\kappa(V^{\mathsf{T}}V)=2.9\times10^{17}$ 已经超过了双精度的 $1/\epsilon\approx4.5\times10^{15}$，意味着 $A^{\mathsf{T}}A$ 在浮点里<strong>已经不是满秩矩阵了</strong>，它被舍入吃成了奇异矩阵。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>"我的数据没有噪声，所以不会有误差"</div>
+  <p>这张表的数据就是无噪声的。误差全部来自<strong>构造 $A^{\mathsf{T}}A$ 与求逆时的舍入</strong>。很多人以为"噪声大才有病态问题"，其实病态是矩阵的几何性质：列与列几乎共线，就一定会把舍入误差放大。</p>
+  <p>判断标准不是"数据干不干净"，而是"$\kappa$ 大不大"。而 $\kappa$ 只依赖于设计矩阵 $A$ —— 也就是只依赖于<strong>你在哪些点上采样</strong>。这给了你一个不花钱的改进方向：换采样点，比换算法有用。</p>
+</div>
+
+<h3>正确做法：QR（必要时 SVD）</h3>
+
+<p>把 $A$ 做 QR 分解 $A=QR$（$Q$ 列正交，$R$ 上三角）。u07 第 13 节讲过，QR 就是 Gram–Schmidt 的矩阵形式。代进正规方程：</p>
+
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}A\,\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}
+\ \iff\
+R^{\mathsf{T}}Q^{\mathsf{T}}QR\,\hat{\mathbf{x}}=R^{\mathsf{T}}Q^{\mathsf{T}}\mathbf{b}
+\ \iff\
+R\,\hat{\mathbf{x}}=Q^{\mathsf{T}}\mathbf{b}.</script>
+
+<p>最后一步两边同时消掉 $R^{\mathsf{T}}$（$R$ 可逆）。于是问题变成一个<strong>上三角方程组</strong>，从最后一行往回代，几十行代码就能写完。它的好处是：</p>
+
+<ul>
+  <li><strong>条件数不再被平方。</strong>$R=Q^{\mathsf{T}}A$，而 $Q$ 是正交的（不改变奇异值），所以 $\kappa(R)=\kappa(A)$。丢多少位就是丢多少位，没有二次放大。</li>
+  <li><strong>不用构造 $A^{\mathsf{T}}A$。</strong>省掉一次 $m\times n$ 乘 $n\times m$ 的矩阵乘法，也省掉 $n^2$ 个中间量的存储。</li>
+  <li><strong>正交性是数值稳定的。</strong>Gram–Schmidt 的每一步只做投影和相减，误差不累积放大（工业实现用 Householder 变换，更稳）。</li>
+</ul>
+
+<p>代价是计算量：Householder QR 约 $2mn^2-\tfrac23n^3$ 次浮点运算，正规方程约 $\tfrac12mn^2+\tfrac16n^3$（构法方程 + Cholesky）。$m\gg n$ 时 QR 大约贵三到四倍；而它换回来的是十几位有效数字。<strong>这笔交易在任何工程场景下都值得。</strong></p>
+
+<p>如果 $A$ 可能秩亏（列相关、或者你根本不知道秩是多少），连 QR 都不够，要用 SVD：$A=U\Sigma V^{\mathsf{T}}$，解写成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\hat{\mathbf{x}}=\sum_{\sigma_i&gt;\tau}\frac{\mathbf{u}_i^{\mathsf{T}}\mathbf{b}}{\sigma_i}\,\mathbf{v}_i,
+\qquad \tau=\texttt{rcond}\cdot\sigma_{\max}.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>这就是<strong>伪逆</strong>（pseudoinverse）。它的好处是把"哪些方向不可信"显式地扔掉：小于阈值的奇异值对应的方向被截断，解在那个方向上取零。代价是解不再唯一（你人为选定了一个），所以要在报告里说清楚阈值。<code>numpy.linalg.lstsq</code> 默认就走这条路，<code>rcond=None</code> 时阈值取机器精度乘以最大奇异值。</p>
+
+<h3>坑二：单位与量纲</h3>
+
+<p>条件数不只由采样点决定，还被<strong>单位</strong>污染。同一个标定问题，把电压从伏改成毫伏（只是换了个说法），$A$ 的第二列不变、第一列乘 $1000$，$\kappa$ 就变了。实测：</p>
+
+<table>
+  <thead><tr><th style="width:38%">设计矩阵的写法</th><th class="num">$\kappa_2(A)$</th><th>评价</th></tr></thead>
+  <tbody>
+    <tr><td>$[\,x\ (\text{V}),\ 1\,]$，$x\in[0.5,4.5]$</td><td class="num">$6.28$</td><td>正常</td></tr>
+    <tr><td>$[\,x\ (\text{mV}),\ 1\,]$，同一批数据</td><td class="num">$5.56\times10^{3}$</td><td>换了单位，坏了 900 倍</td></tr>
+    <tr><td>$[\,x-\bar x,\ 1\,]$（中心化）</td><td class="num">$1.15$</td><td>几乎完美</td></tr>
+    <tr><td>$[\,(x-\bar x)\cdot1000,\ 1\,]$（mV 下只中心化）</td><td class="num">$1.15\times10^{3}$</td><td>还是坏——两列量级不匹配</td></tr>
+  </tbody>
+</table>
+
+<p>结论很清楚：<strong>先中心化，再归一化每一列</strong>（减均值、除标准差），让两列的"量级"可比。这就是 u08 结尾提到的<strong>特征缩放</strong>（feature scaling）。它在最小二乘里不是可选的优化，而是正确性的一部分。</p>
+
+<p>更值得记住的是第 2 行与第 4 行：<em>同一个物理问题，换个单位就能让条件数变三个数量级</em>。所以"我的标定算法很稳定"这句话，必须连同"输入是怎么归一化的"一起说，才有意义。</p>
+
+<p>到这里，线性最小二乘的骨架完整了：几何给答案、正规方程给公式、QR 给可靠的计算、条件数给可信度的边界。接下来的四节，是把这个骨架往四个方向推开——先问"为什么要平方"，再问"数据不平等怎么办"、"模型非线性怎么办"、"有约束怎么办"。</p>
+
+<h2 id="s5"><span class="num">5</span>为什么是平方，不是绝对值</h2>
+
+<p>这是一个该被认真回答的问题。残差是"错了多少"，最自然的度量似乎是 $|r|$——它和距离一样，线性、直观、不被大误差吓到。为什么几百年来大家都用 $r^2$？</p>
+
+<p>四个理由，从"数学上必须"到"工程上划算"排列。</p>
+
+<h3>理由一：平方处处可导，绝对值有个尖</h3>
+
+<p>看两个目标函数。用同样三个观测 $y=(1,1,3)$，只拟合一个常数 $c$（也就是求"最能代表这三个数的一个值"）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S(c)=\sum_i (y_i-c)^2=2(1-c)^2+(3-c)^2,
+\qquad
+L(c)=\sum_i |y_i-c|=2|1-c|+|3-c|.</script>
+<span class="tag">(9)</span>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,3.3], "y":[0,11.6], "w":560, "h":370, "grid":1, "legend":0,
+  "xlabel":"c", "ylabel":"代价", "title":"平方和是光滑的碗，绝对值和是带尖的 V",
+  "series":[
+    {"fn":"2*(1-x)^2 + (3-x)^2","color":"indigo","width":2.4},
+    {"fn":"2*abs(1-x) + abs(3-x)","color":"gold","width":2.4},
+    {"points":[[1.6667,2.6667]],"mark":"dot","color":"indigo","size":5},
+    {"points":[[1,2]],"mark":"dot","color":"gold","size":5},
+    {"text":[1.78,3.55,"平方和的极小：c = 5/3（均值）"],"color":"indigo","size":11,"anchor":"start"},
+    {"text":[1.06,1.2,"绝对值和：c = 1（中位数）"],"color":"gold","size":11,"anchor":"start"},
+    {"text":[0.06,10.6,"S(c) = 2(1−c)² + (3−c)²"],"color":"indigo","size":11,"anchor":"start"},
+    {"text":[2.35,6.4,"L(c) = 2|1−c| + |3−c|"],"color":"gold","size":11,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">蓝色的 $S(c)$ 是一个光滑的<strong>碗</strong>，最低点在 $c=5/3$（三个数的均值）。金色的 $L(c)$ 是一个<strong>V 形折线</strong>，最低点在 $c=1$（三个数的中位数），而且那里有一个<strong>尖角</strong>——左右导数不相等，导数根本不存在。</p>
+    <p>后果很直接：碗的最低点可以靠"令导数为零"一次算出来；折线的最低点不行——它可能正好落在尖角上，而尖角处没有导数可令为零。L1 问题要么用线性规划，要么用迭代重加权，都没有"一个公式解完"的待遇。</p>
+    <p>更值得注意的是<strong>两个极小点不一样</strong>：均值 $1.667$ 被那个 $y=3$ 拉过去了，中位数 $1$ 完全不理它。这正是鲁棒性的来源，也是我们为"可导"付的代价。</p>
+  </div>
+</div>
+
+<h3>理由二：只有平方才配得上"垂直"</h3>
+
+<p>第 2 节的整个推导，依赖一件事：<strong>残差与列空间垂直时距离最短</strong>。而这条性质来自勾股定理 $\|\mathbf{u}+\mathbf{v}\|^2=\|\mathbf{u}\|^2+\|\mathbf{v}\|^2$（当 $\mathbf{u}\perp\mathbf{v}$），勾股定理来自内积。</p>
+
+<p>换句话说：只有"由内积诱导的范数"，才有正交投影定理，才能把"最近点"变成"解一个线性方程组"。换成 $\sum|r_i|$，几何图像从圆球变成菱形（L1 球），菱形没有光滑边界，"最近点"可能落在棱上，而且可能<strong>不唯一</strong>。</p>
+
+<p>一句话：<strong>平方不是"为了放大误差"，而是为了让"距离"这个词有内积可用。</strong>最小二乘之所以能用一行公式解完，是因为它量的距离恰好是欧氏距离。</p>
+
+<h3>理由三：高斯噪声下的最大似然</h3>
+
+<p>第 3 节的路三已经给了：$\boldsymbol{\varepsilon}\sim\mathcal{N}(\mathbf{0},\sigma^2I)$ 时，最大似然解就是最小二乘解。反过来说，如果噪声真的是高斯的，平方就是"正确"的度量，不是"一种选择"。而中心极限定理（u10）保证了大量独立小噪声的叠加近似高斯——这是平方在工程里如此普遍的统计根据。</p>
+
+<p>还有一个更强的结论，叫<strong>高斯-马尔可夫定理</strong>（Gauss–Markov theorem）：若 $E[\boldsymbol{\varepsilon}]=\mathbf{0}$、$\operatorname{Cov}(\boldsymbol{\varepsilon})=\sigma^2I$（零均值、同方差、互不相关，<strong>不要求正态</strong>），则最小二乘估计在<em>所有线性无偏估计</em>中方差最小。也就是说，只要你不偏离"线性"和"无偏"这两条，最小二乘就是最优的（BLUE，best linear unbiased estimator）。</p>
+
+<p>注意这个定理的条件里，"同方差"和"不相关"是关键。现实数据往往违反它们——这正是第 6 节加权最小二乘要处理的。</p>
+
+<h3>理由四（代价）：平方对离群点非常不客气</h3>
+
+<p>平方的坏处和好处是同一个东西：它把大残差罚得极重。一个残差是别人 $10$ 倍的点，在总损失里贡献 $100$ 倍。于是<strong>一个坏点就能把整条拟合线拉偏</strong>，而你从 $R^2$ 上看不出来（本单元的 LAB 里，一个离群点把截距拉掉一半，$R^2$ 只从 $0.995$ 掉到 $0.948$，看起来还是"很好"）。</p>
+
+<p>这就是工程上必须做<strong>鲁棒性</strong>处理的原因。常见的手段有三类：</p>
+
+<ul>
+  <li><strong>换损失函数</strong>：Huber 损失（小残差用平方、大残差用线性），兼顾可导与抗离群；L1 回归（最小绝对偏差）。</li>
+  <li><strong>换求解流程</strong>：RANSAC——随机抽最少的点拟合，数一数有多少点"同意"（残差小于阈值），同意最多的那组胜出。车道线拟合、特征匹配都用它。</li>
+  <li><strong>找出来再剔掉</strong>：算完残差，把 $|r_i|&gt;3\hat\sigma$ 的点标红，人工或用规则剔除，重算。注意这一步不能无限循环（会越剔越少、越剔越自信）。</li>
+</ul>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个关于"平方"的常见误解</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"最小二乘假设噪声是正态的，所以只能用于正态噪声。"</strong>不对。最小二乘只需要二阶矩（均值、方差），高斯-马尔可夫定理就不要求正态。正态假设只在你需要<em>置信区间、$F$ 检验、似然比</em>时才用得上。</li>
+    <li><strong>"$R^2$ 高就说明模型好。"</strong>不对。第 2 节那张图里 $R^2=0.969$，模型却明显缺项。$R^2$ 只衡量"相对于均值，你解释了多少方差"，它不会因为你用错了函数形式而报警。<strong>残差图比 $R^2$ 有用得多。</strong></li>
+    <li><strong>"平方和最小 = 每个残差都小。"</strong>不对。最小二乘只保证<strong>残差向量的总长度</strong>最小，不保证每一项都小——它可以把误差"集中"在少数几个点上，只要总和更小。真正的下界是 $\mathbf{b}$ 到 $\operatorname{col}A$ 的距离，任何 $\mathbf{x}$ 都突破不了它。</li>
+  </ol>
+</div>
+
+<h2 id="s6"><span class="num">6</span>加权最小二乘：当数据不平等</h2>
+
+<p>最小二乘默认每个方程一样可信。但工程上几乎从来不是这样：</p>
+
+<ul>
+  <li>两路轮速传感器，一路分辨率 $0.1\ \text{km/h}$，另一路 $0.5\ \text{km/h}$；</li>
+  <li>同一批标定点，近处的点像素误差 $0.2$ px，远处的点因为透视和模糊到了 $1.5$ px；</li>
+  <li>车辆参数辨识里，高速段的空气阻力项信息量大，低速段几乎全是噪声。</li>
+</ul>
+
+<p>把这些"可信度"写成一组正权重 $w_i$，目标改成<strong>加权平方和</strong>：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">S(\mathbf{x})=\sum_{i=1}^{m} w_i\,r_i^2=(\mathbf{b}-A\mathbf{x})^{\mathsf{T}}W(\mathbf{b}-A\mathbf{x}),
+\qquad W=\operatorname{diag}(w_1,\dots,w_m).</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>推导完全照抄第 3 节的路二，只是内积换成了 $\langle\mathbf{u},\mathbf{v}\rangle_W=\mathbf{u}^{\mathsf{T}}W\mathbf{v}$。求梯度、令零：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A^{\mathsf{T}}WA\,\hat{\mathbf{x}}=A^{\mathsf{T}}W\mathbf{b},
+\qquad
+\operatorname{Cov}(\hat{\mathbf{x}})=(A^{\mathsf{T}}WA)^{-1}\ \ (\text{当 } W=\operatorname{Cov}(\boldsymbol{\varepsilon})^{-1}).</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>形式上只是把每个 $A^{\mathsf{T}}$ 换成了 $A^{\mathsf{T}}W$。但有一个看法让它变得非常清楚：因为 $w_i&gt;0$，可以定义 $W^{1/2}=\operatorname{diag}(\sqrt{w_i})$，于是</p>
+
+<script type="text/x-tex" data-display="1">\|W^{1/2}(\mathbf{b}-A\mathbf{x})\|^2=\sum_i w_i r_i^2.</script>
+
+<p>也就是说，<strong>加权最小二乘 = 先把每个方程除以它的标准差，再做普通最小二乘</strong>。这个动作叫<strong>白化</strong>（whitening）：把"可信度不一样"的数据，变成"可信度一样"的数据。所以加权最小二乘并没有引入新理论，它只是换了一个内积，让欧氏几何重新变得公平。</p>
+
+<h3>权重该取多少</h3>
+
+<p>统计上有一个干净的答案：若各次观测独立、方差为 $\sigma_i^2$，则取</p>
+
+<script type="text/x-tex" data-display="1">w_i=\frac{1}{\sigma_i^2}.</script>
+
+<p>理由还是最大似然：不同方差的高斯，对数似然是 $-\sum \frac{r_i^2}{2\sigma_i^2}$ 加常数，最大化它就等于最小化 $\sum r_i^2/\sigma_i^2$。方差大的点自动被降权，而且降权的力度正好是"方差的倒数"——这是唯一能让估计方差最小的取法（广义高斯-马尔可夫）。</p>
+
+<p>一个具体例子。假设同一个量被两路传感器测到：$y_1=10.0$（$\sigma_1=0.1$）、$y_2=10.6$（$\sigma_2=0.5$）。取 $w_1=100$、$w_2=4$，加权平均是</p>
+
+<script type="text/x-tex" data-display="1">\hat x=\frac{100\times10.0+4\times10.6}{104}=\frac{1042.4}{104}=10.023,
+\qquad
+\sigma_{\hat x}=\frac{1}{\sqrt{104}}=0.098.</script>
+
+<p>对比一下：假设真值是 $10.0$，不加权平均得 $10.3$（误差 $0.3$），加权得 $10.023$（误差 $0.023$）——<strong>差了一个数量级</strong>。而且 $\sigma_{\hat x}=0.098$ 几乎等于最好的那路传感器单独的精度 $0.1$：<em>加上一路烂传感器，居然没把好传感器拖坏</em>。这就是正确加权的力量。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>两个容易踩的坑</div>
+  <p><strong>① 权重的绝对值不重要，比例才重要。</strong>把 $W$ 整体乘 $c$，$\hat{\mathbf{x}}$ 完全不变（正规方程两边同乘 $c$），但协方差变成原来的 $1/c$。所以你必须把权重<strong>归一到"方差倒数"的真实含义</strong>，否则算出来的误差棒是假的。工程上常见的做法是：先估一个 $\hat\sigma^2$，再用 $\hat\sigma^2(A^{\mathsf{T}}WA)^{-1}$ 作为协方差。</p>
+  <p><strong>② 权重依赖模型，模型又依赖权重。</strong>方差常常不是已知的，而是"随信号大小变化"（异方差）：刹车压力大时轮速噪声也大。这时要用两步法——先用普通最小二乘拟一遍，用残差估出 $\sigma_i$ 与自变量的关系（比如 $\sigma_i\propto|y_i|$），再按这个关系加权重算。这在统计里叫<strong>可行广义最小二乘</strong>（FGLS），在工程里就是"迭代重加权"。</p>
+</div>
+
+<h2 id="s7"><span class="num">7</span>非线性最小二乘：高斯-牛顿与 LM</h2>
+
+<p>到现在为止，模型都是线性的：$A\mathbf{x}$。可现实里绝大多数模型不是——相机的畸变、轮胎的魔术公式、电池的开路电压曲线、发动机的万有特性，都是"参数在函数里面"，不是简单的线性组合。</p>
+
+<p>形式上的推广很小：把 $A\mathbf{x}$ 换成 $f(\boldsymbol{\theta})$，其中 $f$ 是 $\boldsymbol{\theta}$ 的非线性函数。目标变成</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\min_{\boldsymbol{\theta}}\ \tfrac12\sum_{i=1}^{m} r_i(\boldsymbol{\theta})^2,
+\qquad r_i(\boldsymbol{\theta})=y_i-f(t_i;\boldsymbol{\theta}).</script>
+<span class="tag">(12)</span>
+</div>
+
+<p>但"解"的性质变了：正规方程不再是线性的，没有一行公式。梯度是 $\mathbf{J}^{\mathsf{T}}\mathbf{r}$（$\mathbf{J}=\partial\mathbf{r}/\partial\boldsymbol{\theta}$，$m\times n$ 的雅可比矩阵），令它为零得到一个非线性方程组——一般只能用迭代解。</p>
+
+<h3>高斯-牛顿：把非线性问题拆成一串线性问题</h3>
+
+<p>核心动作只有一步：<strong>在当前猜测处做一阶泰勒展开</strong>。设当前是 $\boldsymbol{\theta}$，想走一步 $\boldsymbol{\delta}$：</p>
+
+<script type="text/x-tex" data-display="1">\mathbf{r}(\boldsymbol{\theta}+\boldsymbol{\delta})\approx\mathbf{r}(\boldsymbol{\theta})+\mathbf{J}\boldsymbol{\delta}.</script>
+
+<p>代进目标函数，问题变成"找 $\boldsymbol{\delta}$ 使 $\|\mathbf{r}+\mathbf{J}\boldsymbol{\delta}\|^2$ 最小"——<strong>这是一个标准的线性最小二乘</strong>，只不过未知数是步长 $\boldsymbol{\delta}$、设计矩阵是 $\mathbf{J}$、右端是 $-\mathbf{r}$。照第 2 节：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{J}^{\mathsf{T}}\mathbf{J}\,\boldsymbol{\delta}=-\mathbf{J}^{\mathsf{T}}\mathbf{r},
+\qquad
+\boldsymbol{\theta}\leftarrow\boldsymbol{\theta}+\boldsymbol{\delta}.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>然后重复：在新的 $\boldsymbol{\theta}$ 处重算 $\mathbf{r}$ 与 $\mathbf{J}$，再解一次 (13)。这叫<strong>高斯-牛顿法</strong>（Gauss–Newton）。它的美妙之处在于：<strong>非线性最小二乘的每一小步，都是我们已经会解的线性最小二乘。</strong>线性那套东西（QR、条件数、加权）全部原样搬过来用，只是每一轮重算一次雅可比。</p>
+
+<p>它什么时候快？当残差接近零（模型能拟合得很好）时，高斯-牛顿是<strong>二次收敛</strong>的：有效数字大约每步翻倍。$3$–$5$ 步就够。这也解释了为什么相机标定的优化器总是很快收敛——只要初值不太离谱。</p>
+
+<p>它什么时候坏？当残差大、或者模型在参数附近弯得厉害时。原因是它把"曲率"扔掉了：真正的 Hessian 是 $\mathbf{J}^{\mathsf{T}}\mathbf{J}+\sum_i r_i\nabla^2r_i$，高斯-牛顿只保留了第一项，等于假设 $\sum r_i\nabla^2r_i\approx0$。残差大时这一项不小，近似的二次模型可能指向错误方向，一步跨出去反而让残差变大。</p>
+
+<h3>Levenberg–Marquardt：给步长装一个刹车</h3>
+
+<p>LM 的修补只有一处：在 $\mathbf{J}^{\mathsf{T}}\mathbf{J}$ 的对角线上加一个正数 $\lambda$。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\big(\mathbf{J}^{\mathsf{T}}\mathbf{J}+\lambda I\big)\,\boldsymbol{\delta}=-\mathbf{J}^{\mathsf{T}}\mathbf{r},
+\qquad \lambda&gt;0.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>这一项的效果可以精确地读出来：</p>
+
+<ul>
+  <li>$\lambda\to0$：退化成高斯-牛顿，敢走大步；</li>
+  <li>$\lambda\to\infty$：$\boldsymbol{\delta}\approx-\frac{1}{\lambda}\mathbf{J}^{\mathsf{T}}\mathbf{r}$，方向变成负梯度方向，步长变成无穷小——退化成<strong>梯度下降</strong>（第 9 节）。</li>
+</ul>
+
+<p>所以 LM 在两个极端之间连续滑动：<strong>当线性化可信时，它像高斯-牛顿一样冲；当线性化不可信时，它像梯度下降一样谨慎。</strong>实际实现里 $\lambda$ 是自适应的：算出 $\boldsymbol{\delta}$ 后试一步，若残差下降就接受、并减小 $\lambda$（下一次更大胆）；若残差上升就拒绝、增大 $\lambda$（下一次更保守），重解 (14)。</p>
+
+<p>几何直觉：高斯-牛顿假设"用切平面代替曲面"在当前点附近都成立；LM 的 $\lambda$ 就是在说"我只相信半径 $1/\sqrt{\lambda}$ 以内"。这在优化里叫<strong>信任域</strong>（trust region）。有意思的是，式 (14) 与岭回归（ridge regression）长得一模一样，但目的完全不同：岭回归加 $\lambda I$ 是为了<strong>数值稳定与防过拟合</strong>，LM 加 $\lambda I$ 是为了<strong>控制步长</strong>。<em>同一个公式，两种意图。</em></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 相机标定到底在算什么</div>
+  <p>回到开场那台相机。真实标定的完整模型是</p>
+  <script type="text/x-tex" data-display="1">\begin{aligned}
+  u&=f_x\,\frac{X_c}{Z_c}+c_x+d_u(X_c,Y_c,Z_c;\mathbf{k}),\\
+  v&=f_y\,\frac{Y_c}{Z_c}+c_y+d_v(X_c,Y_c,Z_c;\mathbf{k}),
+  \end{aligned}</script>
+  <p>其中 $d_u,d_v$ 是畸变项（对 $\mathbf{k}=(k_1,k_2,p_1,p_2)$ 非线性），$(X_c,Y_c,Z_c)$ 是世界点经过外参（旋转 + 平移）变换到相机坐标后的坐标。整个流程是两层嵌套：<strong>内层</strong>固定内参、用线性最小二乘解每个位姿的外参（这叫 PnP，可以用 DLT 一次算完）；<strong>外层</strong>固定外参、用 LM 优化 5 个内参和畸变系数。</p>
+  <p>所以每标一次相机，你其实跑了几百次线性最小二乘、加几十次 LM 迭代。报出来的重投影 RMS $0.31$ px，就是 (12) 的最优值开根号再除以自由度：$\sqrt{2S^\ast/(2m-n)}$。而 5 个内参的标准差，来自式 (6) 或 (11) 的对角线——它们才是"这次标定可不可信"的真正答案，比 RMS 更值得看。</p>
+  <p>一个实战细节：<strong>初值不好，LM 也会掉进局部极小</strong>。所以工业标定软件先做一次线性 DLT 拿初值，再上 LM。这不是保守，是因为非线性最小二乘的代价函数<strong>不是凸的</strong>（下一节的主题），初值决定了你落在哪个坑里。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>凸：局部最优就是全局最优</h2>
+
+<p>前面七节都在解"能写出公式"的问题。但从这一节开始，我们要面对一大类"没有公式、只能迭代"的问题。而迭代法有一个天生的恐惧：<strong>我怎么知道我停下来的地方是全局最好，而不是一个小坑？</strong></p>
+
+<p>凸性就是消除这个恐惧的那把钥匙。它值得单独一节，因为它是整个最优化学科的地基。</p>
+
+<h3>凸集：任意两点的连线不出去</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 凸集 <em>CONVEX SET</em></div>
+  <p>集合 $C\subseteq\mathbb{R}^n$ 称为<strong>凸集</strong>（convex set），若对任意 $\mathbf{x},\mathbf{y}\in C$ 与任意 $t\in[0,1]$，都有</p>
+  <script type="text/x-tex" data-display="1">t\mathbf{x}+(1-t)\mathbf{y}\in C.</script>
+  <p>换句话说：<strong>集合里任意两点的整条线段，都还在集合里。</strong></p>
+</div>
+
+<p>例子与反例都很具体：</p>
+
+<table>
+  <thead><tr><th style="width:26%">集合</th><th style="width:14%">凸？</th><th>为什么</th></tr></thead>
+  <tbody>
+    <tr><td>超平面 $\{\mathbf{x}:\mathbf{a}^{\mathsf{T}}\mathbf{x}=b\}$</td><td>是</td><td>线性等式在组合下保持：$\mathbf{a}^{\mathsf{T}}(t\mathbf{x}+(1-t)\mathbf{y})=tb+(1-t)b=b$</td></tr>
+    <tr><td>半空间 $\{\mathbf{x}:\mathbf{a}^{\mathsf{T}}\mathbf{x}\le b\}$</td><td>是</td><td>不等式同样在凸组合下保持</td></tr>
+    <tr><td>球 $\{\mathbf{x}:\|\mathbf{x}\|\le r\}$</td><td>是</td><td>三角不等式：$\|t\mathbf{x}+(1-t)\mathbf{y}\|\le t\|\mathbf{x}\|+(1-t)\|\mathbf{y}\|\le r$</td></tr>
+    <tr><td>多面体（有限个半空间之交）</td><td>是</td><td>凸集的交集仍是凸集</td></tr>
+    <tr><td>圆环 $\{1\le\|\mathbf{x}\|\le2\}$</td><td>否</td><td>取圆环上相对的两点，连线穿过中心的空洞</td></tr>
+    <tr><td>两个不相交圆盘的并</td><td>否</td><td>各取一点，连线落在两块之间的空隙里</td></tr>
+  </tbody>
+</table>
+
+<p>记住"交集保持凸性"这一条就够了：工程上的可行域几乎都是"一堆约束的交"，而每个约束（线性等式、线性不等式、范数球、半正定锥）都是凸的，所以它们的交是凸的。约束越多，可行域越小，但仍然凸。</p>
+
+<h3>凸函数：弦永远在曲线上方</h3>
+
+<div class="theorem">
+  <div class="head">定义 · 凸函数 <em>CONVEX FUNCTION</em></div>
+  <p>设 $C$ 是凸集。$f:C\to\mathbb{R}$ 称为<strong>凸函数</strong>（convex function），若对任意 $\mathbf{x},\mathbf{y}\in C$、$t\in[0,1]$：</p>
+  <script type="text/x-tex" data-display="1">f\big(t\mathbf{x}+(1-t)\mathbf{y}\big)\ \le\ t\,f(\mathbf{x})+(1-t)\,f(\mathbf{y}).</script>
+  <p>若 $t\in(0,1)$ 且 $\mathbf{x}\ne\mathbf{y}$ 时严格不等，称为<strong>严格凸</strong>。</p>
+</div>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3.2], "y":[-0.3,4.4], "w":560, "h":380, "grid":1, "legend":0,
+  "xlabel":"x", "ylabel":"f(x)", "title":"同一条弦的两种命运：在曲线上方还是在下方",
+  "series":[
+    {"fn":"0.3*x^2 + 1","color":"indigo","width":2.4},
+    {"seg":[[-2.5,2.875],[2.5,2.875]],"color":"indigo","width":1.7,"dash":1},
+    {"points":[[-2.5,2.875],[2.5,2.875]],"mark":"open","color":"indigo","size":4.2},
+    {"fn":"0.05*x^4 - 0.6*x^2 + 2","color":"gold","width":2.4},
+    {"seg":[[-2.5,0.2031],[2.5,0.2031]],"color":"gold","width":1.7,"dash":1},
+    {"points":[[-2.5,0.2031],[2.5,0.2031]],"mark":"open","color":"gold","size":4.2},
+    {"text":[-2.9,3.95,"凸：弦在曲线上方"],"color":"indigo","size":11.5,"anchor":"start"},
+    {"text":[-2.9,1.0,"非凸：弦在曲线下方"],"color":"gold","size":11.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">青色的 $f(x)=0.3x^2+1$ 是凸的：取 $x=\pm2.5$ 两点连一条弦，弦在 $y=2.875$，而曲线在中间降到 $1$——<strong>弦整段在曲线上方</strong>。</p>
+    <p>金色的 $g(x)=0.05x^4-0.6x^2+2$ 不是凸的：同样取 $\pm2.5$，两点的函数值都是 $0.203$，弦是一条水平线，而曲线在 $x=0$ 处升到 $2$——<strong>弦跑到曲线下面去了</strong>。这条曲线有两个低谷（$x=\pm2.45$ 附近，值约 $0.20$）和一个中间的小山包，是典型的"双井"。</p>
+    <p>在双井上做梯度下降，从 $x=0.1$ 出发会掉进右边那个井，从 $x=-0.1$ 出发会掉进左边那个——<strong>两个都是"停下来"的点，但你不知道哪个更好</strong>。而在凸函数上，这种困惑不存在。</p>
+  </div>
+</div>
+
+<p>凸函数有三个等价的刻画，工程上最常用的是后两个：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{aligned}
+&\text{(定义)}\quad f(t\mathbf{x}+(1-t)\mathbf{y})\le t f(\mathbf{x})+(1-t)f(\mathbf{y});\\
+&\text{(一阶)}\quad f(\mathbf{y})\ge f(\mathbf{x})+\nabla f(\mathbf{x})^{\mathsf{T}}(\mathbf{y}-\mathbf{x});\\
+&\text{(二阶)}\quad \nabla^2 f(\mathbf{x})\succeq\mathbf{0}\ \ \text{对一切 }\mathbf{x}.
+\end{aligned}</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>一阶条件那句话值得多看一眼：<strong>凸函数的切平面是它的全局下界</strong>。不管 $\mathbf{y}$ 离 $\mathbf{x}$ 多远，$f(\mathbf{y})$ 都不会低于切平面在那里的高度。这条性质直接推出一个非常有用的结论：</p>
+
+<p>若 $\nabla f(\mathbf{x}^\ast)=\mathbf{0}$ 且 $f$ 凸，则对任意 $\mathbf{y}$ 有 $f(\mathbf{y})\ge f(\mathbf{x}^\ast)+0=f(\mathbf{x}^\ast)$。<strong>驻点直接就是全局最小，一步到位，不需要检查二阶条件。</strong></p>
+
+<h3>核心定理：局部极小 = 全局极小</h3>
+
+<div class="theorem">
+  <div class="head">定理 · 凸函数的局部最优即全局最优 <em>LOCAL = GLOBAL</em></div>
+  <p>设 $f$ 是凸集 $C$ 上的凸函数。若 $\mathbf{x}^\ast\in C$ 是 $f$ 在 $C$ 上的<strong>局部极小点</strong>（即存在 $\varepsilon&gt;0$，使 $C$ 中所有满足 $\|\mathbf{x}-\mathbf{x}^\ast\|&lt;\varepsilon$ 的 $\mathbf{x}$ 都有 $f(\mathbf{x})\ge f(\mathbf{x}^\ast)$），则 $\mathbf{x}^\ast$ 是<strong>全局极小点</strong>：对一切 $\mathbf{x}\in C$，$f(\mathbf{x})\ge f(\mathbf{x}^\ast)$。</p>
+  <div class="proof">
+    <p>反证。设有 $\mathbf{y}\in C$ 使 $f(\mathbf{y})&lt;f(\mathbf{x}^\ast)$。对 $t\in(0,1)$ 令</p>
+    <script type="text/x-tex" data-display="1">\mathbf{x}_t=(1-t)\mathbf{x}^\ast+t\,\mathbf{y}.</script>
+    <p>因为 $C$ 凸，$\mathbf{x}_t\in C$。由 $f$ 的凸性：</p>
+    <script type="text/x-tex" data-display="1">f(\mathbf{x}_t)\le(1-t)f(\mathbf{x}^\ast)+t f(\mathbf{y})
+    &lt; (1-t)f(\mathbf{x}^\ast)+t f(\mathbf{x}^\ast)=f(\mathbf{x}^\ast).</script>
+    <p>而 $\|\mathbf{x}_t-\mathbf{x}^\ast\|=t\|\mathbf{y}-\mathbf{x}^\ast\|$，当 $t&lt;\varepsilon/\|\mathbf{y}-\mathbf{x}^\ast\|$ 时它小于 $\varepsilon$。于是 $\mathbf{x}^\ast$ 的 $\varepsilon$ 邻域内存在一点 $\mathbf{x}_t$，其函数值<strong>严格更小</strong>，与"局部极小"的定义矛盾。</p>
+    <p>故不存在这样的 $\mathbf{y}$，$\mathbf{x}^\ast$ 是全局极小。</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>证明只有四行，但它用的是凸性最本质的那个性质：<strong>两点之间，函数值不会高于弦</strong>。你能从 $\mathbf{x}^\ast$ 朝任何"更好的方向"走一小步，就立刻得到一个更好的近邻——所以局部最优扛不住这个反例。</p>
+
+<p>加强版：若 $f$ 严格凸，全局极小点<strong>唯一</strong>。因为若 $\mathbf{x}^\ast\ne\mathbf{y}^\ast$ 都是全局最小，取中点 $\mathbf{z}=(\mathbf{x}^\ast+\mathbf{y}^\ast)/2$，严格凸性给出 $f(\mathbf{z})&lt;\big(f(\mathbf{x}^\ast)+f(\mathbf{y}^\ast)\big)/2=f_{\min}$，矛盾。<em>这正是第 2 节"最小二乘解唯一"的严格根据</em>：$\|A\mathbf{x}-\mathbf{b}\|^2$ 的 Hessian 是 $2A^{\mathsf{T}}A\succeq0$，故凸；列满秩时正定，故严格凸。</p>
+
+<p>再看一遍这条链条：<strong>几何说"垂足唯一"，分析说"驻点唯一"，凸性说"任何局部最小都是全局最小"</strong>。三种语言，同一个事实。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>凸性在工程里意味着什么</div>
+  <p><strong>① 算法可以"停"。</strong>非凸问题上，梯度为零只说明你在某个驻点，可能是局部极小、可能是鞍点、也可能是局部极大。凸问题上，"梯度为零"就是终点，你可以放心地写 <code>if norm(g) &lt; tol: break</code>。</p>
+  <p><strong>② 结果可复现。</strong>凸问题的最优值与初值无关。换一个初始点、换一台机器、换一个求解器，答案一样。这在功能安全（ISO 26262）与标定复现性上是硬要求。</p>
+  <p><strong>③ 哪些操作保持凸性。</strong>非负加权和（所以加权最小二乘仍凸）、与仿射映射复合（所以线性约束不破坏凸性）、逐点取最大（所以 $\max_i f_i$ 凸）、加一个线性项。<strong>加 $\lambda\|\mathbf{x}\|^2$ 正则化也保持凸</strong>——这就是岭回归、也是 LM 的 $\lambda I$ 不会把问题搞坏的原因。</p>
+  <p><strong>④ 哪些操作破坏凸性。</strong>非线性等式约束（$h(\mathbf{x})=0$ 一般是曲面，不凸）、非凸不等式、参数在分母上（$f=1/\theta$）、两个凸函数相减。<em>相机标定的代价函数之所以非凸，就是因为外参旋转与内参耦合在一起，属于"参数在模型里"的类型。</em></p>
+</div>
+
+<h2 id="s9"><span class="num">9</span>梯度下降：一步一步下山</h2>
+
+<p>凸性告诉我们"终点在哪"，但没告诉我们"怎么走到"。最小二乘有公式，绝大多数凸问题没有；这时就要靠迭代。最朴素的迭代是<strong>梯度下降</strong>（gradient descent）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{x}_{k+1}=\mathbf{x}_k-\alpha\,\nabla f(\mathbf{x}_k),
+\qquad \alpha&gt;0.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>为什么是负梯度？一阶泰勒展开给 $f(\mathbf{x}+\boldsymbol{\delta})\approx f(\mathbf{x})+\nabla f(\mathbf{x})^{\mathsf{T}}\boldsymbol{\delta}$。在固定步长 $\|\boldsymbol{\delta}\|=\alpha\|\nabla f\|$ 的所有方向里，让 $\nabla f^{\mathsf{T}}\boldsymbol{\delta}$ 最小（也就是下降最多）的方向是 $\boldsymbol{\delta}=-\alpha\nabla f/\|\nabla f\|$。<strong>负梯度是"最陡下降方向"</strong>，这个结论只对很小的步长成立——步长大到一定程度，泰勒近似失效，"最陡"可能变成"最坑"。</p>
+
+<h3>步长：一个能算出来的数</h3>
+
+<p>考虑二次函数 $f(\mathbf{x})=\tfrac12\mathbf{x}^{\mathsf{T}}H\mathbf{x}$（$H$ 对称正定）。在特征向量方向上，梯度下降<strong>逐方向独立</strong>：若 $\mathbf{x}$ 在第 $i$ 个特征方向上的分量是 $\xi_i$，则</p>
+
+<script type="text/x-tex" data-display="1">\xi_i^{(k+1)}=\xi_i^{(k)}-\alpha\lambda_i\xi_i^{(k)}=(1-\alpha\lambda_i)\,\xi_i^{(k)}.</script>
+
+<p>所以第 $i$ 个方向每步乘一个因子 $|1-\alpha\lambda_i|$。要所有方向都收敛，就要所有因子都小于 1：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|1-\alpha\lambda_i|&lt;1\ \ \forall i
+\quad\iff\quad
+0&lt;\alpha&lt;\frac{2}{\lambda_{\max}}.</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>而<strong>收敛速度由最慢的那个方向决定</strong>，也就是 $\lambda_{\min}$ 对应的方向：$\max_i|1-\alpha\lambda_i|$。取最优步长 $\alpha^\ast=2/(\lambda_{\max}+\lambda_{\min})$ 时，最坏方向的收敛率是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\rho=\frac{\kappa-1}{\kappa+1},
+\qquad \kappa=\frac{\lambda_{\max}}{\lambda_{\min}}.</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>这个公式把条件数又请回来了（这是它在 u11 的第三次出场）。代入数字：$\kappa=16$ 时 $\rho=15/17=0.882$，误差要降到 $10^{-4}$ 需要 $\ln(10^{-4})/\ln(0.882)\approx73$ 步；$\kappa=100$ 时 $\rho=0.980$，需要约 $456$ 步；$\kappa=10^{6}$ 时，$\rho\approx0.999998$，需要<strong>几百万步</strong>。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-2.4,2.4], "y":[-1.45,1.45], "w":540, "h":400, "grid":1, "legend":0,
+  "xlabel":"x₁", "ylabel":"x₂", "title":"梯度下降的轨迹：在陡方向来回弹，在缓方向慢慢挪",
+  "series":[
+    {"param":["2*sqrt(0.15)*cos(t)","0.5*sqrt(0.15)*sin(t)",0,6.2832],"color":"muted","width":1.1},
+    {"param":["2*sqrt(0.5)*cos(t)","0.5*sqrt(0.5)*sin(t)",0,6.2832],"color":"muted","width":1.1},
+    {"param":["2*sqrt(1.2)*cos(t)","0.5*sqrt(1.2)*sin(t)",0,6.2832],"color":"muted","width":1.1},
+    {"param":["2*sqrt(2.2)*cos(t)","0.5*sqrt(2.2)*sin(t)",0,6.2832],"color":"muted","width":1.1},
+    {"param":["2*sqrt(3.6)*cos(t)","0.5*sqrt(3.6)*sin(t)",0,6.2832],"color":"muted","width":1.1},
+    {"seg":[[1.5,1.0],[1.35,-0.6]],"color":"crimson","width":1.6},
+    {"seg":[[1.35,-0.6],[1.215,0.36]],"color":"crimson","width":1.6},
+    {"seg":[[1.215,0.36],[1.0935,-0.216]],"color":"crimson","width":1.6},
+    {"seg":[[1.0935,-0.216],[0.9842,0.1296]],"color":"crimson","width":1.6},
+    {"seg":[[0.9842,0.1296],[0.8857,-0.0778]],"color":"crimson","width":1.6},
+    {"points":[[1.5,1.0],[1.35,-0.6],[1.215,0.36],[1.0935,-0.216],[0.9842,0.1296],[0.8857,-0.0778],[0.7972,0.0467]],"mark":"dot","color":"crimson","size":3.4},
+    {"points":[[0,0]],"mark":"x","color":"ink","size":4},
+    {"text":[2.32,1.33,"起点 (1.5, 1.0)"],"color":"crimson","size":11,"anchor":"end"},
+    {"text":[0.18,-0.5,"最优点 (0, 0)"],"color":"ink","size":10.5,"anchor":"start"},
+    {"text":[-2.2,1.15,"等高线 f = 常量"],"color":"muted","size":10.5,"anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">被优化的函数是 $f(x_1,x_2)=0.25x_1^2+4x_2^2$（等高线是五条椭圆，越靠里 $f$ 越小）。起点 $(1.5,1.0)$，步长 $\alpha=0.2$，走了六步。</p>
+    <p>它的 Hessian 是 $\operatorname{diag}(0.5,8)$，所以两个方向上的因子分别是</p>
+    <script type="text/x-tex" data-display="1">1-0.2\times0.5=0.9,
+    \qquad
+    1-0.2\times8=-0.6.</script>
+    <p>$x_1$ 方向每步只缩 $10\%$（<strong>慢慢挪</strong>），$x_2$ 方向每步缩 $60\%$ 但<strong>符号翻转</strong>（<strong>来回弹</strong>）。两条合起来，就是图上那条之字形。<em>之字形不是算法的毛病，是曲率不均匀的必然结果。</em></p>
+    <p>数值上：$f$ 从 $4.5625$ 依次降到 $1.8956$、$0.8875$、$0.4856$、$0.3093$、$0.2203$、$0.1676$。而步长上限是 $2/\lambda_{\max}=2/8=0.25$——把 $\alpha$ 提到 $0.26$，$x_2$ 的因子变成 $-1.08$，函数值会指数<strong>发散</strong>。</p>
+  </div>
+</div>
+
+<h3>怎么选步长，以及为什么需要更好的方法</h3>
+
+<p>实践中有四类做法：</p>
+
+<ul>
+  <li><strong>固定步长</strong>：能算 $\lambda_{\max}$ 时用它给出上界，取 $\alpha=1/\lambda_{\max}$（保守一半）。深度学习里常见 $10^{-3}$ 这种拍出来的数，因为 $\lambda_{\max}$ 估不出来。</li>
+  <li><strong>回溯线搜索</strong>（Armijo）：先试一整步，如果下降不够（$f(\mathbf{x}-\alpha\nabla f)&gt;f(\mathbf{x})-c\alpha\|\nabla f\|^2$），就把 $\alpha$ 砍半重试。它保证每步都真的下降，代价是每步要多次计算 $f$。</li>
+  <li><strong>动量</strong>：把上一步的方向带过来，$\mathbf{v}_{k+1}=\beta\mathbf{v}_k-\alpha\nabla f$，沿"一贯的方向"加速，抵消之字形。这是 Adam、Nesterov 的祖先。</li>
+  <li><strong>二阶信息</strong>：直接用 $\mathbf{H}^{-1}\nabla f$，一步到底（牛顿法）。代价是算 Hessian 与解线性方程组——对 $n$ 很大的问题不现实，于是有拟牛顿（BFGS）与 LM。</li>
+</ul>
+
+<p>注意牛顿法为什么能"一步到底"：对二次函数，$\mathbf{x}^\ast=\mathbf{x}_0-H^{-1}\nabla f(\mathbf{x}_0)$ 精确成立，与条件数无关。所以<strong>梯度下降慢的根源不是"梯度不好用"，而是"它不知道曲率"</strong>。条件数 $\kappa$ 在梯度下降里决定步数，在牛顿法里根本不出现——这就是为什么工程优化器几乎都是拟牛顿或 LM。</p>
+
+<p>但这不意味着梯度下降没用。它的每一轮只需要一次梯度（复杂度 $O(n)$ 或 $O(mn)$），内存占用极小，对百万维的问题（神经网络、图像重建）是唯一可行的选择。而且它有个好性质：<strong>只要步长合适，凸函数的梯度下降一定收敛到全局最优</strong>——第 8 节的定理保证了终点，式 (17) 保证了会到。</p>
+
+<h2 id="s10"><span class="num">10</span>带约束：拉格朗日乘子与 KKT</h2>
+
+<p>最后一块拼图。前面所有问题都是"在所有 $\mathbf{x}$ 里找最好的"，但工程问题几乎总带着"不许越界"：标定系数必须满足某种归一化、控制量有上下限、跟车距离不能小于安全距离、电池功率不能超过额定。约束把"整个空间"剪成一个可行域，最优解往往被压在边界上。</p>
+
+<h3>一个等式约束：梯度必须平行</h3>
+
+<p>先看最简单的情形：</p>
+
+<script type="text/x-tex" data-display="1">\min_{\mathbf{x}}\ f(\mathbf{x})
+\quad\text{s.t.}\quad h(\mathbf{x})=0.</script>
+
+<p>几何论证只有三句话。设 $\mathbf{x}^\ast$ 在约束曲面上。任何<strong>沿曲面的切方向</strong> $\boldsymbol{\delta}$ 都满足 $\nabla h(\mathbf{x}^\ast)^{\mathsf{T}}\boldsymbol{\delta}=0$（因为沿曲面走，$h$ 不变）。如果 $\nabla f(\mathbf{x}^\ast)$ 在这个切方向上有非零分量，那沿 $-\boldsymbol{\delta}$ 走一小步，$f$ 会下降而约束仍然满足——$\mathbf{x}^\ast$ 就不是最优。所以</p>
+
+<script type="text/x-tex" data-display="1">\nabla f(\mathbf{x}^\ast)^{\mathsf{T}}\boldsymbol{\delta}=0
+\quad\text{对一切满足}\quad \nabla h(\mathbf{x}^\ast)^{\mathsf{T}}\boldsymbol{\delta}=0\ \text{的}\ \boldsymbol{\delta}.</script>
+
+<p>也就是说 $\nabla f(\mathbf{x}^\ast)$ 与整个切空间正交，因而落在切空间的正交补里；而一维约束的正交补正是 $\nabla h$ 张成的那条线。于是存在数 $\lambda$ 使</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\nabla f(\mathbf{x}^\ast)=\lambda\,\nabla h(\mathbf{x}^\ast),
+\qquad\text{且}\quad h(\mathbf{x}^\ast)=0.</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>这两个式子可以合成一个函数的驻点条件。定义<strong>拉格朗日函数</strong>（Lagrangian）</p>
+
+<script type="text/x-tex" data-display="1">\mathcal{L}(\mathbf{x},\lambda)=f(\mathbf{x})-\lambda\,h(\mathbf{x}),</script>
+
+<p>则 $\nabla_{\mathbf{x}}\mathcal{L}=\nabla f-\lambda\nabla h=\mathbf{0}$ 给出 (19)，而 $\partial\mathcal{L}/\partial\lambda=-h=0$ 给出可行性。<strong>一个无约束的驻点问题，同时编码了"最优"和"可行"。</strong></p>
+
+<h3>算一个：椭圆与直线的切点</h3>
+
+<p>求 $\min\ f(x,y)=x^2+2y^2$ 在约束 $x+y=3$ 下的最小值。这里 $h=x+y-3$，$\nabla h=(1,1)$。方程 (19) 给出</p>
+
+<script type="text/x-tex" data-display="1">\begin{pmatrix}2x\\ 4y\end{pmatrix}=\lambda\begin{pmatrix}1\\ 1\end{pmatrix}
+\quad\Longrightarrow\quad
+2x=\lambda,\ \ 4y=\lambda
+\quad\Longrightarrow\quad
+x=2y.</script>
+
+<p>代进约束：$2y+y=3$，故 $y=1$、$x=2$、$\lambda=4$，最优值 $f=4+2=6$。检验：$\nabla f=(4,4)$、$\nabla h=(1,1)$，确实平行，比例系数 $4$。</p>
+
+<p>这个解符合几何直觉：椭圆 $x^2+2y^2=c$ 是一族同心的椭圆（长轴沿 $x$，因为 $x$ 方向的系数小），让它膨胀到刚碰到直线 $x+y=3$ 为止——<strong>相切点就是最优解</strong>，而在切点处椭圆的法向 $(\nabla f)$ 与直线的法向 $(\nabla h)$ 当然共线。</p>
+
+<p>更有意思的是 $\lambda$ 的意义。把约束右端从 $3$ 改成 $3.1$，重新解一遍：$x=2.0667$、$y=1.0333$、$f=6.4067$。最优值增加了 $0.4067$，而 $\lambda\times0.1=0.4$。所以</p>
+
+<script type="text/x-tex" data-display="1">\lambda\approx\frac{d\,f^\ast}{d\,b}.</script>
+
+<p>这里 $b$ 是约束 $h(\mathbf{x})=b$ 的右端。这就是<strong>影子价格</strong>（shadow price）。$\lambda$ 不是抽象符号，它回答一个非常工程的问题：<em>如果我把这个约束放松一点点，目标能改善多少？</em>放松的收益小于代价时，就别放松。</p>
+
+<h3>不等式约束：KKT 条件</h3>
+
+<p>现在把约束换成不等式（或者两种都有）：$\min f$ 满足 $g_i(\mathbf{x})\le0$ 与 $h_j(\mathbf{x})=0$。此时最优解可能落在内部（约束不起作用）也可能压在边界上。KKT 条件把这两种情况统一写出来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\begin{aligned}
+&\nabla f(\mathbf{x})+\sum_i\mu_i\nabla g_i(\mathbf{x})+\sum_j\lambda_j\nabla h_j(\mathbf{x})=\mathbf{0}
+&&\text{（驻点）}\\
+&g_i(\mathbf{x})\le0,\qquad h_j(\mathbf{x})=0 &&\text{（可行）}\\
+&\mu_i\ge0 &&\text{（乘子非负）}\\
+&\mu_i\,g_i(\mathbf{x})=0 &&\text{（互补松弛）}
+\end{aligned}</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>四条各有直觉，值得逐条读：</p>
+
+<ul>
+  <li><strong>驻点：</strong>梯度不再是零，而是"目标梯度 + 各约束法向的加权和 = 零"。想象一个小球停在斜面上：重力想让它往下滑，斜面的支撑力抵消了它，于是它静止。<strong>约束越紧，支撑力越大</strong>，这个支撑力就是 $\mu_i$。</li>
+  <li><strong>乘子非负：</strong>$\mu_i\ge0$ 说的是"支撑力只能往外推，不能往里拉"。因为 $g_i\le0$ 的方向是"允许区域"，约束只能阻止你往不可行的地方走。</li>
+  <li><strong>互补松弛：</strong>$\mu_ig_i=0$ 是整组条件里最漂亮的一条。它说：<strong>一个约束要么不起作用（$g_i&lt;0$，此时 $\mu_i=0$，没有支撑力），要么起作用（$g_i=0$，此时 $\mu_i$ 可以为正）。</strong>两者不能同时非零。所以"哪些约束真的卡住了你"是解的一部分，不是事先知道的。</li>
+  <li><strong>乘子的经济含义：</strong>$\mu_i=-\partial f^\ast/\partial b_i$，约束右端放宽一个单位，目标能降多少。规划里用它做优先级排序，非常直接。</li>
+</ul>
+
+<p>最后是一个关键的适用条件：<strong>对凸问题（$f$ 与所有 $g_i$ 凸、$h_j$ 仿射）且满足约束资格（Slater 条件），KKT 是充要的</strong>——满足 KKT 的点就是全局最优；不满足就绝不是。对非凸问题，KKT 只是必要条件，解出来可能是局部最优、也可能是鞍点。<em>又是凸性在做"局部升级为全局"的那件事。</em></p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一个带约束的跟车问题</div>
+  <p>纵向规划里常见这样一个子问题：在 $0$–$5\ \text{s}$ 的离散时间上决定加速度序列 $a_0,\dots,a_{N-1}$，让乘坐舒适（加加速度小）、又满足"与前车距离不小于 $d_{\min}$"和"末速度等于前车速度"。写成数学模型：</p>
+  <script type="text/x-tex" data-display="1">\min_{\{a_k\}}\ \sum_{k=1}^{N}\Big(\frac{a_k-a_{k-1}}{\Delta t}\Big)^2
+  \quad\text{s.t.}\quad s_k\ge d_{\min},\ \ v_N=v_{\text{lead}},\ \ a_{\min}\le a_k\le a_{\max}.</script>
+  <p>这是二次目标 + 线性约束，凸的。KKT 条件里的 $\mu$ 就是"安全距离约束的影子价格"：$\mu$ 大，说明这个约束正卡着你，多给 1 m 余量能显著降低 jerk；$\mu=0$，说明前车还远，约束根本没起作用，规划器可以只关心舒适性。</p>
+  <p>实际实现里，工程师不会真的手写 KKT 求解器，而是把它丢给二次规划（QP）求解器。<strong>但知道 $\mu$ 的含义，你才看得懂求解器输出的对偶变量，才能判断"这个规划结果为什么这么紧"。</strong></p>
+</div>
+
+<h2 id="s11"><span class="num">11</span>工程现场：车上的四个最小二乘</h2>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>四个标定/辨识问题，一套数学</div>
+
+  <p><strong>① 压力传感器标定：$y=kx+b$。</strong>某压力传感器输出 $0$–$5\ \text{V}$，量程 $0$–$16\ \text{bar}$。在 $0.5$–$4\ \text{V}$ 之间取 $8$ 个点，用标准压力源加载，读数如下：</p>
+
+  <table>
+    <thead><tr><th class="num">电压 $x$ (V)</th><th class="num">实测 $y$ (bar)</th><th class="num">拟合值</th><th class="num">残差</th></tr></thead>
+    <tbody>
+      <tr><td class="num">0.5</td><td class="num">2.498</td><td class="num">2.183</td><td class="num">+0.315</td></tr>
+      <tr><td class="num">1.0</td><td class="num">3.634</td><td class="num">3.738</td><td class="num">−0.104</td></tr>
+      <tr><td class="num">1.5</td><td class="num">5.147</td><td class="num">5.292</td><td class="num">−0.145</td></tr>
+      <tr><td class="num">2.0</td><td class="num">6.758</td><td class="num">6.847</td><td class="num">−0.089</td></tr>
+      <tr><td class="num">2.5</td><td class="num">8.300</td><td class="num">8.401</td><td class="num">−0.102</td></tr>
+      <tr><td class="num">3.0</td><td class="num">9.842</td><td class="num">9.956</td><td class="num">−0.114</td></tr>
+      <tr><td class="num">3.5</td><td class="num">11.541</td><td class="num">11.510</td><td class="num">+0.031</td></tr>
+      <tr><td class="num">4.0</td><td class="num">13.272</td><td class="num">13.065</td><td class="num">+0.207</td></tr>
+    </tbody>
+  </table>
+
+  <p>最小二乘给出 $k=3.1091\ \text{bar/V}$、$b=0.6287\ \text{bar}$，残差平方和 $0.2065$，$R^2=0.99797$，最大绝对残差 $0.315\ \text{bar}$。残差标准差的估计是 $\hat\sigma=\sqrt{0.2065/(8-2)}=0.186\ \text{bar}$（除以 $n-2$ 而不是 $n$，因为用掉了两个自由度；u10 讲过这件事）。</p>
+
+  <p>那个 $b=0.63\ \text{bar}$ 有物理意义吗？有——它是传感器零点偏置，可以写进 ECU 的标定表。但注意两件事：<strong>一是残差两端偏正、中间偏负（U 形），说明传感器有轻微非线性</strong>，线性模型丢失了这个信息；<strong>二是外推到 $5\ \text{V}$ 会给出 $16.17\ \text{bar}$，而标定点只到 $4\ \text{V}$</strong>。外推 $1\ \text{V}$（约标定跨度的 $30\%$）是危险的：线性关系在最边缘往往最先破。工程上要么把标定点铺到满量程，要么用分段线性/二次拟合。</p>
+
+  <p><strong>② 车辆参数辨识：把 $m$、$C_dA$、$f_r$ 塞进一个最小二乘。</strong>纵向动力学方程是</p>
+  <script type="text/x-tex" data-display="1">m\,a=F_{\text{drive}}-\tfrac12\rho C_dA\,v^2-f_r\,m g.</script>
+  <p>除一下质量，把它整理成对三个参数的<strong>线性</strong>形式：</p>
+  <script type="text/x-tex" data-display="1">a=\theta_1 F_{\text{drive}}-\theta_2\,v^2-\theta_3,
+  \qquad \theta_1=\frac1m,\ \ \theta_2=\frac{\rho C_dA}{2m},\ \ \theta_3=f_r g.</script>
+  <p>一次路试采 $200$ 组 $(F,v,a)$（$10\ \text{Hz}$，$20\ \text{s}$），最小二乘拟合得 $\theta_1=6.60\times10^{-4}$、$\theta_2=4.10\times10^{-4}$、$\theta_3=0.104$。反算：$m=1515\ \text{kg}$、$C_dA=1.04\ \text{m}^2$、$f_r=0.0106$。三个平时要靠台架和风洞才能拿到的数，一段平直路面的数据就给出了。</p>
+  <p>但这里有一个必须说清楚的陷阱：<strong>稳态行驶时 $F_{\text{drive}}$ 几乎完全由 $v^2$ 决定</strong>（踩多少油门就是为了克服多少阻力），所以设计矩阵的两列 $[\,F,\ -v^2\,]$ 高度相关。<strong>预测很准，但参数各自很不准</strong>——$\theta_1$ 与 $\theta_2$ 可以往相反方向调整而几乎不改变预测值。这叫<strong>可辨识性</strong>（identifiability）问题，数学上就是 $\kappa(A)$ 大、参数强相关。要拆开它们，必须<strong>设计激励</strong>：加入加速/滑行/不同挡位的工况，让 $F$ 与 $v^2$ 解耦。</p>
+
+  <p><strong>③ 车道线拟合：三次多项式与它的条件数。</strong>车道线在车辆坐标里用 $y=c_0+c_1x+c_2x^2+c_3x^3$ 描述，$x$ 是前向距离，取 $0$–$60\ \text{m}$，每帧有 $40$–$80$ 个边缘点。$20\ \text{Hz}$ 下每秒要解 $20$ 次这个 $4$ 未知数的超定方程——计算量微不足道，但条件数很吓人：</p>
+  <script type="text/x-tex" data-display="1">x\in[0,60]:\ \kappa\approx3.2\times10^{5};
+  \qquad
+  x\ \text{归一化到}\ [-1,1]:\ \kappa\approx7.9.</script>
+  <p>相差四个数量级，只因为把自变量做了仿射变换 $x_n=2x/60-1$。这就是第 4 节那条建议的直接兑现：<strong>先归一化，再拟合</strong>。归一化后 $c_2$ 与曲率半径的关系也要跟着换算，这是实践中最容易出错的地方（系数是"归一化坐标下的系数"，不是原始坐标的）。</p>
+  <p>还有一层：每帧独立拟合会让系数<strong>逐帧抖动</strong>（噪声被放大，尤其在点稀少或远处点缺失时）。工程上的做法是加时间正则——把上一帧的解当作先验，或者用递归最小二乘/卡尔曼滤波。这就是 u19 的内容，但它的数学内核仍然是本节的正规方程。</p>
+
+  <p><strong>④ 病态标定矩阵：两个点定一条直线，为什么是灾难。</strong>某温度传感器要做线性标定，工程师图省事，只采了两个温度点：$25.0\ ^\circ\text{C}$ 与 $25.2\ ^\circ\text{C}$。设计矩阵是</p>
+  <script type="text/x-tex" data-display="1">A=\begin{pmatrix}25.0 & 1\\ 25.2 & 1\end{pmatrix},
+  \qquad \kappa_2(A)\approx6.3\times10^{3}.</script>
+  <p>它<strong>形状上"恰好定"（两个方程、两个未知数），几何上却几乎是奇异的</strong>——两行只差 $0.2$，方向几乎相同。若两个读数分别是 $50.0$ 与 $51.0$，解出斜率 $5$、截距 $-75$。一个 $25\ ^\circ\text{C}$ 时输出应为 $50$ 的传感器，被标成了"$0\ ^\circ\text{C}$ 时输出 $-75$"。再让每个读数偏 $0.01$（$0.02\%$），解变成斜率 $4.9$、截距 $-72.49$——<strong>截距变了 $3.3\%$</strong>。</p>
+  <p>这里没有算法错误，QR 也一样救不了：问题本身把误差放大了几百倍。唯一的解法是<strong>换采样点</strong>——把温度铺开（比如 $0$、$25$、$50$、$75$、$100\ ^\circ\text{C}$），让设计矩阵的两列真正"张成"一个二维空间。<em>"多点标定"的"多"不是数量多，是跨度大。</em></p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>LAB：用 numpy 做一次标定</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 拟合 $y=2.5x+1$，并与正规方程对账</div>
+  <p>目标四件事：① 用 <code>lstsq</code> 拟合带噪声的数据，报告参数、残差、$R^2$；② 用正规方程手算一遍，比较两者；③ 加一个离群点，看最小二乘被拉偏多少；④ 顺便看条件数。</p>
+  <p>数据用 $n=40$ 个点，$x$ 均匀铺在 $[0,10]$，真值 $k=2.5$、$b=1$，噪声 $\sigma=0.6$，随机种子固定为 $11$（这样你跑出来的数字与下面完全一致）。</p>
+
+<pre><code>import numpy as np
+
+rng = np.random.default_rng(11)
+n = 40
+x = np.linspace(0.0, 10.0, n)
+y = 2.5 * x + 1.0 + rng.normal(0.0, 0.6, n)
+
+A = np.column_stack([x, np.ones_like(x)])
+print("cond(A) = %.3f   cond(A^T A) = %.3f"
+      % (np.linalg.cond(A), np.linalg.cond(A.T @ A)))
+
+# ---- 1) lstsq（底层是 SVD）
+p, *_ = np.linalg.lstsq(A, y, rcond=None)
+r = y - A @ p
+rss = r @ r
+tss = ((y - y.mean()) ** 2).sum()
+print("lstsq : k = %.4f  b = %.4f" % (p[0], p[1]))
+print("RSS = %.4f  sigma = %.4f  R2 = %.6f  max|r| = %.4f"
+      % (rss, np.sqrt(rss / (n - 2)), 1 - rss / tss, np.abs(r).max()))
+
+# ---- 2) 正规方程手算
+N = A.T @ A
+rhs = A.T @ y
+pn = np.linalg.solve(N, rhs)
+print("normal: k = %.4f  b = %.4f" % (pn[0], pn[1]))
+print("diff  : %.2e  %.2e" % (abs(pn[0] - p[0]), abs(pn[1] - p[1])))
+
+# ---- 3) 加一个离群点
+y2 = y.copy()
+y2[-1] += 12.0
+p2, *_ = np.linalg.lstsq(A, y2, rcond=None)
+print("outlier: k = %.4f  b = %.4f  (shift %+.4f, %+.4f)"
+      % (p2[0], p2[1], p2[0] - p[0], p2[1] - p[1]))
+print("pred at x=10: %.3f -> %.3f" % (p[0] * 10 + p[1], p2[0] * 10 + p2[1]))
+</code></pre>
+
+  <p><strong>预期输出</strong>（末位可能因 BLAS 实现略有差异）：</p>
+
+<pre><code>cond(A) = 11.658   cond(A^T A) = 135.916
+lstsq : k = 2.4697  b = 1.1026
+RSS = 9.9942  sigma = 0.5128  R2 = 0.995346  max|r| = 1.1410
+normal: k = 2.4697  b = 1.1026
+diff  : 3.11e-15  8.22e-15
+outlier: k = 2.6409  b = 0.5465  (shift +0.1712, -0.5561)
+pred at x=10: 25.799 -> 26.955
+</code></pre>
+
+  <p><strong>怎么读这六行：</strong></p>
+
+  <ul style="margin:.3rem 0">
+    <li><strong>参数：</strong>$\hat k=2.4697$、$\hat b=1.1026$，真值是 $2.5$ 与 $1$。误差 $-1.2\%$ 与 $+10\%$。截距的相对误差大是正常的：截距是"$x=0$ 处的值"，而 $x$ 的均值是 $5$——它要外推五个单位才能取到，方差里因此多出一个 $\bar x^2$ 项。这也是为什么 $\hat b$ 的标准差比 $\hat k$ 大得多：协方差矩阵 (6) 的对角元就写着这件事。</li>
+    <li><strong>残差：</strong>$RSS=9.9942$，$\hat\sigma=0.5128$，真噪声 $\sigma=0.6$。$\hat\sigma$ 偏小 $15\%$ 是抽样波动（$40$ 个样本时 $\hat\sigma$ 自己的相对标准差约 $1/\sqrt{2(n-2)}\approx11\%$，所以这个偏差在 $1.5$ 个标准差内，正常）。最大残差 $1.141$ 约等于 $2.2\hat\sigma$，没有明显的离群点。</li>
+    <li><strong>$R^2=0.9953$：</strong>总平方和 $TSS=\sum(y_i-\bar y)^2$ 里，$99.53\%$ 被这条直线解释了。剩下的 $0.47\%$ 就是噪声。</li>
+    <li><strong>条件数：</strong>$\kappa(A)=11.658$，而 $\kappa(A^{\mathsf{T}}A)=135.916=11.658^2$ ✓。平方关系被这一行直接验证了。这里 $\kappa$ 很小，所以两者算出的解<strong>在 $10^{-15}$ 量级上一致</strong>——这正是第 4 节的点：<em>正规方程不是永远错，它是在 $\kappa$ 大时才错</em>。</li>
+    <li><strong>离群点：</strong>把最后一个点（原本 $25.51$）抬高到 $37.51$，斜率从 $2.4697$ 变成 $2.6409$（$+6.9\%$），截距从 $1.1026$ 掉到 $0.5465$（$-50\%$）。$x=10$ 处的预测值从 $25.80$ 变成 $26.96$，偏了 $1.16$——<strong>一个点，把整条线抬了一大截</strong>。而 $R^2$ 只会从 $0.9953$ 降到 $0.9483$，看起来"还行"。</li>
+  </ul>
+
+  <p><strong>自己动手改四个地方：</strong></p>
+  <ol style="margin:.3rem 0">
+    <li>把 $x$ 的取值范围从 $[0,10]$ 改成 $[100,110]$（同样 $40$ 个点、同样噪声）。看 $\kappa(A)$ 从 $11.7$ 涨到多少、截距的误差涨到多少。这就是"截距不可信"的定量版本；再把 $x$ 中心化，看 $\kappa$ 掉回 $1$ 附近。</li>
+    <li>把离群点从 $+12$ 改成 $+3$、$+30$，画出（或打印）斜率偏移量与离群幅度的关系。你会发现它<strong>不是线性的</strong>：离群点一边抬高斜率、一边压低截距，两者在 $x=10$ 处的贡献部分抵消——所以你看到参数各偏了 $7\%$ 与 $50\%$，而预测只偏了 $1.16$。这也说明了为什么"检查参数"比"检查残差"更容易发现离群点。</li>
+    <li>把损失换成 L1（迭代重加权：先算残差，权重取 $1/\max(|r_i|,10^{-6})$，重算，迭代 $20$ 次）。看离群点还在不在、斜率回到多少。这是第 5 节"理由四"的实证。</li>
+    <li>用 <code>np.linalg.cond</code> 扫描多项式阶数 $d=1,\dots,13$，把 $\kappa(V)$ 与 $\kappa(V^{\mathsf{T}}V)$ 画在对数坐标上，验证 $d$ 每加 $1$，$\kappa$ 涨一到两个数量级，而 $\kappa^2$ 更快撞上 $10^{16}$ 的天花板。</li>
+  </ol>
+</div>
+
+<h2 id="s13"><span class="num">13</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 用直线 $y=c_0+c_1x$ 拟合三个点 $(0,1)$、$(1,1)$、$(2,3)$。写出 $A$ 与 $\mathbf{b}$，算 $A^{\mathsf{T}}A$、$A^{\mathsf{T}}\mathbf{b}$，解出 $c_0,c_1$，再算出三个残差并验证 $A^{\mathsf{T}}\mathbf{r}=\mathbf{0}$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>每个点给一行方程 $c_0+c_1x_i=y_i$：</p>
+      <script type="text/x-tex" data-display="1">A=\begin{pmatrix}1&0\\ 1&1\\ 1&2\end{pmatrix},
+      \qquad \mathbf{b}=\begin{pmatrix}1\\ 1\\ 3\end{pmatrix}.</script>
+      <p>直接乘：</p>
+      <script type="text/x-tex" data-display="1">A^{\mathsf{T}}A=\begin{pmatrix}3&3\\ 3&5\end{pmatrix},
+      \qquad A^{\mathsf{T}}\mathbf{b}=\begin{pmatrix}5\\ 7\end{pmatrix}.</script>
+      <p>解 $\begin{pmatrix}3&3\\ 3&5\end{pmatrix}\begin{pmatrix}c_0\\ c_1\end{pmatrix}=\begin{pmatrix}5\\ 7\end{pmatrix}$：第一式给 $c_0+c_1=5/3$，第二式给 $3c_0+5c_1=7$。相减得 $2c_1=2$，故 $c_1=1$、$c_0=2/3$。</p>
+      <p>拟合值 $2/3,\ 5/3,\ 8/3$；残差</p>
+      <script type="text/x-tex" data-display="1">\mathbf{r}=\Big(\tfrac13,\ -\tfrac23,\ \tfrac13\Big),
+      \qquad \|\mathbf{r}\|^2=\tfrac19+\tfrac49+\tfrac19=\tfrac23,\quad \|\mathbf{r}\|=0.8165.</script>
+      <p>验证正交性：$A^{\mathsf{T}}\mathbf{r}$ 的两个分量分别是 $\sum r_i=\tfrac13-\tfrac23+\tfrac13=0$ 与 $\sum x_ir_i=0-\tfrac23+\tfrac23=0$ ✓。所以残差垂直于列空间，解正确。</p>
+      <p>顺便读一下残差的形状：中间的点偏负、两端偏正——又是一条"U 形"，说明这三个点其实微微向上弯，直线只是折中。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 用<strong>过原点</strong>的模型 $y=kx$ 拟合 $(1,2)$、$(2,3)$、$(3,4)$。写出这个问题的正规方程（它只有 $1\times1$），解出 $k$，算残差范数。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>设计矩阵只有一列：$A=(1,2,3)^{\mathsf{T}}$，$\mathbf{b}=(2,3,4)^{\mathsf{T}}$。正规方程是一个标量方程：</p>
+      <script type="text/x-tex" data-display="1">A^{\mathsf{T}}A\,k=A^{\mathsf{T}}\mathbf{b}
+      \quad\Longrightarrow\quad
+      \Big(\sum x_i^2\Big)k=\sum x_iy_i.</script>
+      <p>$\sum x_i^2=1+4+9=14$，$\sum x_iy_i=2+6+12=20$，所以 $k=20/14=10/7\approx1.4286$。</p>
+      <p>残差：$2-\tfrac{10}{7}=\tfrac47$、$3-\tfrac{20}{7}=\tfrac17$、$4-\tfrac{30}{7}=-\tfrac27$。检查 $\sum x_ir_i=\tfrac47+\tfrac27-\tfrac67=0$ ✓（这正是唯一的正规方程）。</p>
+      <p>$\|\mathbf{r}\|^2=\tfrac{16+1+4}{49}=\tfrac{21}{49}=\tfrac37\approx0.4286$，$\|\mathbf{r}\|=0.6547$。</p>
+      <p>对比：补上截距后，$y=1+x$ 正好穿过这三个点，$\|\mathbf{r}\|=0$。所以"砍掉一个参数"是有代价的——代价就是这 $0.6547$。<em>这就是"自由度"在几何上的意义：每加一个参数，你能把残差压得更小，但也更容易拟合噪声。</em></p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 对第 1 题的三个点做<strong>加权</strong>最小二乘，权重 $w=(1,2,1)$（中间的观测可信一倍）。求新的 $c_0,c_1$，并比较：在加权目标下、在无权目标下，两个解各自的价值是多少？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>加权正规方程是 $A^{\mathsf{T}}WA\,\mathbf{c}=A^{\mathsf{T}}W\mathbf{b}$。逐个算（$W=\operatorname{diag}(1,2,1)$，等价于把第二行乘 $2$）：</p>
+      <script type="text/x-tex" data-display="1">A^{\mathsf{T}}WA=\begin{pmatrix}1+2+1&0+2+2\\ 0+2+2&0+2+4\end{pmatrix}
+      =\begin{pmatrix}4&4\\ 4&6\end{pmatrix},
+      \qquad
+      A^{\mathsf{T}}W\mathbf{b}=\begin{pmatrix}6\\ 8\end{pmatrix}.</script>
+      <p>解 $4c_0+4c_1=6$、$4c_0+6c_1=8$：相减得 $2c_1=2$，故 $c_1=1$、$c_0=1/2$。加权解是 $y=\tfrac12+x$。</p>
+      <p>现在做交换检验。加权解 $(1/2,1)$ 的残差是 $\tfrac12,-\tfrac12,\tfrac12$，其<strong>加权</strong>平方和 $=\tfrac14+2\cdot\tfrac14+\tfrac14=1.0$；而第 1 题的解 $(2/3,1)$ 的加权平方和 $=\tfrac19+2\cdot\tfrac49+\tfrac19=\tfrac{10}{9}=1.111$。加权解赢。</p>
+      <p>反过来，无权目标下：第 1 题的解残差平方和 $=2/3=0.667$；加权解 $=\tfrac14+\tfrac14+\tfrac14=0.75$。无权解赢。</p>
+      <p><strong>两个解各自只在自己那套内积下最优</strong>，交叉评价时都输。这不是矛盾，这正是第 3 节"内积变了，答案就变了"的具体例子。工程含义：<em>权重不是"调参技巧"，它是对"哪个观测更可信"的声明；声明错了，答案就错了</em>。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 对 $f(x,y)=x^2+4y^2$，从 $(1,1)$ 出发用梯度下降，步长 $\alpha=0.1$。（1）走一步，算新的点与 $f$ 的值；（2）写出 $f$ 每一步的闭式表达式，求要走几步才能让 $f&lt;10^{-3}$；（3）步长的上限是多少？最优步长与对应的收敛率？
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>$\nabla f=(2x,\,8y)$，在 $(1,1)$ 处是 $(2,8)$。更新：</p>
+      <script type="text/x-tex" data-display="1">(x,y)\leftarrow(1,1)-0.1\cdot(2,8)=(0.8,\,0.2),
+      \qquad f=0.64+4\times0.04=0.8.</script>
+      <p>一步之内从 $5$ 降到 $0.8$，看起来很猛——但这只因为初始点正好在"陡"的方向上。</p>
+      <p><strong>（2）</strong>两个方向独立：$x_{k}=0.8^{k}\cdot1$（因子 $1-\alpha\lambda_x=1-0.1\times2=0.8$），$y_k=0.6^{k}\cdot1$（因子 $1-0.1\times8=0.6$）。于是</p>
+      <script type="text/x-tex" data-display="1">f_k=0.64^{k}+4\cdot0.36^{k}.</script>
+      <p>主导项是 $0.64^k$。要求 $0.64^k&lt;10^{-3}$：$k&gt;\ln(10^{-3})/\ln(0.64)=(-6.9078)/(-0.4463)=15.5$，故 $k=16$。此时 $0.64^{16}=7.9\times10^{-4}$，$4\cdot0.36^{16}$ 小到可以忽略，$f_{16}\approx7.9\times10^{-4}$ ✓。（$k=15$ 时 $f\approx1.24\times10^{-3}$，还差一点。）</p>
+      <p><strong>（3）</strong>Hessian 是 $\operatorname{diag}(2,8)$，$\lambda_{\max}=8$，所以 $\alpha&lt;2/8=0.25$。取 $\alpha=0.26$ 时 $y$ 方向的因子是 $1-0.26\times8=-1.08$，$|{-1.08}|&gt;1$，$y$ 分量每步放大 $8\%$，几步后发散。</p>
+      <p>最优步长 $\alpha^\ast=2/(\lambda_{\max}+\lambda_{\min})=2/10=0.2$，收敛率 $\rho=(\kappa-1)/(\kappa+1)=(4-1)/(4+1)=0.6$。用 $0.6$ 代替 $0.8$/$0.64$，到 $10^{-3}$ 只需 $k&gt;\ln(10^{-3})/\ln(0.6)=13.5$，即 $14$ 步——<strong>步长选得好，能省两三步</strong>；而 $\kappa$ 大时这个差距会变成几百倍。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 判断下列函数的凸性（$x,y$ 取遍 $\mathbb{R}$，注明定义域）：（i）$x^4$；（ii）$x^3$；（iii）$|x|$；（iv）$\ln x$；（v）$x^2-4xy+5y^2$；（vi）$xy$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（i）</strong>$f''=12x^2\ge0$，<strong>凸</strong>（严格凸，因为只在 $x=0$ 处为零）。</p>
+      <p><strong>（ii）</strong>$f''=6x$，在 $x&lt;0$ 时为负，<strong>非凸</strong>。直接给反例最干脆：取 $x=-2$、$y=0$、$t=1/2$，则 $tx+(1-t)y=-1$，</p>
+      <script type="text/x-tex" data-display="1">f(-1)=-1,
+      \qquad
+      \tfrac12 f(-2)+\tfrac12 f(0)=\tfrac12(-8)+0=-4,</script>
+      <p>而 $-1\le-4$ 不成立，凸性定义被违反。（失败的原因是左半支向下弯：$x^3$ 在 $x&lt;0$ 时二阶导为负，图像在弦的上方。）</p>
+      <p><strong>（iii）</strong>$|x|$ 是<strong>凸</strong>的（三角不等式就是它的凸性），但在 $x=0$ 处不可微。<em>凸不需要光滑</em>——这是它与"二阶条件"的分界线：二阶条件只在二阶可微时可用。</p>
+      <p><strong>（iv）</strong>$\ln x$ 在 $x&gt;0$ 上 $f''=-1/x^2&lt;0$，是<strong>凹</strong>的（不是凸）。它的负号 $-\ln x$ 才是凸的——这就是逻辑回归、最大熵里到处出现 $-\ln$ 的原因。</p>
+      <p><strong>（v）</strong>Hessian $\begin{pmatrix}2&-4\\-4&10\end{pmatrix}$：迹 $12&gt;0$、行列式 $20-16=4&gt;0$，两个特征值都正，<strong>正定 → 严格凸</strong>。顺带可以配方：$x^2-4xy+5y^2=(x-2y)^2+y^2$，是两个平方之和，凸性一目了然。</p>
+      <p><strong>（vi）</strong>Hessian $\begin{pmatrix}0&1\\1&0\end{pmatrix}$，特征值 $\pm1$，不定，<strong>非凸</strong>。直观：沿 $y=x$ 方向 $f=x^2$ 向上弯，沿 $y=-x$ 方向 $f=-x^2$ 向下弯——一个函数不可能同时是碗和伞。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 设 $A$ 是 $m\times n$ 且列满秩，$\hat{\mathbf{x}}$ 是正规方程的解。证明："$\hat{\mathbf{x}}$ 使 $\|A\mathbf{x}-\mathbf{b}\|$ 最小"与"$A^{\mathsf{T}}(A\hat{\mathbf{x}}-\mathbf{b})=\mathbf{0}$"是<strong>充要</strong>关系；并用严格凸性给出唯一性的另一个证明。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>正文第 2 节证了"$\Rightarrow$"的一半（垂直 ⟹ 最小）与"最小 ⟹ 唯一"。这里把两个方向都补齐。</p>
+      <p><strong>（一）垂直 ⟹ 最小。</strong>设 $A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})=\mathbf{0}$。对任意 $\mathbf{x}$，令 $\mathbf{w}=\mathbf{x}-\hat{\mathbf{x}}$：</p>
+      <script type="text/x-tex" data-display="1">\|\mathbf{b}-A\mathbf{x}\|^2=\|\mathbf{b}-A\hat{\mathbf{x}}\|^2+\|A\mathbf{w}\|^2
+      \ \ge\ \|\mathbf{b}-A\hat{\mathbf{x}}\|^2,</script>
+      <p>交叉项为零正是利用了垂直条件。故 $\hat{\mathbf{x}}$ 最小。</p>
+      <p><strong>（二）最小 ⟹ 垂直。</strong>反证。设 $\hat{\mathbf{x}}$ 最小，但 $\mathbf{g}=A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})\ne\mathbf{0}$。记 $\mathbf{r}=\mathbf{b}-A\hat{\mathbf{x}}$，取步长 $\boldsymbol{\delta}=\epsilon\mathbf{g}$（$\epsilon&gt;0$ 很小），则</p>
+      <script type="text/x-tex" data-display="1">\|\mathbf{b}-A(\hat{\mathbf{x}}+\boldsymbol{\delta})\|^2
+      =\|\mathbf{r}\|^2-2\boldsymbol{\delta}^{\mathsf{T}}\mathbf{g}+\|A\boldsymbol{\delta}\|^2
+      =\|\mathbf{r}\|^2-2\epsilon\|\mathbf{g}\|^2+O(\epsilon^2).</script>
+      <p>当 $\epsilon$ 足够小时，$-2\epsilon\|\mathbf{g}\|^2$ 这一项主导，函数值<strong>严格下降</strong>，与"最小"矛盾。故 $\mathbf{g}=\mathbf{0}$。</p>
+      <p>这里其实用了两次事实：方向导数 $\dfrac{d}{dt}S(\hat{\mathbf{x}}+t\mathbf{w})\big|_{t=0}=-2\mathbf{g}^{\mathsf{T}}\mathbf{w}$，而在最优点它必须对所有 $\mathbf{w}$ 为零——也就是 $\mathbf{g}=\mathbf{0}$。这是"分析路线"的严格版本。</p>
+      <p><strong>（三）唯一性的严格凸证明。</strong>$S(\mathbf{x})=\|A\mathbf{x}-\mathbf{b}\|^2$ 的 Hessian 是 $2A^{\mathsf{T}}A$，它半正定（故 $S$ 凸）；列满秩时正定，故 $S$ <strong>严格凸</strong>。若 $\mathbf{x}_1\ne\mathbf{x}_2$ 都是最小点，取中点 $\mathbf{z}=(\mathbf{x}_1+\mathbf{x}_2)/2$，严格凸性给出</p>
+      <script type="text/x-tex" data-display="1">S(\mathbf{z})&lt;\tfrac12 S(\mathbf{x}_1)+\tfrac12 S(\mathbf{x}_2)=S_{\min},</script>
+      <p>与 $S_{\min}$ 是最小值矛盾。故最小点唯一。</p>
+      <p><strong>三个证明的关系：</strong>（一）（二）是"正交性 ⟺ 最优性"，它不依赖凸性，只依赖内积与可微性；（三）是"凸性 ⟹ 唯一"，它不依赖正规方程。两条逻辑线在同一个点上会师，这就是第 3 节那个"三路归一"的另一半。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> （1）用拉格朗日乘子解：$\min\|\mathbf{x}\|^2$ 满足 $A\mathbf{x}=\mathbf{b}$，其中 $A$ 是 $m\times n$、行满秩（欠定）。给出 $\mathbf{x}^\ast$，并用 $A=(1,1,1)$、$\mathbf{b}=3$ 验证。（2）解释这个解为什么就是"最小范数解"，并说明它与第 4 节伪逆 (8) 的关系。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>（1）</strong>这是等式约束，用 (19)。拉格朗日函数（约束写成 $\mathbf{b}-A\mathbf{x}=\mathbf{0}$，乘子取向量 $\boldsymbol{\lambda}$）：</p>
+      <script type="text/x-tex" data-display="1">\mathcal{L}(\mathbf{x},\boldsymbol{\lambda})=\mathbf{x}^{\mathsf{T}}\mathbf{x}-\boldsymbol{\lambda}^{\mathsf{T}}(A\mathbf{x}-\mathbf{b}).</script>
+      <p>对 $\mathbf{x}$ 求梯度令零：$2\mathbf{x}-A^{\mathsf{T}}\boldsymbol{\lambda}=\mathbf{0}$，即 $\mathbf{x}=\tfrac12A^{\mathsf{T}}\boldsymbol{\lambda}$。代入约束 $A\mathbf{x}=\mathbf{b}$：</p>
+      <script type="text/x-tex" data-display="1">\tfrac12 AA^{\mathsf{T}}\boldsymbol{\lambda}=\mathbf{b}
+      \quad\Longrightarrow\quad
+      \boldsymbol{\lambda}=2(AA^{\mathsf{T}})^{-1}\mathbf{b}
+      \quad\Longrightarrow\quad
+      \mathbf{x}^\ast=A^{\mathsf{T}}(AA^{\mathsf{T}})^{-1}\mathbf{b}.</script>
+      <p>（$AA^{\mathsf{T}}$ 可逆是因为 $A$ 行满秩：若 $AA^{\mathsf{T}}\mathbf{v}=\mathbf{0}$，则 $\mathbf{v}^{\mathsf{T}}AA^{\mathsf{T}}\mathbf{v}=\|A^{\mathsf{T}}\mathbf{v}\|^2=0$，得 $A^{\mathsf{T}}\mathbf{v}=\mathbf{0}$，行满秩给出 $\mathbf{v}=\mathbf{0}$。）</p>
+      <p>验证：$A=(1,1,1)$、$\mathbf{b}=3$。$AA^{\mathsf{T}}=3$，$(3)^{-1}=1/3$，$\mathbf{x}^\ast=(1,1,1)^{\mathsf{T}}\cdot\tfrac13\cdot3=(1,1,1)$。检验：范数 $\sqrt3$，是所有满足 $x_1+x_2+x_3=3$ 的向量里最短的那个（几何上就是原点到该平面的垂足）。</p>
+      <p><strong>（2）</strong>为什么它最小？注意 $\mathbf{x}^\ast=A^{\mathsf{T}}\boldsymbol{\mu}$ 落在 $A^{\mathsf{T}}$ 的列空间里，也就是 $\ker A$ 的正交补。而任意可行解可以分解成</p>
+      <script type="text/x-tex" data-display="1">\mathbf{x}=\mathbf{x}^\ast+\mathbf{n},
+      \qquad \mathbf{n}\in\ker A,</script>
+      <p>两块正交（$\mathbf{x}^\ast\perp\ker A$），于是 $\|\mathbf{x}\|^2=\|\mathbf{x}^\ast\|^2+\|\mathbf{n}\|^2\ge\|\mathbf{x}^\ast\|^2$，等号只在 $\mathbf{n}=\mathbf{0}$。<strong>所以"最小范数"不是一种人为选择，而是"去掉零空间分量"的必然结果</strong>——把解里所有"不影响观测、纯属浪费"的成分清掉。</p>
+      <p>这与第 4 节的伪逆是同一件事：当 $A=U\Sigma V^{\mathsf{T}}$ 且 $m&lt;n$ 时，非零奇异值只有 $m$ 个，(8) 变成 $\sum_{i\le m}\frac{\mathbf{u}_i^{\mathsf{T}}\mathbf{b}}{\sigma_i}\mathbf{v}_i$，而被截断的那些方向正是 $\ker A$。把它化简就得到 $A^{\mathsf{T}}(AA^{\mathsf{T}})^{-1}\mathbf{b}$。<em>于是"欠定取最小范数"与"超定取最小残差"被同一个伪逆统一了：前者删掉零空间，后者删掉左零空间。</em></p>
+      <p>工程含义：病态或欠定的标定问题，<code>lstsq</code> 给你的就是这个最小范数解。它"看起来最温和"（系数不会爆掉），但也可能<strong>把物理上不该有的分量塞进你看不见的方向</strong>——所以欠定问题必须靠额外信息（正则项、物理约束）来定，不能只靠最小范数。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s14"><span class="num">14</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$A$ 是 $m\times n$ 且列满秩，$m&gt;n$。最小二乘解 $\hat{\mathbf{x}}$ 满足：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$A\hat{\mathbf{x}}=\mathbf{b}$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$AA^{\mathsf{T}}\hat{\mathbf{x}}=\mathbf{b}$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$\hat{\mathbf{x}}=(A^{\mathsf{T}}A)^{-1}\mathbf{b}$</button>
+  <div class="fb">B 正确。正规方程来自"残差与列空间垂直"：$A^{\mathsf{T}}(\mathbf{b}-A\hat{\mathbf{x}})=\mathbf{0}$。A 是"精确解"的式子——超定时一般<strong>不存在</strong>这样的 $\hat{\mathbf{x}}$，它恰恰是最小二乘要放弃的东西。C 是 A 的转置版，对应的是<strong>欠定</strong>问题的最小范数解（见 C2），形状对不上：$AA^{\mathsf{T}}$ 是 $m\times m$，乘 $n$ 维向量都不合法。D 少乘了一个 $A^{\mathsf{T}}$——量纲都不对：$(A^{\mathsf{T}}A)^{-1}$ 是 $n\times n$，只能乘 $n$ 维向量，而 $\mathbf{b}$ 是 $m$ 维。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">如果观测噪声更接近拉普拉斯分布（尖峰厚尾）而不是高斯分布，最大似然会给出什么估计？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>仍然是平方和最小，因为最小二乘是无偏的</button>
+  <button class="opt" data-k="B"><span class="key">B</span>最小化最大的那个残差</button>
+  <button class="opt" data-k="C"><span class="key">C</span>最小化残差绝对值之和（L1 回归）</button>
+  <button class="opt" data-k="D"><span class="key">D</span>无法写出目标函数</button>
+  <div class="fb">C 正确。拉普拉斯密度是 $\frac{1}{2b}\exp(-|r|/b)$，对数似然是 $-\sum|r_i|/b$ 加常数，最大化它就是最小化 $\sum|r_i|$。这也解释了为什么 L1 对离群点稳健：它给大残差的惩罚是线性的，不是平方的。A 的错误在于把"无偏"与"最优"混为一谈——L1 估计在拉普拉斯噪声下才是最大似然，而平方和在厚尾噪声下会被离群点拉偏（见第 5 节）。B 是"最小最大"（Chebyshev）准则，对应的是均匀分布噪声。D 显然不对。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">关于凸函数与最优解，下列说法<b>正确</b>的是：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>只要梯度为零，就一定是全局最小</button>
+  <button class="opt" data-k="B"><span class="key">B</span>凸函数的任何局部极小点都是全局极小点</button>
+  <button class="opt" data-k="C"><span class="key">C</span>严格凸函数一定存在最小值</button>
+  <button class="opt" data-k="D"><span class="key">D</span>非凸函数一定没有全局最小值</button>
+  <div class="fb">B 正确（第 8 节定理）。A 少了"凸"这个前提：$f(x)=x^3$ 在 $x=0$ 处梯度为零，但那既不是极小也不是极大，是拐点；$f(x)=x^4-x^2$ 在 $x=0$ 处梯度为零，是局部<strong>极大</strong>。C 是最容易上当的选项：$f(x)=e^x$ 严格凸，但下确界 $0$ 取不到，<strong>没有最小值</strong>；$f(x)=1/x$ 在 $x&gt;0$ 上也是严格凸且没有最小值。凸性保证"局部即全局"，不保证"存在"——存在性还要另外加条件（比如定义域有界闭、函数连续）。D 显然错：$f(x)=x^4-x^2$ 非凸，但它在 $\pm1$ 处有全局最小。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:27%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>最小二乘问题</td><td>$\min_{\mathbf{x}}\|A\mathbf{x}-\mathbf{b}\|^2$；$m&gt;n$ 时一般无精确解，求"最近点"</td></tr>
+    <tr><td>正规方程</td><td>$A^{\mathsf{T}}A\hat{\mathbf{x}}=A^{\mathsf{T}}\mathbf{b}$；几何含义：残差 $\perp\operatorname{col}A$</td></tr>
+    <tr><td>闭式解</td><td>$\hat{\mathbf{x}}=(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}\mathbf{b}$；投影矩阵 $P=A(A^{\mathsf{T}}A)^{-1}A^{\mathsf{T}}$</td></tr>
+    <tr><td>三种推导</td><td>几何（垂直）、分析（梯度为零）、统计（高斯最大似然）→ 同一个方程</td></tr>
+    <tr><td>协方差</td><td>$\operatorname{Cov}(\hat{\mathbf{x}})=\sigma^2(A^{\mathsf{T}}A)^{-1}$；$\hat\sigma^2=RSS/(m-n)$</td></tr>
+    <tr><td>拟合优度</td><td>$R^2=1-RSS/TSS$；$R^2$ 高不代表模型对，要看残差图</td></tr>
+    <tr><td>条件数</td><td>$\kappa(A^{\mathsf{T}}A)=\kappa(A)^2$；丢约 $\log_{10}\kappa$ 位有效数字（走正规方程要乘 2）</td></tr>
+    <tr><td>数值解法</td><td>QR：$R\hat{\mathbf{x}}=Q^{\mathsf{T}}\mathbf{b}$（首选）；SVD/伪逆：秩亏时截断小奇异值</td></tr>
+    <tr><td>特征缩放</td><td>先中心化再归一化；列量级差 $10^3$ 就能让 $\kappa$ 涨三个数量级</td></tr>
+    <tr><td>加权最小二乘</td><td>$\min\sum w_ir_i^2$ → $A^{\mathsf{T}}WA\hat{\mathbf{x}}=A^{\mathsf{T}}W\mathbf{b}$；$w_i=1/\sigma_i^2$</td></tr>
+    <tr><td>白化视角</td><td>WLS = 把每个方程除以 $\sigma_i$ 后做普通最小二乘</td></tr>
+    <tr><td>非线性最小二乘</td><td>高斯-牛顿：$\mathbf{J}^{\mathsf{T}}\mathbf{J}\boldsymbol{\delta}=-\mathbf{J}^{\mathsf{T}}\mathbf{r}$；每步都是一个线性最小二乘</td></tr>
+    <tr><td>LM</td><td>$(\mathbf{J}^{\mathsf{T}}\mathbf{J}+\lambda I)\boldsymbol{\delta}=-\mathbf{J}^{\mathsf{T}}\mathbf{r}$；$\lambda$ 在"高斯-牛顿"与"梯度下降"之间滑动</td></tr>
+    <tr><td>凸函数</td><td>$f(t\mathbf{x}+(1-t)\mathbf{y})\le tf(\mathbf{x})+(1-t)f(\mathbf{y})$；等价于 $\nabla^2f\succeq0$、切平面是全局下界</td></tr>
+    <tr><td>核心定理</td><td>凸函数的局部极小 = 全局极小；严格凸 ⟹ 唯一</td></tr>
+    <tr><td>梯度下降</td><td>$\mathbf{x}_{k+1}=\mathbf{x}_k-\alpha\nabla f$；收敛需 $\alpha&lt;2/\lambda_{\max}$；最优收敛率 $(\kappa-1)/(\kappa+1)$</td></tr>
+    <tr><td>拉格朗日</td><td>$\nabla f=\lambda\nabla h$；$\lambda\approx df^\ast/db$（影子价格）</td></tr>
+    <tr><td>KKT</td><td>$\nabla f+\sum\mu_i\nabla g_i+\sum\lambda_j\nabla h_j=\mathbf{0}$；$\mu_i\ge0$；$\mu_ig_i=0$；凸问题下充要</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"最近"是一个内积问题。</strong>定了内积，就定了投影、定了正规方程、定了"哪个参数更可信"。所以最小二乘的争论从来不是算法之争，而是"你相信哪个误差模型"之争。</li>
+    <li><strong>三条路通向同一个点，但那是因为它们共享同一个内积。</strong>换了噪声模型（L1）或换了度量（加权），三条路依然各自成立，但会通向不同答案。知道这一点，你就知道每种方法的适用边界。</li>
+    <li><strong>能算出来 ≠ 算得准 ≠ 是最优。</strong>条件数管"算得准"（QR、归一化、SVD），凸性管"是不是最优"（局部即全局），而残差图管"模型对不对"。三者缺一，标定就只是一个自洽的谎言。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元，系统要动起来：<strong>u12 微分方程与系统</strong>。你会发现本单元的每一件工具都在那里等着：解二阶方程要解特征方程（u08），线性化要在平衡点求雅可比（u04），而"给定一组观测、反推系统参数"这件事——从悬架的阻尼比到电机的转动惯量——仍然是正规方程。甚至连高斯-牛顿都还会回来：<em>解非线性微分方程的参数辨识，用的就是"每一步解一个线性最小二乘"。</em>最小二乘给的是静态的"参数"，微分方程让参数变成"随时间演化的状态"；当两者接上，卡尔曼滤波（u19）就只差一步。</p>
+
+<script type="application/json" class="objectives">
+[
+  "把超定方程组的拟合问题翻译成\"到列空间的距离\"，并写出正规方程",
+  "用几何、求导、最大似然三种方式推导同一个最小二乘解",
+  "解释为什么用残差平方而非绝对值，以及它对离群点的代价",
+  "用加权最小二乘处理不同可信度的观测，并解释 $w_i=1/\\sigma_i^2$ 的来源",
+  "用 QR 而非正规方程求解，并用条件数判断解的可信度",
+  "描述高斯-牛顿与 LM 的迭代结构，说明 $\\lambda$ 的作用",
+  "判断一个函数是否凸，并利用\"局部即全局\"保证算法的终点",
+  "写出梯度下降的步长条件，并由条件数估计收敛所需步数",
+  "用拉格朗日乘子解等式约束问题，并读出乘子的影子价格含义"
+]
+</script>
+
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

@@ -1,0 +1,1455 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微分方程与系统 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+</head>
+<body>
+<main id="doc" data-page="u12" data-root="../">
+
+<p class="kicker">第二阶段 · 不确定与连续世界 · 第 12 单元</p>
+<h1>微分方程与系统</h1>
+<p class="lede">给一辆车一个转向阶跃，它多久稳定？会不会振荡？这两个问题的答案不在时域里一次次试，而在特征方程的两个根里。这一单元要做的，是把"一个系统会怎么动"这件事，压缩成两个数：一个管快慢，一个管振不振。</p>
+
+<div class="toc">
+  <div class="t">本单元路线</div>
+  <ol>
+    <li><a href="#s1">开场：一个转向阶跃，三个问题</a></li>
+    <li><a href="#s2">微分方程是什么，为什么工程里全是它</a></li>
+    <li><a href="#s3">一阶线性：积分因子不是技巧，是乘积法则</a></li>
+    <li><a href="#s4">可分离变量：把两个变量分开</a></li>
+    <li><a href="#s5">二阶常系数齐次：把 $e^{\lambda t}$ 代进去</a></li>
+    <li><a href="#s6">阻尼比：一个数管四件事</a></li>
+    <li><a href="#s7">受迫响应：特解、稳态与共振</a></li>
+    <li><a href="#s8">状态空间：把二阶拆成两个一阶</a></li>
+    <li><a href="#s9">稳定性：只看特征值的符号</a></li>
+    <li><a href="#s10">线性化：雅可比矩阵就是切线</a></li>
+    <li><a href="#s11">相图：时间被抹掉，命运还在</a></li>
+    <li><a href="#s12">美在哪：三个系数，两个数，一条曲线族</a></li>
+    <li><a href="#s13">工程现场：悬架、巡航、跟车</a></li>
+    <li><a href="#s14">LAB：手写 RK4 扫描阻尼比</a></li>
+    <li><a href="#s15">习题</a></li>
+    <li><a href="#s16">自测与速查</a></li>
+  </ol>
+</div>
+
+<h2 id="s1"><span class="num">1</span>开场：一个转向阶跃，三个问题</h2>
+
+<p>试车场的高环上，一辆车稳定在 100 km/h（27.8 m/s）。驾驶员把方向盘快速打到 30° 并保持住——一个<strong>阶跃输入</strong>（step input）。车上的陀螺仪记下横摆角速度 $\omega_z$ 随时间的变化，画出来是这样一条曲线：从零开始爬升，冲过稳态值，再回落，最后贴在稳态值上不动。</p>
+
+<p>把这条曲线上的三个数抄下来：</p>
+
+<ul>
+  <li><strong>稳态值</strong> $6.0\ ^\circ/\text{s}$——方向盘保持 30°，车最终以这个角速度匀速转弯；</li>
+  <li><strong>峰值</strong> $7.2\ ^\circ/\text{s}$，出现在 $0.59\ \text{s}$——它<strong>冲过了</strong> $20\%$，然后才回来；</li>
+  <li><strong>调节时间</strong> $1.4\ \text{s}$——之后曲线一直待在稳态值的 $\pm2\%$ 里，不再出来。</li>
+</ul>
+
+<p>现在提三个问题，它们看起来毫不相干：</p>
+
+<ol>
+  <li>为什么"到峰值"是 $0.59\ \text{s}$，而不是 $0.06\ \text{s}$ 或 $6\ \text{s}$？</li>
+  <li>为什么过冲是 $20\%$，而不是 $2\%$ 或 $200\%$？</li>
+  <li>如果把这辆车换一套轮胎、加 200 kg 载荷、或者把转向助力调软一点，这三个数会怎么变？</li>
+</ol>
+
+<p>直觉的答案是"去试"。但工程师的时间不允许把每个方案都开上高环。真正的答案是：<strong>这三个数由两个参数决定，而这两个参数由方程的三个系数决定</strong>。两个参数是固有频率 $\omega_n$（natural frequency）与阻尼比 $\zeta$（damping ratio）。对这辆车，把实测曲线拟合一下，得到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_n\approx 6.0\ \text{rad/s}\;(0.95\ \text{Hz}),\qquad \zeta\approx 0.45.</script>
+<span class="tag">(1)</span>
+</div>
+
+<p>用这两个数去算，三个指标一个不差地掉出来（第 6 节推公式，第 14 节用代码验证）：</p>
+
+<table>
+  <thead><tr><th style="width:26%">指标</th><th style="width:30%">由 $\omega_n,\zeta$ 算出的值</th><th>实测</th></tr></thead>
+  <tbody>
+    <tr><td>峰值时间 $t_p$</td><td>$\dfrac{\pi}{\omega_n\sqrt{1-\zeta^2}}=0.586\ \text{s}$</td><td class="num">$0.59\ \text{s}$</td></tr>
+    <tr><td>超调量 $M_p$</td><td>$e^{-\pi\zeta/\sqrt{1-\zeta^2}}=20.5\%$</td><td class="num">$20\%$</td></tr>
+    <tr><td>调节时间 $t_s$（$\pm2\%$）</td><td>$\dfrac{4}{\zeta\omega_n}=1.48\ \text{s}$</td><td class="num">$1.4\ \text{s}$</td></tr>
+  </tbody>
+</table>
+
+<p>三个数，两个参数，一个方程。这就是这一单元的全部内容：<strong>把系统的动态性格，翻译成特征方程根的位置</strong>。</p>
+
+<p>但这里有一个必须先说清的细节，否则你会对模型建立错误的信心。同样这台车，用 u08 那个二自由度横摆模型（$m=1500\ \text{kg}$、$I_z=2500$、$a=1.2$、$b=1.4$、$C_f=90$、$C_r=60\ \text{kN/rad}$）去算，$20\ \text{m/s}$ 时特征值是 $-8.13$ 与 $-1.81$，都是负实数——<strong>过阻尼，压根不会过冲</strong>。实测的 $20\%$ 过冲，来自模型里<strong>没有</strong>的东西：侧倾、轮胎的松弛长度、转向系统的柔度。这些被忽略的动态把一条单调曲线推成了欠阻尼曲线。</p>
+
+<p>这件事说明了两点，都很重要：</p>
+
+<ul>
+  <li><strong>模型不是越小越好。</strong>二自由度模型能算准稳态增益，算不准瞬态形状；要算瞬态，得加模态。</li>
+  <li><strong>但不管加多少个模态，最后都能折回"二阶 + 两个数"。</strong>因为人只关心三个指标，而三个指标只用两个数就能定价。这就是二阶系统在工程里无处不在的真正原因——它不是"最简单的模型"，它是<strong>恰好够用的模型</strong>。</li>
+</ul>
+
+<div class="block idea">
+  <div class="label"><span class="ico">◈</span>这一单元真正在讲的一件事</div>
+  <p>一个线性定常系统（linear time-invariant, LTI）的全部长期行为，都由它的<strong>特征值</strong>决定：实部管"长还是消"，虚部管"振不振"，模长管"快还是慢"。对二阶系统，这件事退化成一个更漂亮的说法——<strong>整族曲线的形状只由一个数 $\zeta$ 决定，时间轴只由一个数 $\omega_n$ 缩放</strong>。</p>
+  <p>所以学会解微分方程只是手段。真正的目的是：看到一个系统，能立刻说出它会怎么动、能不能改、改了会往哪走。</p>
+</div>
+
+<p>本单元的路线是这样：先把"微分方程"这件事说清（第 2 节），再按难度依次解三类方程——一阶线性（第 3 节）、可分离变量（第 4 节）、二阶常系数（第 5 节）；然后从中提炼出 $\zeta$ 与 $\omega_n$（第 6 节）与受迫响应（第 7 节）；接着把任意阶方程统一写成状态空间（第 8 节），用特征值判断稳定性（第 9 节），用雅可比矩阵做线性化（第 10 节），用相图看全局（第 11 节）。第 12 节说明这套东西为什么美，第 13 节把它装到三辆车上，第 14 节用 40 行代码把前面所有公式验一遍。</p>
+
+<h2 id="s2"><span class="num">2</span>微分方程是什么，为什么工程里全是它</h2>
+
+<p>先给一个不含糊的定义，因为"微分方程"这四个字被用得太滥了。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 常微分方程 <em>ORDINARY DIFFERENTIAL EQUATION</em></div>
+  <p>含有一个未知函数 $y(t)$ 及其若干阶导数 $y',y'',\dots,y^{(n)}$ 的方程，叫<strong>常微分方程</strong>。方程中出现的最高阶导数的阶数，叫它的<strong>阶</strong>（order）。</p>
+  <p>若方程可以写成</p>
+  <script type="text/x-tex" data-display="1">a_n(t)\,y^{(n)}+a_{n-1}(t)\,y^{(n-1)}+\cdots+a_1(t)\,y'+a_0(t)\,y=g(t),</script>
+  <p>即 $y$ 及其各阶导数都以<strong>一次方</strong>出现、且互不相乘，则称它是<strong>线性</strong>的；否则是<strong>非线性</strong>的。若所有系数 $a_i$ 与右端 $g$ 都不显含 $t$，称它是<strong>定常</strong>（autonomous，自治）的。</p>
+  <p>再配上一组初始条件</p>
+  <script type="text/x-tex" data-display="1">y(t_0)=y_0,\quad y'(t_0)=v_0,\quad\dots,\quad y^{(n-1)}(t_0)=y^{(n-1)}_0,</script>
+  <p>就叫一个<strong>初值问题</strong>（initial value problem, IVP）。$n$ 阶方程需要 $n$ 个初始条件，理由马上讲。</p>
+</div>
+
+<p>三个要点值得停一下。</p>
+
+<p><strong>第一，未知的是一个函数，不是一个数。</strong>所以"解"不是 $x=3$，而是一整条曲线 $y(t)$，甚至是一族曲线。这和我们前面所有单元的习惯都不同：代数方程的解是一个点，微分方程的解是一条轨道。<em>这是从"求值"到"求过程"的跳变。</em></p>
+
+<p><strong>第二，$n$ 阶方程需要 $n$ 个初始条件，因为通解里有 $n$ 个待定常数。</strong>每积分一次就冒出一个常数。二阶方程积两次，得两个常数，正好用位置与速度定掉。这件事的严格版本叫 Picard–Lindelöf 定理：只要右端函数对 $y$ 满足 Lipschitz 条件，初值问题在 $t_0$ 的某个邻域内<strong>存在且唯一</strong>。我们这一单元不解存在性问题，但要记住它的推论——<strong>两个解只要在某一时刻重合，它们就永远重合</strong>。相图里轨道永不相交，就是这句话的几何版。</p>
+
+<p><strong>第三，工程里之所以全是微分方程，是因为物理定律几乎都以"变化率"的形式出现。</strong>牛顿第二定律说的是 $F=m\ddot x$，不是 $F=mx$；基尔霍夫电压定律说的是电感上的电压是 $L\frac{di}{dt}$；热平衡说的是温度的变化率正比于热流。你要描述"下一刻会怎样"，写下来的必然是导数。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>三行建模，三种物理，同一个形式</div>
+  <p><strong>定速巡航：</strong>$m\dot v=F_{\text{drive}}-F_{\text{resist}}(v)$。质量乘加速度等于合力。</p>
+  <p><strong>悬架：</strong>$m_s\ddot z_s=-k(z_s-z_u)-c(\dot z_s-\dot z_u)$。弹簧力与阻尼力都正比于"相对"位移与"相对"速度。</p>
+  <p><strong>RC 滤波：</strong>$RC\dot V_{\text{out}}=V_{\text{in}}-V_{\text{out}}$。电容电流等于电阻上的电流。</p>
+  <p>三个方程长得几乎一样：<strong>某个"存量"的变化率，正比于"流入"减去"流出"</strong>。这就是为什么一套解法能通吃所有工程学科——不是因为物理学简单，而是因为我们总把物理写成守恒律。</p>
+</div>
+
+<h3>先猜一个解，再谈方法</h3>
+
+<p>在学任何技巧之前，先建立最重要的直觉：<strong>指数函数是微分方程的母亲</strong>。看最简单的方程</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot y=-\frac{1}{\tau}\,y,\qquad y(0)=y_0.</script>
+<span class="tag">(2)</span>
+</div>
+
+<p>什么样的函数，导数恰好等于自己乘一个常数？只有 $e^{\lambda t}$。代入得 $\lambda=-\frac1\tau$，于是 $y=y_0e^{-t/\tau}$。$\tau$ 有明确的物理含义：它是"衰减掉 $63.2\%$ 所需的时间"，因为 $e^{-1}=0.368$。工程上叫<strong>时间常数</strong>（time constant）。</p>
+
+<p>再看二阶的</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m\ddot x+c\dot x+kx=0.</script>
+<span class="tag">(3)</span>
+</div>
+
+<p>还是猜 $x=e^{\lambda t}$：$\dot x=\lambda e^{\lambda t}$，$\ddot x=\lambda^2e^{\lambda t}$，代进去，$e^{\lambda t}$ 被整体提出来，剩下</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m\lambda^2+c\lambda+k=0.</script>
+<span class="tag">(4)</span>
+</div>
+
+<p>微分方程就此变成了<strong>一元二次方程</strong>。这不是巧合，而是常系数线性方程的普遍性质：<strong>把 $e^{\lambda t}$ 代进去，微分算子就变成了乘以 $\lambda$</strong>。u08 第 9 节讲的 $e^{At}$ 是同一件事的矩阵版。</p>
+
+<p>把 (4) 的两边除以 $m$，写成工程上标准的两个参数：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ddot x+2\zeta\omega_n\dot x+\omega_n^2x=0,
+\qquad
+\omega_n=\sqrt{\frac{k}{m}},\quad \zeta=\frac{c}{2\sqrt{km}}.</script>
+<span class="tag">(5)</span>
+</div>
+
+<p>这两个数不是记号游戏。$\omega_n$ 是"如果没有阻尼，它会以多快的角频率振荡"；$\zeta$ 是"阻尼相对于临界阻尼占多少"。后面整整五节都在讲这两个数怎么决定一切。先把它们的来历记住：<strong>$\omega_n$ 来自 $k/m$（刚度与惯性的比值），$\zeta$ 来自 $c$ 与 $2\sqrt{km}$ 的比值（阻尼相对"刚好不振"的那个临界值）。</strong></p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>四个初学者一定会踩的坑</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"解微分方程就是积分 $n$ 次。"</strong>只对 $y^{(n)}=g(t)$ 这种最平凡的情形成立。一旦方程里同时出现 $y$ 与 $y'$，它们纠缠在一起，必须先想办法把它们分开（积分因子、特征方程、级数、数值方法）。</li>
+    <li><strong>"通解就是所有解。"</strong>通解是带 $n$ 个任意常数的族，它确实覆盖了"几乎所有"解，但可能漏掉个别奇解（比如 $y'=y^2$ 的 $y\equiv0$，它是解，却不在 $y=-1/(t+C)$ 里）。</li>
+    <li><strong>"数值解出来了，方程就解完了。"</strong>RK4 给你的是一条特定初值下的曲线，不是公式。你不知道参数变化时曲线会怎么走，也无法判断稳定性——必须回头看特征值。</li>
+    <li><strong>"非线性方程没法解，所以没法分析。"</strong>恰好相反：非线性方程通常<strong>不需要</strong>解。稳定性、平衡点个数、吸引域这些定性问题，可以用线性化与相图回答，而那才是工程真正关心的。</li>
+  </ol>
+</div>
+<h2 id="s3"><span class="num">3</span>一阶线性：积分因子不是技巧，是乘积法则</h2>
+
+<p>从最容易的一类开始。一阶线性方程的标准形是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot y+a\,y=b\,u(t),\qquad a&gt;0,</script>
+<span class="tag">(6)</span>
+</div>
+
+<p>其中 $u(t)$ 是已知的输入（激励），$y(t)$ 是待求的输出。$a$ 的量纲是 $1/\text{s}$，$b$ 的量纲让 $bu$ 与 $\dot y$ 一致。</p>
+
+<p>先看没有输入的情形（$u=0$，叫<strong>齐次</strong>方程）：$\dot y=-ay$。这个方程我们刚才猜过，解是 $y=y_0e^{-at}$。注意它有一个非常好的性质：<strong>齐次方程的解空间是一维的</strong>，所有解都是 $e^{-at}$ 的倍数。这条性质后面会反复用到。</p>
+
+<p>现在有输入了。左边是 $\dot y+ay$，它不像任何东西的导数——直到你想起乘积法则：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}}{\mathrm{d}t}\big(e^{at}y\big)=e^{at}\dot y+ae^{at}y=e^{at}\big(\dot y+ay\big).</script>
+<span class="tag">(7)</span>
+</div>
+
+<p>这一步是整个方法的核心，值得把"怎么想到的"讲清楚。我们想把左边凑成"某个东西的导数"，因为那样只要两边积分就完了。设那个东西是 $p(t)y$，则 $(py)'=p\dot y+p'y$。要让它等于 $p(\dot y+ay)=p\dot y+apy$，只需 $p'=ap$——这是一个关于 $p$ 的<strong>齐次</strong>方程，解是 $p=e^{at}$。所以乘上去的那个 $e^{at}$ 不是天上掉下来的，它是<strong>为了让乘积法则反过来用而专门构造的</strong>。它的名字叫<strong>积分因子</strong>（integrating factor）。</p>
+
+<p>把 (6) 两边乘以 $e^{at}$，左边变成 $(e^{at}y)'$，右边是 $e^{at}bu$。两边从 $0$ 到 $t$ 积分：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">e^{at}y(t)-y_0=\int_0^t e^{as}b\,u(s)\,\mathrm{d}s
+\quad\implies\quad
+y(t)=e^{-at}y_0+\int_0^t e^{-a(t-s)}b\,u(s)\,\mathrm{d}s.</script>
+<span class="tag">(8)</span>
+</div>
+
+<p>这个公式值得盯着看。它是<strong>两项之和</strong>：第一项 $e^{-at}y_0$ 是初始条件自己衰减掉的部分，叫<strong>零输入响应</strong>；第二项是输入从过去到现在不断"注入"、每一项都按 $e^{-a(t-s)}$ 衰减到现在的累积，叫<strong>零状态响应</strong>。而那个积分号里的 $e^{-a(t-s)}$ 只依赖"距离现在多久"$t-s$，不依赖绝对时刻——这就是<strong>卷积</strong>（convolution）。u13 会证明：把 $e^{-at}$ 换成任意"冲激响应" $h(t)$，这个卷积公式对<strong>所有</strong>线性定常系统都成立。所以 (8) 不只是一阶方程的解，它是整个线性系统理论的种子。</p>
+
+<h3>常数输入：稳态、时间常数、以及三个百分数</h3>
+
+<p>工程上最常见的输入是阶跃：$t\ge0$ 时 $u\equiv U$（常数）。此时 (8) 的积分能算出来：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y(t)=y_{ss}+\big(y_0-y_{ss}\big)e^{-at},
+\qquad y_{ss}=\frac{bU}{a},\qquad \tau=\frac{1}{a}.</script>
+<span class="tag">(9)</span>
+</div>
+
+<p>若初值为零（$y_0=0$），它就退化成最常用的那条：$y(t)=y_{ss}\big(1-e^{-t/\tau}\big)$。</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y_{ss}=\lim_{t\to\infty}y(t)=\frac{b}{a}\,U=G(0)\,U,
+\qquad G(0)=\frac{b}{a}\ \text{叫静态增益}.</script>
+<span class="tag">(10)</span>
+</div>
+
+<p>两个结论：<strong>稳态值</strong> $y_{ss}=bU/a$ 是"输入乘增益"，与初始条件无关；<strong>趋近速度</strong>只由 $\tau=1/a$ 决定，也与输入大小无关。这就是为什么一阶系统只有一个"性格"：慢或快，由 $\tau$ 一个数说尽。常用百分数：</p>
+
+<table>
+  <thead><tr><th style="width:18%">时间</th><th style="width:22%">完成度 $1-e^{-t/\tau}$</th><th>工程含义</th></tr></thead>
+  <tbody>
+    <tr><td>$t=\tau$</td><td class="num">$63.2\%$</td><td>时间常数的定义；传感器响应指标的常用基准</td></tr>
+    <tr><td>$t=2\tau$</td><td class="num">$86.5\%$</td><td>—</td></tr>
+    <tr><td>$t=3\tau$</td><td class="num">$95.0\%$</td><td>"$\pm5\%$ 稳定"的粗略判据</td></tr>
+    <tr><td>$t=4\tau$</td><td class="num">$98.2\%$</td><td>"$\pm2\%$ 稳定"的粗略判据</td></tr>
+    <tr><td>$t=5\tau$</td><td class="num">$99.3\%$</td><td>工程上认为"已经到位"</td></tr>
+  </tbody>
+</table>
+
+<h3>把它用在定速巡航上</h3>
+
+<p>一辆 1500 kg 的车，80–120 km/h 巡航。纵向方程是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m\dot v=F_{\text{drive}}-\big(F_{\text{roll}}+F_{\text{aero}}\big),
+\qquad F_{\text{aero}}=\tfrac12\rho C_dAv^2.</script>
+<span class="tag">(11)</span>
+</div>
+
+<p>取 $\rho=1.2$、$C_d=0.30$、$A=2.2\ \text{m}^2$、滚阻系数 $0.012$。在 $v=30\ \text{m/s}$ 处：气动阻力 $356\ \text{N}$，滚阻 $177\ \text{N}$，合计 $533\ \text{N}$。阻力对速度的导数（这是个线性化，第 10 节会正式讲）是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">c=\frac{\mathrm{d}F_{\text{resist}}}{\mathrm{d}v}\Big|_{v=30}=\rho C_dAv=23.76\ \text{N/(m/s)}
+\quad\implies\quad
+\tau=\frac{m}{c}=\frac{1500}{23.76}=63.1\ \text{s}.</script>
+<span class="tag">(12)</span>
+</div>
+
+<p><strong>六十三秒。</strong>这就是松开油门后，车速以"指数方式"慢慢掉下去的时间常数。这也解释了一个日常经验：高速上松油门，车能滑很远，速度掉得很慢。同时它也解释了为什么定速巡航<strong>不能</strong>只用一个比例控制器还不觉得别扭——开环太慢了，任何扰动都要一分钟才恢复。</p>
+
+<p>加上比例反馈 $F_{\text{drive}}=K(v_{\text{ref}}-v)$（$K$ 的单位是 N/(m/s)，即"每差 1 m/s 补多少牛"）。闭环方程变成 $m\dot v+cv=K(v_{\text{ref}}-v)$，整理得</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\tau_{cl}=\frac{m}{c+K},
+\qquad
+K=30\ \Rightarrow\ \tau_{cl}=\frac{1500}{53.76}=27.9\ \text{s},
+\qquad
+K=726\ \Rightarrow\ \tau_{cl}=2.0\ \text{s}.</script>
+<span class="tag">(13)</span>
+</div>
+
+<p>看这两个数：$K=30$ 只把 $63\ \text{s}$ 压到 $27.9\ \text{s}$，因为 $K$ 与 $c=23.76$ 同量级，加起来才翻倍；要把时间常数压到 $2\ \text{s}$，需要 $c+K=m/2=750$，即 $K\approx726$——<strong>每差 1 m/s 补 726 N</strong>，相当于 1 m/s 的速度误差就要输出一个接近满载的驱动力。这个数大得反常，但它恰好说明：<em>车速这个被控对象太"重"了，单靠比例反馈，要么软绵绵，要么增益大到发抖。</em>真实巡航控制器会同时用<strong>前馈</strong>：先把稳态所需的驱动力按转速与挡位查表算出来加上去，反馈只负责修正剩下的误差。</p>
+
+<p>取 $K=726$，则 $\tau_{cl}=2.0\ \text{s}$，稳态是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">v_{ss}=\frac{K}{c+K}v_{\text{ref}}=\frac{726}{749.76}v_{\text{ref}}=0.968\,v_{\text{ref}}.</script>
+<span class="tag">(14)</span>
+</div>
+
+<p>设定 30 m/s，实际稳态 29.05 m/s——<strong>差 0.95 m/s，3.2% 的稳态误差</strong>。这就是比例控制的宿命：想快，就得把增益开大；增益大了稳态误差小，但再大就会振荡（第 9 节会算出临界增益）。要同时做到"快"与"准"，必须在控制器里放一个积分器，让误差的累积去补上那 3.2%。那是 u13 的故事。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,20], "y":[0,1.05], "w":540, "h":340, "grid":1,
+  "xlabel":"t / s", "ylabel":"v / v_ref",
+  "title":"同一个阶跃：开环 63 s 几乎没动，比例反馈把它压到 2 s",
+  "series":[
+    {"fn":"1-exp(-x/63.1)", "color":"crimson", "label":"开环：τ = 63.1 s"},
+    {"fn":"1-exp(-x/2.0)", "color":"indigo", "label":"闭环：τ = 2.0 s（K = 726）"},
+    {"seg":[[0,0.632],[20,0.632]], "color":"muted", "dash":1, "width":1.1},
+    {"text":[13.0,0.565,"63.2%：t = τ 的标志线"], "color":"muted", "size":10.5, "anchor":"start"},
+    {"text":[3.0,0.20,"20 s 才爬到 27%"], "color":"crimson", "size":11, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">两条曲线是同一个方程 (10)，只是 $\tau$ 不同。紫色在 $t=2.0\ \text{s}$ 就到 $63.2\%$，$6\ \text{s}$ 后基本贴住 $1$；红色到 $20\ \text{s}$ 才爬到 $0.27$。</p>
+    <p><strong>读法：</strong>一阶系统的阶跃响应只有<strong>一个自由度</strong>——左右拉伸。形状永远是那条指数曲线，你能改的只有"多快"。这也是一阶系统的局限：它<strong>永远不会过冲</strong>，所以它讲不出"振荡"这件事。要讲振荡，必须上二阶。</p>
+    <p>注意两条曲线的<strong>稳态值都是 1</strong>（这张图画的是归一化后的 $v/v_{\text{ref}}$）。实际的比例控制会因为 $K/(c+K)&lt;1$ 而停在 $0.968$——这张图里为了对比"快慢"，把增益理想化了。</p>
+  </div>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>三个关于时间常数的误用</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>"$\tau$ 就是响应时间。"</strong>$\tau$ 是到 $63.2\%$ 的时间，不是到 $100\%$ 的时间。$\pm2\%$ 判据要 $4\tau$。写需求时把这两个混用，会把指标放松四倍。</li>
+    <li><strong>"$\tau$ 越小越好。"</strong>$\tau$ 小意味着带宽大，也意味着对噪声、对未建模的高频动态更敏感。传感器的 $\tau$ 太小，输出会抖；执行器的 $\tau$ 太小，电流会尖。快是有代价的，代价在 u13 的 Bode 图上才看得清。</li>
+    <li><strong>"$y_{ss}=bU/a$ 说明系统有增益 $b/a$。"</strong>只在 $a\ne0$ 时成立。若 $a=0$（纯积分器，$\dot y=bu$），阶跃输入下 $y$ 会<strong>一直线性增长</strong>，没有稳态——这正是积分器"记得住历史"的原因，也是巡航控制里积分项能消掉稳态误差的原因。</li>
+  </ol>
+</div>
+
+<h2 id="s4"><span class="num">4</span>可分离变量：把两个变量分开</h2>
+
+<p>一阶线性方程能被积分因子搞定，靠的是"左边恰好能凑成一个乘积的导数"。但很多方程没这么客气。比如滑行时的二次阻力，或者逻辑斯蒂增长。它们属于另一类：<strong>可分离变量</strong>（separable）。</p>
+
+<div class="theorem">
+  <div class="head">方法 · 分离变量 <em>SEPARATION OF VARIABLES</em></div>
+  <p>若一阶方程能写成</p>
+  <script type="text/x-tex" data-display="1">\frac{\mathrm{d}y}{\mathrm{d}t}=f(t)\,g(y),</script>
+  <p>即右端是"只含 $t$ 的部分"乘"只含 $y$ 的部分"，则在 $g(y)\ne0$ 的区间上，可以把它改写成</p>
+  <script type="text/x-tex" data-display="1">\frac{\mathrm{d}y}{g(y)}=f(t)\,\mathrm{d}t
+  \quad\implies\quad
+  \int\frac{\mathrm{d}y}{g(y)}=\int f(t)\,\mathrm{d}t+C.</script>
+  <p>左边对 $y$ 积分、右边对 $t$ 积分，得到一个<strong>隐式解</strong>；能解出 $y$ 就解出 $y$，解不出就留着。</p>
+</div>
+
+<p>"把 $\mathrm{d}y$ 乘过去"这个动作在课上常被当作合法的技巧，但严格地说，我们并没有"乘 $\mathrm{d}t$"。真正的理由是<strong>换元积分</strong>：设 $y=y(t)$，则</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\int_{t_0}^{t}\frac{y'(s)}{g(y(s))}\,\mathrm{d}s
+=\int_{y(t_0)}^{y(t)}\frac{\mathrm{d}u}{g(u)},</script>
+<span class="tag">(15)</span>
+</div>
+
+<p>右边那个等号是<strong>换元公式</strong>（令 $u=y(s)$，$\mathrm{d}u=y'(s)\mathrm{d}s$），本质上就是链式法则反过来。所以"分离变量"不是耍赖，它是"两边同时对各自的自变量积分，再用换元把左边的自变量从 $t$ 换成 $y$"。知道这一点，你就不会在 $g(y)=0$ 的地方犯错。</p>
+
+<h3>例一：一个 ECU 的温升</h3>
+
+<p>某控制器功耗 $P=40\ \text{W}$，铝壳热容 $C=1080\ \text{J/K}$，对环境的热导 $hA=8\ \text{W/K}$。温度 $T$ 满足</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">C\dot T=P-hA\,(T-T_{\text{env}})
+\quad\Longrightarrow\quad
+\tau\dot T+T=T_{\text{env}}+\frac{P}{hA}.</script>
+<span class="tag">(16)</span>
+</div>
+
+<p>把它写成 $\dot T=-\frac{1}{\tau}(T-T_\infty)$，其中 $T_\infty=T_{\text{env}}+\frac{P}{hA}$、$\tau=\frac{C}{hA}=\frac{1080}{8}=135\ \text{s}$。这就是可分离的：$\frac{\mathrm{d}T}{T-T_\infty}=-\frac{\mathrm{d}t}{\tau}$，积分得</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">T(t)=T_\infty+\big(T(0)-T_\infty\big)e^{-t/135},
+\qquad T_\infty-T_{\text{env}}=\frac{40}{8}=5\ \text{K}.</script>
+<span class="tag">(17)</span>
+</div>
+
+<p>冷启动时壳体比环境低 $0$ K，两分钟后（$t=120\ \text{s}$）升到 $5\times(1-e^{-0.889})=5\times0.589=2.9\ \text{K}$，四分钟后 $4.2\ \text{K}$。<strong>热时间常数 135 s</strong> 是 ECU 外壳温度标定的基本参数：做温度补偿时，如果传感器装在壳内而热源在板上，你必须知道这个滞后，否则标定出来的补偿表在冷启动的头两分钟一定是错的。</p>
+
+<h3>例二：二次阻力下的滑行</h3>
+
+<p>这次方程是非线性的：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m\dot v=-\tfrac12\rho C_dAv^2=-c_2v^2,
+\qquad c_2=0.396\ \text{N/(m/s)}^2\ (m=1500\ \text{kg}).</script>
+<span class="tag">(18)</span>
+</div>
+
+<p>分离：$-\frac{\mathrm{d}v}{v^2}=\frac{c_2}{m}\mathrm{d}t$。积分得 $\frac1v=\frac1{v_0}+\frac{c_2}{m}t$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">v(t)=\frac{v_0}{1+\dfrac{c_2v_0}{m}\,t},
+\qquad
+s(t)=\frac{m}{c_2}\ln\!\Big(1+\frac{c_2v_0}{m}t\Big).</script>
+<span class="tag">(19)</span>
+</div>
+
+<p>代入 $v_0=30\ \text{m/s}$：$c_2/m=2.64\times10^{-4}\ \text{m}^{-1}$，故 $c_2v_0/m=7.92\times10^{-3}\ \text{s}^{-1}$，于是</p>
+
+<table>
+  <thead><tr><th style="width:16%">$t$</th><th style="width:20%">$v$</th><th style="width:20%">已滑行 $s$</th><th>备注</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0 s</td><td class="num">30.0 m/s</td><td class="num">0 m</td><td>108 km/h</td></tr>
+    <tr><td class="num">30 s</td><td class="num">24.2 m/s</td><td class="num">807 m</td><td>—</td></tr>
+    <tr><td class="num">60 s</td><td class="num">20.3 m/s</td><td class="num">1473 m</td><td>掉了三分之一</td></tr>
+    <tr><td class="num">126.3 s</td><td class="num">15.0 m/s</td><td class="num">2626 m</td><td>半速点：$t=m/(c_2v_0)$</td></tr>
+    <tr><td class="num">300 s</td><td class="num">8.9 m/s</td><td class="num">4609 m</td><td>5 分钟后还有 32 km/h</td></tr>
+  </tbody>
+</table>
+
+<p>这张表比任何公式都说明问题：<strong>$1/t$ 衰减比指数衰减慢得多</strong>。指数衰减有一个固定的"半衰期"，而 $1/t$ 衰减的半衰期越来越长（第一次减半用 126 s，累计到 379 s 才再减半）。现实含义是：光靠风阻，车速永远掉不到零，滑行距离会一直长下去——只是增长得越来越像对数。一辆 1.5 吨的车从 108 km/h 松油门，5 分钟滑了 4.6 km 还有 32 km/h，这与"高速滑行能滑很远"的驾驶经验吻合。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么这两个例子值得放在一起</div>
+  <p>例一的方程是线性的，例二是非线性的；例一的解是指数，例二的解是 $1/t$；例一的特征时间是常数，例二的特征时间 $m/(c_2v)$ 随速度变大而变长。但它们<strong>都</strong>能用同一个动作解决：把 $y$ 都挪到左边、$t$ 都挪到右边，然后各积各的。</p>
+  <p>这也说明一件事：<strong>"能否分离"与"是否线性"是两个独立的性质</strong>。一阶线性方程在输入为常数时可分离，输入随时间变化时不可分离（必须用积分因子）；而像 $\dot y=y+t$ 这样的线性方程永远不可分离，$\dot y=y^2-t^2$ 这样的非线性方程也不可分离。<em>能分离是一种运气，不是一种权利。</em></p>
+</div>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>分离变量最常见的两个事故</div>
+  <p><strong>事故一：把 $g(y)=0$ 的解除掉了。</strong>分离时两边除以 $g(y)$，前提是 $g(y)\ne0$。如果 $g(y_*)=0$，那么 $y\equiv y_*$ 是一个<strong>常数解</strong>，它被除法扔掉了。物理上它往往是"平衡点"——比如 $\dot T=0$ 的稳态温度、$\dot v=0$ 的匀速。丢掉它，你就丢掉了系统最重要的一个解。</p>
+  <p><strong>事故二：积分常数只写一个，却忘了初值在哪一侧。</strong>定积分形式（从 $t_0$ 积到 $t$）会自动把初值带进去，不需要再求 $C$；不定积分形式必须用初值定 $C$。两种写法混用，十有八九会把常数算错。本单元统一用定积分形式。</p>
+</div>
+<h2 id="s5"><span class="num">5</span>二阶常系数齐次：把 $e^{\lambda t}$ 代进去</h2>
+
+<p>一阶系统只有一个性格——快或慢。它不会振荡，因为它的解只有一项 $e^{-at}$。要出现"冲过头再回来"，方程里必须有<strong>两个</strong>储能元件（质量与弹簧、电感与电容），也就是必须上二阶。这一节把二阶齐次方程彻底解掉，下一节再把它翻译成工程语言。</p>
+
+<div class="theorem">
+  <div class="head">定理 · 二阶常系数齐次方程的解 <em>SECOND-ORDER HOMOGENEOUS</em></div>
+  <p>对</p>
+  <script type="text/x-tex" data-display="1">\ddot x+2\zeta\omega_n\dot x+\omega_n^2x=0\qquad(\omega_n&gt;0,\ \zeta\ge0),</script>
+  <p>把 $x=e^{\lambda t}$ 代入，得到<strong>特征方程</strong></p>
+  <script type="text/x-tex" data-display="1">\lambda^2+2\zeta\omega_n\lambda+\omega_n^2=0
+  \quad\Longrightarrow\quad
+  \lambda_{1,2}=-\zeta\omega_n\pm\omega_n\sqrt{\zeta^2-1},</script>
+  <p>它的两个根（可以是重根、可以是复数）决定解的形状，且解空间是二维的：任何解都是两个独立解的线性组合。</p>
+</div>
+
+<p>为什么解空间是二维？因为方程是二阶的，通解里有两个待定常数（第 2 节说过，$n$ 阶方程积 $n$ 次）。为什么两个特征值就给出两个独立解？因为 $e^{\lambda_1t}$ 与 $e^{\lambda_2t}$ 在 $\lambda_1\ne\lambda_2$ 时线性无关（它们的比值不是常数）。这两句话合起来，就是"二阶方程的通解 = 两个模式的叠加"。u08 第 9 节从矩阵角度讲过同一件事：$\mathbf{x}(t)=\sum c_ie^{\lambda_it}\mathbf{v}_i$。<strong>方程换了写法，特征值的地位没变。</strong></p>
+
+<h3>三种根，三种命运</h3>
+
+<p>判别式 $\Delta=4\omega_n^2(\zeta^2-1)$ 的符号把情形分成三类。注意 $\omega_n&gt;0$，所以符号只由 $\zeta-1$ 决定。</p>
+
+<table>
+  <thead><tr><th style="width:15%">情形</th><th style="width:22%">特征根</th><th style="width:30%">通解</th><th>行为</th></tr></thead>
+  <tbody>
+    <tr><td>$\zeta&gt;1$<br>过阻尼</td><td>两个相异负实根<br>$\lambda_{1,2}=-\zeta\omega_n\pm\omega_n\sqrt{\zeta^2-1}$</td><td>$x=c_1e^{\lambda_1t}+c_2e^{\lambda_2t}$</td><td>单调回到零，<strong>不穿过零</strong>（当初速度为 0 时）</td></tr>
+    <tr><td>$\zeta=1$<br>临界阻尼</td><td>二重根 $\lambda=-\omega_n$</td><td>$x=(c_1+c_2t)e^{-\omega_nt}$</td><td>不振荡前提下<strong>最快</strong>回到零</td></tr>
+    <tr><td>$0&lt;\zeta&lt;1$<br>欠阻尼</td><td>共轭复根 $-\zeta\omega_n\pm i\omega_d$<br>$\omega_d=\omega_n\sqrt{1-\zeta^2}$</td><td>$x=e^{-\zeta\omega_nt}\big(A\cos\omega_dt+B\sin\omega_dt\big)$</td><td>衰减振荡，穿过零无穷多次</td></tr>
+    <tr><td>$\zeta=0$<br>无阻尼</td><td>纯虚根 $\pm i\omega_n$</td><td>$x=A\cos\omega_nt+B\sin\omega_nt$</td><td>等幅振荡，永不停止</td></tr>
+    <tr><td>$\zeta&lt;0$<br>负阻尼</td><td>实部为正</td><td>含 $e^{+|\sigma|t}$</td><td>振幅<strong>增长</strong>，发散</td></tr>
+  </tbody>
+</table>
+
+<p>三行值得单独说。</p>
+
+<p><strong>欠阻尼那一行是整张表的中心。</strong>$\omega_d=\omega_n\sqrt{1-\zeta^2}$ 叫<strong>阻尼固有频率</strong>（damped natural frequency），它是"实际看到的振动有多快"；而 $\omega_n$ 是"如果没阻尼会多快"。$\zeta$ 越大，$\omega_d$ 越小——阻尼不只是让振幅变小，它还让振荡<strong>变慢</strong>。这一点很多人第一次会意外：$\zeta=0.3$ 时 $\omega_d=0.954\,\omega_n$，慢了约 $5\%$。</p>
+
+<p><strong>重根那一行的 $t$ 是从哪来的？</strong>它不能靠"代 $e^{\lambda t}$"得到（只能得到一个解），必须靠<strong>降阶</strong>或<strong>取极限</strong>。取极限的说法最漂亮：设 $\lambda_1=-\omega_n+\epsilon$、$\lambda_2=-\omega_n$，两个解是 $e^{\lambda_1t}$ 与 $e^{\lambda_2t}$。它们的差除以 $\epsilon$ 还是解（线性），于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lim_{\epsilon\to0}\frac{e^{(-\omega_n+\epsilon)t}-e^{-\omega_nt}}{\epsilon}
+=\frac{\mathrm{d}}{\mathrm{d}\lambda}e^{\lambda t}\Big|_{\lambda=-\omega_n}
+=t\,e^{-\omega_nt}.</script>
+<span class="tag">(20)</span>
+</div>
+
+<p>用 $\epsilon=0.01$、$t=2$ 试一下：$(\dots)/0.01=0.2734$，而 $te^{-t}=0.2707$，$\epsilon$ 再小一位就收敛到 $0.2709$。<strong>重根处的第二个解，是两个几乎重合的指数函数的"差商"。</strong>这解释了为什么 $\zeta=1$ 时响应里会出现 $t$ 这个因子，也解释了为什么"刚好不振"是"回到零最快"的那个临界——再小一点就开始振荡，再大一点就被慢根拖住。</p>
+
+<p><strong>负阻尼不是数学玩具。</strong>$\zeta&lt;0$ 意味着 $c&lt;0$，系统在向环境<strong>吸取</strong>能量：气动弹性里的颤振、轮胎在附着极限附近的"自激摆振"、驾驶员在高速下过度修正引起的"人车耦合振荡"，都是负阻尼。它的数学特征只有一个：特征值实部变正。</p>
+
+<h3>初始条件怎么定两个常数</h3>
+
+<p>以欠阻尼为例。$x(t)=e^{-\sigma t}(A\cos\omega_dt+B\sin\omega_dt)$，其中 $\sigma=\zeta\omega_n$。求导：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x(0)=A,\qquad \dot x(0)=B\omega_d-\sigma A
+\quad\Longrightarrow\quad
+A=x_0,\quad B=\frac{v_0+\sigma x_0}{\omega_d}.</script>
+<span class="tag">(21)</span>
+</div>
+
+<p>把它用在悬架上。取单轮簧上质量 $m_s=350\ \text{kg}$、悬架刚度 $k=20\ \text{kN/m}$、阻尼 $c=1587\ \text{N/(m/s)}$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\omega_n=\sqrt{\frac{20000}{350}}=7.559\ \text{rad/s}\;(1.203\ \text{Hz}),
+\qquad
+\zeta=\frac{1587}{2\sqrt{20000\times350}}=0.300.</script>
+<span class="tag">(22)</span>
+</div>
+
+<p>这就是本单元反复出现的"$\omega_n\approx1.2\ \text{Hz}$、$\zeta\approx0.3$"。给车身一个初始位移 $x_0=20\ \text{mm}$（比如刚压过一个减速带）、初速度为零，则 $A=0.020$，$B=\sigma x_0/\omega_d=2.268\times0.020/7.211=0.00629$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x(t)=e^{-2.268t}\big(0.020\cos 7.211t+0.00629\sin 7.211t\big)\ \text{m}.</script>
+<span class="tag">(23)</span>
+</div>
+
+<p>两个数就能读出全部：振荡周期 $T_d=2\pi/7.211=0.871\ \text{s}$；半周期后（$t=0.436\ \text{s}$）车身反向冲到</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">x=-0.020\,e^{-2.268\times0.436}=-0.020\times0.372=-7.4\ \text{mm},</script>
+<span class="tag">(24)</span>
+</div>
+
+<p>然后再回来 $+2.8\ \text{mm}$、$-1.0\ \text{mm}$……<strong>晃三下才停</strong>。这就是"过减速带后车身要晃几下"的定量解释，也是 $\zeta=0.3$ 这个数字的由来：它不是一个随便选的美学值，它是"舒适性（要软）"与"不晃（要阻尼）"之间的折中。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>对数衰减率：从一条实测曲线上读 $\zeta$</div>
+  <p>如果相邻两个同向峰值的幅度是 $x_1$ 与 $x_2$，那么</p>
+  <p>$\delta=\ln\dfrac{x_1}{x_2}=\dfrac{2\pi\zeta}{\sqrt{1-\zeta^2}}$，反过来 $\zeta=\dfrac{\delta}{\sqrt{4\pi^2+\delta^2}}$。</p>
+  <p>用上面的数：$\delta=2.268\times0.871=1.976$，$x_2/x_1=e^{-1.976}=0.139$——每过一个周期只剩 $14\%$。实测时只要量出"第二个峰是第一个峰的多少"，就能反算出 $\zeta$，不需要知道质量与刚度。这是振动试验里最常用的一招，也是"$\zeta$ 是系统的内禀性质"这句话最直接的应用。</p>
+</div>
+
+<h2 id="s6"><span class="num">6</span>阻尼比：一个数管四件事</h2>
+
+<p>现在做这一单元最关键的一次翻译：把"解"翻译成"指标"。工程师不关心 $e^{-\sigma t}\cos\omega_dt$，他关心的是<strong>过冲多少、多久到峰值、多久稳定</strong>。这一节要证明：这三个指标只由 $\zeta$ 与 $\omega_n$ 决定，而且 $\zeta$ 一个人管三件事。</p>
+
+<h3>阶跃响应的显式公式</h3>
+
+<p>受迫方程取输入为单位阶跃、直流增益为 1：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ddot y+2\zeta\omega_n\dot y+\omega_n^2y=\omega_n^2\cdot 1(t),
+\qquad y(0)=\dot y(0)=0.</script>
+<span class="tag">(25)</span>
+</div>
+
+<p>稳态 $y_{ss}=1$（因为左边 $y=1$ 时正好等于右端）。把 $y=1-x$ 代进去，$x$ 就满足齐次方程且 $x(0)=1$、$\dot x(0)=0$——正是上一节 (21) 中 $A=1$、$B=\sigma/\omega_d$ 的情形。于是（$0\le\zeta&lt;1$）</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y(t)=1-e^{-\zeta\omega_nt}\Big(\cos\omega_dt+\frac{\zeta}{\sqrt{1-\zeta^2}}\sin\omega_dt\Big).</script>
+<span class="tag">(26)</span>
+</div>
+
+<p>对上式求导，会发生一次惊人的化简（$\sigma^2+\omega_d^2=\omega_n^2$）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot y(t)=\frac{\omega_n^2}{\omega_d}\,e^{-\zeta\omega_nt}\sin\omega_dt.</script>
+<span class="tag">(27)</span>
+</div>
+
+<p>导数里<strong>只剩一个正弦</strong>。这直接给出三件事：第一，$\dot y=0$ 当且仅当 $\omega_dt=k\pi$，所以第一个峰值在 $t_p=\pi/\omega_d$；第二，峰值之后每隔半个周期再来一个极值（越来越小）；第三，把 $t_p$ 代回 (26)，$\cos\pi=-1$、$\sin\pi=0$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">M_p=y(t_p)-1=e^{-\pi\zeta/\sqrt{1-\zeta^2}},
+\qquad
+t_p=\frac{\pi}{\omega_n\sqrt{1-\zeta^2}}.</script>
+<span class="tag">(28)</span>
+</div>
+
+<p>这两个公式是控制工程里最常用的两行。注意它们的结构：<strong>$t_p$ 反比于 $\omega_n$，$M_p$ 与 $\omega_n$ 无关</strong>。这就是"两个数分工"的第一处证据——$\omega_n$ 只管把时间轴拉伸，$\zeta$ 只管形状。第 12 节会把这件事严格化。</p>
+
+<h3>四种 $\zeta$，四条曲线</h3>
+
+<p>下图把所有 $\omega_n$ 都归一化成 1，只改 $\zeta$。它应该成为你脑子里的"标准像"：以后看到任何一条阶跃响应，先判断它像哪条。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,20], "y":[-0.05,1.8], "w":640, "h":410, "grid":1,
+  "xlabel":"ω_n t （无量纲时间）", "ylabel":"y / y_ss",
+  "title":"二阶系统阶跃响应：形状只看 ζ，ω_n 只负责把横轴拉长或压短",
+  "series":[
+    {"fn":"1-exp(-0.1*x)*(cos(0.995*x)+0.1005*sin(0.995*x))", "color":"crimson", "label":"ζ = 0.1  超调 72.9%"},
+    {"fn":"1-exp(-0.3*x)*(cos(0.9539*x)+0.3145*sin(0.9539*x))", "color":"gold", "label":"ζ = 0.3  超调 37.2%"},
+    {"fn":"1-exp(-1*x)*(1+x)", "color":"teal", "label":"ζ = 1  超调 0"},
+    {"fn":"1-1.0774*exp(-0.2679*x)+0.0774*exp(-3.7321*x)", "color":"indigo", "label":"ζ = 2  超调 0（更慢）"},
+    {"seg":[[0,1],[20,1]], "color":"muted", "dash":1, "width":1.2},
+    {"text":[10.6,1.70,"ζ 越小：冲得越高、振得越久"], "color":"muted", "size":11, "anchor":"start"},
+    {"text":[1.2,1.62,"ζ=0.1 的峰值 1.73"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[6.2,0.42,"ζ=2：慢根 −0.27 拖着它爬"], "color":"indigo", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">四条曲线，同一个方程，只有 $\zeta$ 不同。横轴是<strong>无量纲时间</strong> $\omega_nt$，所以这张图对任何 $\omega_n$ 都成立——悬架的 $1.2\ \text{Hz}$、转向的 $0.95\ \text{Hz}$、跟车的 $0.08\ \text{Hz}$，形状都在这四条里。</p>
+    <p><strong>怎么读：</strong>看峰值高度（= 超调）、看第一峰的位置（= 峰值时间）、看曲线多久钻进 $\pm2\%$ 带（= 调节时间）。$72.9\%$、$37.2\%$、$0$、$0$ 这四个数字来自式 (28)：$\zeta=0.1$ 时 $e^{-0.316}=0.729$，$\zeta=0.3$ 时 $e^{-0.988}=0.372$。</p>
+    <p><strong>最反直觉的一条：</strong>$\zeta=2$ 那条（靛蓝）虽然完全不过冲，但它比 $\zeta=0.3$ 那条<strong>慢得多</strong>——到 $t=10$ 还没完全到位。过阻尼不是"更稳所以更好"，它是"用速度换平稳"。第 13 节的悬架会告诉你为什么不能一味加大阻尼。</p>
+  </div>
+</div>
+
+<h3>一张可以贴在墙上的数字表</h3>
+
+<p>下面这些数全部是按式 (28) 与数值积分算出来的（$\omega_n=1$，第 14 节的 RK4 程序会复现它们）。$t_s$ 定义为"最后一次离开 $\pm2\%$ 带的时刻"。</p>
+
+<table>
+  <thead><tr><th style="width:12%">$\zeta$</th><th style="width:15%">超调 $M_p$</th><th style="width:15%">峰值时间 $t_p$</th><th style="width:16%">$t_s$（$\pm2\%$）</th><th style="width:16%">$t_s$（$\pm5\%$）</th><th>$4/(\zeta\omega_n)$</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0.1</td><td class="num">72.9%</td><td class="num">3.16</td><td class="num">38.4</td><td class="num">29.0</td><td class="num">40.0</td></tr>
+    <tr><td class="num">0.2</td><td class="num">52.7%</td><td class="num">3.21</td><td class="num">19.6</td><td class="num">13.7</td><td class="num">20.0</td></tr>
+    <tr><td class="num">0.3</td><td class="num">37.2%</td><td class="num">3.29</td><td class="num">11.2</td><td class="num">10.1</td><td class="num">13.3</td></tr>
+    <tr><td class="num">0.45</td><td class="num">20.5%</td><td class="num">3.52</td><td class="num">8.3</td><td class="num">5.2</td><td class="num">8.9</td></tr>
+    <tr><td class="num">0.5</td><td class="num">16.3%</td><td class="num">3.63</td><td class="num">8.1</td><td class="num">5.3</td><td class="num">8.0</td></tr>
+    <tr><td class="num">0.7</td><td class="num">4.6%</td><td class="num">4.40</td><td class="num">6.0</td><td class="num">2.9</td><td class="num">5.7</td></tr>
+    <tr><td class="num">1.0</td><td class="num">0</td><td class="num">—</td><td class="num">5.8</td><td class="num">4.7</td><td class="num">4.0</td></tr>
+    <tr><td class="num">2.0</td><td class="num">0</td><td class="num">—</td><td class="num">14.9</td><td class="num">11.5</td><td class="num">2.0</td></tr>
+  </tbody>
+</table>
+
+<p>最后两列是给你看清一件事：<strong>$t_s\approx4/(\zeta\omega_n)$ 只是一个"中等阻尼下的经验公式"，不是定律。</strong>$\zeta=0.7$ 时它偏保守（$5.7$ vs $6.0$，还不错）；$\zeta=0.3$ 时它偏大（$13.3$ vs $11.2$）；$\zeta=2$ 时它错得离谱（$2.0$ vs $14.9$，差 7 倍）——因为过阻尼时主导项不是 $e^{-\zeta\omega_nt}$，而是那个<strong>慢根</strong> $\lambda=-0.268\omega_n$，时间常数是 $1/0.268=3.73/\omega_n$，$4$ 倍就是 $14.9/\omega_n$。所以工程上写"$t_s\le 4/(\zeta\omega_n)$"时，请同时注明 $0.3\le\zeta\le0.8$。</p>
+
+<h3>$\zeta$ 的几何身份：它就是极点的夹角余弦</h3>
+
+<p>把两个根写成 $\lambda=-\zeta\omega_n\pm i\omega_n\sqrt{1-\zeta^2}$。它们的模是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|\lambda|=\omega_n\sqrt{\zeta^2+(1-\zeta^2)}=\omega_n,</script>
+<span class="tag">(29)</span>
+</div>
+
+<p>也就是说，<strong>所有阻尼比不同的二阶系统的极点，都落在以原点为圆心、半径 $\omega_n$ 的圆上</strong>。而 $\zeta$ 是这个点与负实轴夹角 $\theta$ 的余弦：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\cos\theta=\frac{\zeta\omega_n}{\omega_n}=\zeta.</script>
+<span class="tag">(30)</span>
+</div>
+
+<p>$\zeta=0$ 时极点在虚轴上（$\theta=90^\circ$，等幅）；$\zeta=1$ 时极点落在负实轴上（$\theta=0$，不振）；$\zeta=0.3$ 时 $\theta=72.5^\circ$。u13 会把这幅图画成 $s$ 平面上的等 $\zeta$ 射线与等 $\omega_n$ 圆——但它的全部内容，就是这一行。你在那里看到的"极点越靠左越稳、越靠上越快"，在这里已经算完了。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>把 $\zeta$ 当"好坏指标"之前，先记住三件事</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>$\zeta$ 不是"越大越稳"。</strong>稳定性只看实部符号，$\zeta&gt;0$ 就稳定。$\zeta$ 大只意味着"不振"，代价是慢。$\zeta=2$ 的调节时间是 $\zeta=0.7$ 的 $2.5$ 倍。</li>
+    <li><strong>超调可以为零，但"零超调"不等于"无振荡"。</strong>过阻尼系统在<strong>某些初始条件下</strong>仍可能穿过零一次（比如给一个足够大的反向初速度）。"不过冲"是对阶跃输入而言的。</li>
+    <li><strong>这套数字只对"线性二阶"精确。</strong>真实的转向响应里有执行器延迟、有饱和、有摩擦，实测曲线不会严格落在 (26) 上。工程上把实测拟合到二阶模型，得到的是<strong>等效</strong> $\zeta$——它能预测、能比较、能设计，但它不是物理参数。</li>
+  </ol>
+</div>
+<h2 id="s7"><span class="num">7</span>受迫响应：特解、稳态与共振</h2>
+
+<p>到目前为止我们只解了齐次方程（没有输入）。但车不是自己动的，它一直在被输入推着：方向盘、油门、路面。这一节处理有输入的情形。核心结论只有一句，但它的推论极多：</p>
+
+<div class="theorem">
+  <div class="head">定理 · 线性方程的通解结构 <em>SUPERPOSITION</em></div>
+  <p>对线性非齐次方程 $L[y]=u(t)$，若 $y_p$ 是它的任一特解（particular solution），$y_h$ 是对应齐次方程 $L[y]=0$ 的通解，则</p>
+  <script type="text/x-tex" data-display="1">y=y_h+y_p</script>
+  <p>是原方程的通解。也就是说：<strong>通解 = 齐次通解 + 一个特解</strong>。</p>
+  <div class="proof">
+    <p>$L$ 是线性的，所以 $L[y_h+y_p]=L[y_h]+L[y_p]=0+u=u$，故 $y_h+y_p$ 是解。反过来，若 $y$ 与 $y_p$ 都是解，则 $L[y-y_p]=u-u=0$，故 $y-y_p$ 是齐次解。于是所有解都能写成 $y_h+y_p$ 的形式。$\square$</p>
+    <span class="qed">∎</span>
+  </div>
+</div>
+
+<p>这个定理在工程上有一个更响的名字：<strong>瞬态 + 稳态</strong>。因为齐次解里每一项都带 $e^{\lambda t}$，而稳定系统的 $\operatorname{Re}\lambda&lt;0$，所以 $y_h\to0$。于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">y(t)=y_h(t)+y_p(t),
+\qquad y_h\ \text{是瞬态（按 }e^{-\zeta\omega_nt}\text{ 衰减）},\quad
+y_p\ \text{是稳态（一直存在）}.</script>
+<span class="tag">(31)</span>
+</div>
+
+<p>所以"系统最终会怎样"这个问题，<strong>只需要看特解</strong>；"系统要多久才到那里"这个问题，<strong>只需要看齐次解</strong>。两件事可以分开算、分开设计——这是线性系统给工程师的最大礼物。</p>
+
+<h3>阶跃输入：稳态就是静态增益</h3>
+
+<p>若 $u\equiv U$ 是常数，特解就是常数 $y_p=y_{ss}$，代进去得 $\omega_n^2y_{ss}=\omega_n^2U$，即 $y_{ss}=U$（直流增益为 1 时）。更一般地，$y_{ss}=G(0)U$，其中 $G(0)$ 是静态增益——(10) 已经在一阶情形算过。</p>
+
+<p>于是阶跃响应的完整形状是：<strong>一条从 0 爬向 $G(0)U$ 的曲线，爬的过程由 $y_h$ 决定</strong>。二阶情形就是 (26)，一阶情形就是 (9)。所以"超调"这件事的本质是：<strong>$y_h$ 衰减得不够快，在它还带着负号的时候，$y_p$ 已经把总量推过了头</strong>。</p>
+
+<h3>正弦输入：频率响应与共振</h3>
+
+<p>现在换一个输入：$u(t)=\sin\omega t$。稳态解不再是常数，而是同频率的正弦（线性系统不改变频率，只改变幅值与相位）。把 $y_p=A\sin(\omega t+\varphi)$ 代进去，或者用复指数 $u=\operatorname{Im}\{e^{i\omega t}\}$ 与 $y_p=\operatorname{Im}\{G(i\omega)e^{i\omega t}\}$（欧拉公式，回指 u06），两分钟就能解出</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">G(i\omega)=\frac{\omega_n^2}{(\omega_n^2-\omega^2)+2i\zeta\omega_n\omega}
+=\frac{1}{(1-r^2)+2i\zeta r},\qquad r=\frac{\omega}{\omega_n}.</script>
+<span class="tag">(32)</span>
+</div>
+
+<p>$G(i\omega)$ 叫<strong>频率响应</strong>（frequency response）：它的模是"输入振幅被放大多少倍"，它的辐角是"输出落后多少"。把模与辐角分开写：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">|G(i\omega)|=\frac{1}{\sqrt{(1-r^2)^2+(2\zeta r)^2}},
+\qquad
+\varphi=-\operatorname{atan2}\big(2\zeta r,\ 1-r^2\big).</script>
+<span class="tag">(33)</span>
+</div>
+
+<p>相位这里必须用 <code>atan2</code>（两个参数），不能用单参数的 $\arctan$：$r&lt;1$ 时相位在 $0$ 到 $-90^\circ$ 之间，$r&gt;1$ 时落在 $-90^\circ$ 到 $-180^\circ$ 之间。用单参数 $\arctan$ 会把它算到第一象限去，符号就反了。</p>
+
+<p>对 $\zeta=0.3$ 算几张表，你会看到二阶系统最典型的三个区：</p>
+
+<table>
+  <thead><tr><th style="width:14%">$r=\omega/\omega_n$</th><th style="width:16%">$|G|$</th><th style="width:16%">相位 $\varphi$</th><th>物理</th></tr></thead>
+  <tbody>
+    <tr><td class="num">0.5</td><td class="num">1.238</td><td class="num">$-21.8^\circ$</td><td>低频区：略放大，几乎同相</td></tr>
+    <tr><td class="num">0.906</td><td class="num">1.747</td><td class="num">$-71.7^\circ$</td><td><strong>共振峰</strong>，放大最多</td></tr>
+    <tr><td class="num">1.0</td><td class="num">1.667</td><td class="num">$-90.0^\circ$</td><td>恰好同频：相位差正好 $90^\circ$</td></tr>
+    <tr><td class="num">1.5</td><td class="num">0.649</td><td class="num">$-144.2^\circ$</td><td>高频区：开始压制</td></tr>
+    <tr><td class="num">2.0</td><td class="num">0.310</td><td class="num">$-158.2^\circ$</td><td>输入频率翻倍，输出只剩三成</td></tr>
+    <tr><td class="num">3.0</td><td class="num">0.122</td><td class="num">$-167.3^\circ$</td><td>几乎完全跟不上，相位接近 $-180^\circ$</td></tr>
+  </tbody>
+</table>
+
+<p>三个区各有一句工程语言：<strong>低频跟得住</strong>（$|G|\approx1$，同相）、<strong>共振点附近放大</strong>（相位 $-90^\circ$，最容易出事）、<strong>高频跟不上</strong>（$|G|\to0$，相位趋于 $-180^\circ$）。第三点是好消息：路面短波激励、传感器噪声这些高频成分会被系统自动滤掉。<em>被动悬架之所以能"滤路"，靠的就是这条高频衰减。</em></p>
+
+<p>共振峰的位置与高度可以解析地求出来。把 $|G|^2$ 对 $r^2$ 求导令其为零，得 $r_p^2=1-2\zeta^2$，于是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">r_p=\sqrt{1-2\zeta^2},
+\qquad
+|G|_{\max}=\frac{1}{2\zeta\sqrt{1-\zeta^2}}.</script>
+<span class="tag">(34)</span>
+</div>
+
+<p>这个公式有两个立即可用的推论。第一，<strong>$\zeta\ge1/\sqrt2\approx0.707$ 时共振峰消失</strong>（$r_p^2\le0$），$|G|$ 随 $r$ 单调下降——这就是"$\zeta=0.707$ 是最大平坦"的来历，也是很多滤波器取这个阻尼比的原因。第二，$\zeta$ 很小时峰值约等于 $1/(2\zeta)$：$\zeta=0.3$ 时是 $1.747$（精确值）与 $1.667$（近似值），$\zeta=0.1$ 时是 $5.02$ 对 $5.0$——<strong>把阻尼减半，共振放大倍数加倍</strong>。这就是为什么减振设计里"降阻尼"永远是一个危险的念头：你换来的是共振点上一个翻倍的应力。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>为什么"瞬态消失"这句话要小心</div>
+  <p>我们说 $y_h\to0$，前提是系统<strong>稳定</strong>（$\operatorname{Re}\lambda&lt;0$）。如果系统不稳定，$y_h$ 会指数增长，此时"稳态"根本不存在，$y_p$ 被 $y_h$ 淹没。所以"瞬态 + 稳态"这个分解，隐含了稳定性假设。</p>
+  <p>还有第二种情况：$\operatorname{Re}\lambda=0$（临界）。此时 $y_h$ 不衰减也不增长，与 $y_p$ 同量级，两者叠加会出现"拍"（beat）——两个接近频率的正弦相加，包络缓慢起伏。开车时听到的某些"嗡嗡"声周期性变强变弱，往往是这个。</p>
+  <p>第三种情况更隐蔽：如果输入本身就在增长（比如爬坡时持续加速），特解也不是常数。这时"稳态"这个词失去意义，只能谈"相对平衡点"的行为——这正是第 10 节线性化要处理的事。</p>
+</div>
+
+<h2 id="s8"><span class="num">8</span>状态空间：把二阶拆成两个一阶</h2>
+
+<p>现在换一个视角，这个视角比前面所有技巧都重要。看二阶方程</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ddot y+2\zeta\omega_n\dot y+\omega_n^2y=\omega_n^2u.</script>
+<span class="tag">(35)</span>
+</div>
+
+<p>它的解是一条曲线，但<strong>决定下一刻的全部信息只有两个数</strong>：现在的位置 $y$ 与现在的速度 $\dot y$。给定了这两个数，未来完全确定（唯一性定理）。所以定义</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\mathbf{x}=\begin{bmatrix}x_1\\ x_2\end{bmatrix}=\begin{bmatrix}y\\ \dot y\end{bmatrix}
+\quad\Longrightarrow\quad
+\dot{\mathbf{x}}=\begin{bmatrix}0 & 1\\ -\omega_n^2 & -2\zeta\omega_n\end{bmatrix}\mathbf{x}
++\begin{bmatrix}0\\ \omega_n^2\end{bmatrix}u.</script>
+<span class="tag">(36)</span>
+</div>
+
+<p>一个二阶方程变成了两个一阶方程。这个矩阵叫<strong>伴随形式</strong>（companion form）：第一行是"$x_2$ 就是 $\dot x_1$"，第二行是原方程解出 $\ddot y$。$n$ 阶方程可以同样地变成 $n$ 个一阶方程，矩阵的第一行是 $(0,1,0,\dots,0)$，最后一行是系数的相反数。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 状态空间模型 <em>STATE-SPACE MODEL</em></div>
+  <p>把系统的"内部状态"打包成向量 $\mathbf{x}\in\mathbb{R}^n$，输入 $u\in\mathbb{R}^m$，输出 $y\in\mathbb{R}^p$，写成</p>
+  <script type="text/x-tex" data-display="1">\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u},\qquad
+  \mathbf{y}=C\mathbf{x}+D\mathbf{u}.</script>
+  <p>$A$ 叫系统矩阵（$n\times n$），$B$ 是输入矩阵，$C$ 是输出矩阵，$D$ 是直通矩阵。这个四元组 $(A,B,C,D)$ 就是系统的完整描述。<strong>系统的全部动态性质都在 $A$ 的特征值里</strong>（稳定性、振荡、快慢），$B$ 管"输入从哪进来"，$C$ 管"输出从哪看出去"，$D$ 管"有没有瞬时直通"。</p>
+</div>
+
+<p>为什么这个形式值得单独一节？四个理由，一个比一个实际。</p>
+
+<p><strong>其一，数值积分只认一阶。</strong>第 14 节的 RK4 程序里，核心那一行是 <code>return np.array([v, -2.0*z*wn*v - wn*wn*x])</code>——这已经是一个状态空间模型的右端了。任何二阶及以上的方程，想上计算机，第一步都是化成 (36)。</p>
+
+<p><strong>其二，多输入多输出（MIMO）不需要新理论。</strong>一个四轮悬架、一个横摆+侧倾+俯仰的整车模型，状态可能有十几个、输入有四个轮子的路面、输出有六个加速度。写成向量形式后，方程还是 $\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u}$，一个字母都没变。这就是"抽象"的价值：<em>问题的规模变了，问题的形式没变。</em></p>
+
+<p><strong>其三，稳定性、能控性、能观性都只依赖矩阵。</strong>第 9 节的稳定性判据是"$A$ 的特征值实部全负"；"这个输入能不能影响那个状态"问的是 $B$ 与 $A$ 张成的能控性矩阵的秩；"这个输出能不能反映那个状态"问的是 $C$ 的能观性。全部是线性代数（回指 u07）。</p>
+
+<p><strong>其四，控制器设计需要它。</strong>状态反馈 $\mathbf{u}=-K\mathbf{x}$ 把闭环变成 $\dot{\mathbf{x}}=(A-BK)\mathbf{x}$，于是"设计控制器"变成"选一个 $K$，把 $A-BK$ 的特征值放到你想要的位置"。这叫<strong>极点配置</strong>（pole placement）。u08 里"特征值决定命运"这句话，到这里才变成一句可执行的设计指令。</p>
+
+<h3>三个具体例子</h3>
+
+<p><strong>例一：定速巡航 + PI 控制器。</strong>取状态 $\mathbf{x}=(v,z)$，$z$ 是误差的积分，$\dot z=v_{\text{ref}}-v$，控制律 $F=K_p(v_{\text{ref}}-v)+K_iz$。代入 $m\dot v+cv=F$ 并整理（$\tau=m/c$）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot{\mathbf{x}}=
+\begin{bmatrix}-\dfrac{1+K_p}{m/c} & \dfrac{K_i}{m/c}\\ -1 & 0\end{bmatrix}\mathbf{x}
++\begin{bmatrix}K_p/(m/c)\\ 1\end{bmatrix}v_{\text{ref}}
+=\begin{bmatrix}-0.700 & 0.250\\ -1 & 0\end{bmatrix}\mathbf{x}+\cdots</script>
+<span class="tag">(37)</span>
+</div>
+
+<p>数字代入的是第 3 节的巡航车（$m/c=63.13\ \text{s}$）与一组设计好的增益 $K_p=43.2$、$K_i=15.8$。$A$ 的特征值是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\lambda=-0.350\pm0.357i
+\quad\Longrightarrow\quad
+\omega_n=0.500\ \text{rad/s},\quad \zeta=0.700.</script>
+<span class="tag">(38)</span>
+</div>
+
+<p>正好是设计目标。注意这里出现了一个漂亮的闭环：<strong>我们在第 6 节用 $\zeta,\omega_n$ 描述响应，在这里用增益 $K_p,K_i$ 去<em>指定</em> $\zeta,\omega_n$</strong>。这就是控制工程的日常——把"我想要 11 秒稳定、不振荡"翻译成"$K_p$ 取 43.2、$K_i$ 取 15.8"。$2\times2$ 矩阵的特征值如何随增益移动，就是根轨迹图要画的东西。</p>
+
+<p><strong>例二：悬架的 1/4 车模型（4 个状态）。</strong>取状态 $\mathbf{x}=(z_s,z_u,\dot z_s,\dot z_u)$，$z_s$ 是车身位移、$z_u$ 是车轮位移，$k_t$ 是轮胎刚度。运动方程是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">m_s\ddot z_s=-k_s(z_s-z_u)-c_s(\dot z_s-\dot z_u),\qquad
+m_u\ddot z_u=k_s(z_s-z_u)+c_s(\dot z_s-\dot z_u)-k_t(z_u-z_r).</script>
+<span class="tag">(39)</span>
+</div>
+
+<p>写成矩阵（$m_s=350$、$m_u=45$、$k_s=20000$、$k_t=200000$、$c_s=1587$）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">A=\begin{bmatrix}0&0&1&0\\ 0&0&0&1\\ -57.14&57.14&-4.54&4.54\\ 444.44&-4888.89&35.28&-35.28\end{bmatrix},
+\qquad
+\lambda=-1.92\pm7.05i,\;-17.99\pm66.57i.</script>
+<span class="tag">(40)</span>
+</div>
+
+<p>四个特征值，两个模态：低频那个 $|\lambda|/2\pi=1.12\ \text{Hz}$、$\zeta=0.262$，是<strong>车身模态</strong>（簧上质量在跳）；高频那个 $10.59\ \text{Hz}$、$\zeta=0.261$，是<strong>车轮模态</strong>（簧下质量在跳）。两个阻尼比恰好都接近 0.26，因为阻尼器主要作用在两者的相对运动上。</p>
+
+<p>这里有一个很重要的读法：<strong>4 个状态、2 个模态，而人只关心 1.12 Hz 那一个。</strong>所以工程上经常把 4 阶模型降成 2 阶，只保留车身模态，把车轮模态当成"高频扰动"忽略——这不是偷懒，这是<em>知道哪一部分信息对问题无关</em>。降阶的数学依据是：高频模态衰减得快（$\operatorname{Re}\lambda=-18$，时间常数 $56\ \text{ms}$），在关心的频段内它已经"跟得上"输入，可以当成代数约束消掉。</p>
+
+<p><strong>例三：纵向跟车（2 个状态）。</strong>状态取车距误差 $e$ 与它的变化率 $\dot e$。自车加速度取 $a=k_pe+k_v\dot e$（$k_p$ 管"距离差多少就补多少"，$k_v$ 管"相对速度的阻尼"），前车加速度 $a_{\text{lead}}$ 是外部输入：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\ddot e=-a_{\text{ego}}+a_{\text{lead}}
+\quad\Longrightarrow\quad
+\ddot e+k_v\dot e+k_pe=a_{\text{lead}}
+\quad\Longrightarrow\quad
+\omega_n=\sqrt{k_p},\ \zeta=\frac{k_v}{2\sqrt{k_p}}.</script>
+<span class="tag">(41)</span>
+</div>
+
+<p>取 $k_p=0.25\ \text{s}^{-2}$、$k_v=0.9\ \text{s}^{-1}$，得 $\omega_n=0.5\ \text{rad/s}$、$\zeta=0.9$。这是一个"很肉"的系统：调节时间 $4/(0.45)=8.9\ \text{s}$，超调只有 $0.15\%$。为什么 ACC 要调得这么肉？因为跟车的目标是<strong>乘客不晕</strong>，不是"快速到位"。第 13 节会算它的稳定性边界，以及一个正负号写错会怎样。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>状态不是唯一的</div>
+  <p>同一个系统可以有很多组状态。取 $(y,\dot y)$ 是一种，取 $(y,\; y+\tau\dot y)$ 也是一种，取模态坐标（对角化后的坐标）还是。它们之间差一个可逆线性变换 $\mathbf{x}=P\mathbf{z}$，于是 $\dot{\mathbf{z}}=P^{-1}AP\,\mathbf{z}+P^{-1}B\mathbf{u}$，而 $P^{-1}AP$ 与 $A$ <strong>有相同的特征值</strong>（u08 第 4 节证过）。</p>
+  <p>所以：<strong>状态是坐标，不是实体。</strong>特征值是实体。选哪组状态，取决于你想让哪件事看起来简单——想算特征值就对角化，想让数值条件好就用平衡实现，想让物理意义清楚就用位移速度。这也是为什么"这个状态有没有物理意义"这个问题常常问错了：有意义的是<em>由状态算出的可观测量</em>，而不是状态本身。</p>
+</div>
+<h2 id="s9"><span class="num">9</span>稳定性：只看特征值的符号</h2>
+
+<p>"稳定"这个词在工程里被用得很松。有人说"不发散就是稳定"，有人说"能回到原位才是稳定"，有人说"输出有界就是稳定"。先把三种定义摆清楚，再说为什么它们对线性系统是同一件事。</p>
+
+<div class="theorem">
+  <div class="head">定义 · 三种稳定性 <em>STABILITY</em></div>
+  <p><strong>Lyapunov 稳定：</strong>对任意 $\varepsilon&gt;0$，存在 $\delta&gt;0$，使得只要初始扰动 $\|\mathbf{x}(0)\|&lt;\delta$，就有对一切 $t\ge0$ 成立 $\|\mathbf{x}(t)\|&lt;\varepsilon$。说人话：<strong>起点近，就永远离得不远</strong>（允许一直绕圈，只要不越跑越远）。</p>
+  <p><strong>渐近稳定：</strong>Lyapunov 稳定，且 $\mathbf{x}(t)\to\mathbf{0}$。说人话：<strong>不仅不跑远，还会自己回来</strong>。</p>
+  <p><strong>不稳定：</strong>存在 $\varepsilon&gt;0$，无论 $\delta$ 多小，都能找到起点在 $\delta$ 内的扰动，使 $\|\mathbf{x}(t)\|$ 某一刻超过 $\varepsilon$。说人话：<strong>再小的扰动也会被放大</strong>。</p>
+</div>
+
+<p>对线性定常系统 $\dot{\mathbf{x}}=A\mathbf{x}$，这三种定义塌缩成一句关于特征值的话：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{Re}\lambda_i&lt;0\ \forall i
+\iff \text{渐近稳定};\qquad
+\operatorname{Re}\lambda_i\le0\ \text{且虚轴上的根都是单根}
+\iff \text{Lyapunov 稳定};\qquad
+\exists i,\ \operatorname{Re}\lambda_i&gt;0
+\iff \text{不稳定}.</script>
+<span class="tag">(42)</span>
+</div>
+
+<p>证明只需一行：$\mathbf{x}(t)=e^{At}\mathbf{x}_0=\sum c_ie^{\lambda_it}\mathbf{v}_i$（u08 式 40）。每一项都带 $e^{\operatorname{Re}\lambda_i\,t}$，所以只要有一个实部为正，那一项就指数增长，无论系数多小；只要所有实部为负，所有项都衰减到零；若某个实部为零且是单根，那一项是等幅振荡，有界但不收敛。至于"虚轴上的重根"，$e^{At}$ 里会出现 $t$ 的多项式因子（回到第 5 节的 $te^{\lambda t}$），于是<strong>多项式增长</strong>——有界性也被破坏。</p>
+
+<p>这条判据之所以重要，是因为它把"会不会炸"这个动态问题，变成了"根在左半平面还是右半平面"这个静态问题。<strong>你不需要解方程，甚至不需要知道初始条件，就能回答稳定性。</strong>这是数学对工程最实用的一次让步。</p>
+
+<h3>二阶：两个数就够</h3>
+
+<p>对 $2\times2$ 的 $A$，特征多项式是 $\lambda^2-(\operatorname{tr}A)\lambda+\det A$，两个根都在左半平面当且仅当</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\operatorname{tr}A&lt;0\quad\text{且}\quad\det A&gt;0.</script>
+<span class="tag">(43)</span>
+</div>
+
+<p>理由：两根之和等于 $\operatorname{tr}A$，之积等于 $\det A$。两根都负 $\Rightarrow$ 和负、积正；反过来，和负、积正说明两根同号（积正）且同为负（和负）。如果 $\det A&lt;0$，两根一正一负，必有正根；如果 $\det A&gt;0$ 但 $\operatorname{tr}A&gt;0$，两根同正。这张判据表在 u08 已经出现过一次，这里再抄一遍，因为它值得背下来：</p>
+
+<table>
+  <thead><tr><th style="width:22%">条件</th><th style="width:26%">特征根</th><th>相图形状</th></tr></thead>
+  <tbody>
+    <tr><td>$\det&gt;0,\ \operatorname{tr}&lt;0,\ \operatorname{tr}^2&gt;4\det$</td><td>两个负实根</td><td>稳定结点（stable node）</td></tr>
+    <tr><td>$\det&gt;0,\ \operatorname{tr}&lt;0,\ \operatorname{tr}^2&lt;4\det$</td><td>共轭复根，实部负</td><td>稳定焦点（stable focus）</td></tr>
+    <tr><td>$\det&gt;0,\ \operatorname{tr}&lt;0,\ \operatorname{tr}^2=4\det$</td><td>负重根</td><td>退化结点</td></tr>
+    <tr><td>$\det&lt;0$</td><td>一正一负实根</td><td>鞍点（saddle），必不稳定</td></tr>
+    <tr><td>$\det&gt;0,\ \operatorname{tr}=0$</td><td>纯虚根</td><td>中心（center），临界</td></tr>
+    <tr><td>$\det&gt;0,\ \operatorname{tr}&gt;0$</td><td>实部正</td><td>不稳定结点/焦点</td></tr>
+  </tbody>
+</table>
+
+<h3>三阶及以上：Routh–Hurwitz 判据</h3>
+
+<p>三阶方程 $\lambda^3+a_2\lambda^2+a_1\lambda+a_0=0$（$a_0&gt;0$）的根全在左半平面，当且仅当</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">a_2&gt;0,\quad a_1&gt;0,\quad a_0&gt;0,
+\quad\text{且}\quad a_2a_1&gt;a_0.</script>
+<span class="tag">(44)</span>
+</div>
+
+<p>最后那个不等式是关键：<strong>系数全正还不够，系数之间还要"够大"</strong>。用它看一个经典例子：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">s^3+3s^2+3s+K=0
+\quad\Longrightarrow\quad
+\text{稳定}\iff 0&lt;K&lt;3\times3=9.</script>
+<span class="tag">(45)</span>
+</div>
+
+<p>代入验证：$K=8$ 时根是 $-2.913$ 与 $-0.0435\pm1.657i$（全在左半平面）；$K=9$ 时根是 $-3$ 与 $\pm1.732i$（<strong>恰好</strong>在虚轴上，等幅振荡）；$K=9.5$ 时根是 $-3.041$ 与 $0.0204\pm1.767i$（<strong>实部变正</strong>，振荡发散）。系数从 $3,3,9$ 变到 $3,3,9.5$，只动了 $5\%$，系统从"稳"变成"炸"。</p>
+
+<p>这就是为什么工程上不以"稳定"为目标，而以<strong>稳定裕度</strong>（stability margin）为目标。衡量裕度最直观的两个量：特征值实部离虚轴多远（$\min_i|\operatorname{Re}\lambda_i|$），以及阻尼比多小（$\min_i\zeta_i$）。前者管"扰动衰减多快"，后者管"振荡多久才消"。一个 $\zeta=0.02$ 的系统在数学上是稳定的，在工程上是不可接受的——因为任何一点模型误差都能把它推到虚轴右边。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 三个"稳定边界"的数字</div>
+  <p><strong>横摆：临界车速 $114.6\ \text{km/h}$。</strong>u08 算过，二自由度模型的稳定性在 $\det A=0$ 处翻转。$\det A=0$ 意味着一个特征值穿过零点，系统从"收敛"变成"单调发散"。这不是振荡失稳，是<strong>静不稳定</strong>——车尾会一直往一边甩，反打才能救。数学上它只是 $\operatorname{tr}$ 与 $\det$ 那个判据的边界。</p>
+  <p><strong>巡航：积分增益的上限。</strong>第 8 节的两状态模型是二阶的；若把执行器 $0.5\ \text{s}$ 的滞后也算进来，特征方程升到三阶：$31.57s^3+63.63s^2+(1+K_p)s+K_i=0$。用 (44) 的判据：$63.63(1+K_p)&gt;31.57K_i$，即</p>
+  <script type="text/x-tex" data-display="1">K_i&lt;2.016\,(1+K_p).</script>
+  <p>取 $K_p=43.2$，则 $K_i$ 不能超过 $89.1$——现在的 $15.8$ 还有 $5.6$ 倍余量。这条约束的含义很直接：<strong>积分器记得越久，相位损失越大；增益不是越大越好，超过某个值就从"更快"变成"更抖"。</strong></p>
+  <p><strong>跟车：$\zeta$ 与放大。</strong>第 8 节的跟车模型 $\omega_n=\sqrt{k_p}$、$\zeta=k_v/(2\sqrt{k_p})$。若把 $k_v$ 从 $0.9$ 降到 $0.4$，$\zeta$ 变成 $0.4$，共振峰 $1/(2\times0.4\times\sqrt{1-0.16})=1.36$——前车的加速度扰动会在自车上<strong>放大 36%</strong>。车队里五辆车跟下来，$1.36^4=3.4$ 倍，这就是"幽灵拥堵"（phantom traffic jam）的线性版本。</p>
+</div>
+
+<h2 id="s10"><span class="num">10</span>线性化：雅可比矩阵就是切线</h2>
+
+<p>前面九节几乎都在讲线性方程。但真实世界是非线性的：气动阻力是 $v^2$，轮胎侧偏力会饱和，发动机扭矩是一条查表曲线。我们之所以还能用线性工具，靠的是一个从 u04 就埋下的伏笔：<strong>任何光滑函数在一点附近都近似等于它的切线</strong>。</p>
+
+<p>先看一维。设 $\dot x=f(x)$，$x_*$ 是<strong>平衡点</strong>（equilibrium），即 $f(x_*)=0$。在 $x_*$ 处展开：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot x=f(x)\approx f(x_*)+f'(x_*)(x-x_*)=f'(x_*)\,(x-x_*)
+\quad\Longrightarrow\quad
+\dot{\tilde x}=\lambda\tilde x,\quad \lambda=f'(x_*),</script>
+<span class="tag">(46)</span>
+</div>
+
+<p>其中 $\tilde x=x-x_*$ 是<strong>偏离量</strong>。于是一维非线性系统的局部稳定性只由<strong>一个数</strong>决定：$f'(x_*)&lt;0$ 稳定，$f'(x_*)&gt;0$ 不稳定。几何上：<strong>$f$ 在平衡点处的斜率若向下穿过零，就是稳定的</strong>——因为右边（$x&gt;x_*$）$f&lt;0$，会把状态往左推回来；左边同理。</p>
+
+<p>这个"斜率"推广到 $n$ 维，就是雅可比矩阵（Jacobian）：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">J=\begin{bmatrix}
+\dfrac{\partial f_1}{\partial x_1} & \cdots & \dfrac{\partial f_1}{\partial x_n}\\
+\vdots & \ddots & \vdots\\
+\dfrac{\partial f_n}{\partial x_1} & \cdots & \dfrac{\partial f_n}{\partial x_n}
+\end{bmatrix}_{\mathbf{x}=\mathbf{x}_*},
+\qquad
+\dot{\tilde{\mathbf{x}}}=J\,\tilde{\mathbf{x}}.</script>
+<span class="tag">(47)</span>
+</div>
+
+<p>每一行是一个方程对每个状态的一阶偏导（回指 u04 的多变量泰勒展开）。$J$ 是 $f$ 在 $\mathbf{x}_*$ 处最好的线性近似，正如导数是函数在一点处最好的线性近似。<strong>线性化不是"忽略高阶项"这么一句敷衍的话，它是"用切线代替曲线"，而切线是唯一在切点处一阶重合的直线。</strong></p>
+
+<h3>例：单摆的两个平衡点</h3>
+
+<p>摆长 $L=1\ \text{m}$、阻尼系数 $b/m=0.5\ \text{s}^{-1}$，状态 $x_1=\theta$、$x_2=\dot\theta$：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot x_1=x_2,\qquad
+\dot x_2=-\frac{g}{L}\sin x_1-\frac{b}{m}x_2.</script>
+<span class="tag">(48)</span>
+</div>
+
+<p>平衡点有两个：下垂 $x_*=(0,0)$ 与倒立 $x_*=(\pi,0)$。雅可比是</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">J(x_1)=\begin{bmatrix}0 & 1\\ -\dfrac{g}{L}\cos x_1 & -\dfrac{b}{m}\end{bmatrix}
+\quad\Longrightarrow\quad
+J(0)=\begin{bmatrix}0&1\\ -9.81&-0.5\end{bmatrix},\quad
+J(\pi)=\begin{bmatrix}0&1\\ 9.81&-0.5\end{bmatrix}.</script>
+<span class="tag">(49)</span>
+</div>
+
+<p>$J(0)$ 的特征值是 $-0.25\pm3.122i$——稳定焦点，摆会绕下垂位置摆几下然后停下（$\zeta=0.08$，$0.50\ \text{Hz}$）。$J(\pi)$ 的特征值是 $2.892$ 与 $-3.392$——<strong>鞍点</strong>，一个正一个负：绝大多数扰动会让它倒下去，但恰好沿着"稳定流形"推，它能停在倒立位置。<em>倒立摆控制器做的，就是把那个正特征值搬回左半平面。</em></p>
+
+<h3>例：把二次阻力换成切线</h3>
+
+<p>回到第 3 节的巡航车。阻力 $F(v)=176.6+0.396v^2$（N）。在 $v_*=30\ \text{m/s}$ 处线性化：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">F(v)\approx F(v_*)+c\,(v-v_*),
+\qquad
+c=F'(v_*)=2\times0.396\times30=23.76\ \text{N/(m/s)}.</script>
+<span class="tag">(50)</span>
+</div>
+
+<p>下图画出了这条曲线与它的切线。它同时说明线性化<strong>什么时候可靠、什么时候不可靠</strong>——这是工程师最需要判断的事。</p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,45], "y":[-0.2,1.1], "w":580, "h":390, "grid":1,
+  "xlabel":"v / (m/s)", "ylabel":"F_resist / kN",
+  "title":"线性化 = 取切线：在 v*=30 m/s 处把二次阻力换成一条直线",
+  "series":[
+    {"fn":"0.1766+0.000396*x^2", "color":"indigo", "label":"F(v) = 0.177 + 0.396 v²"},
+    {"fn":"0.533+0.02376*(x-30)", "color":"gold", "dash":1, "label":"切线：F* + c (v − v*)"},
+    {"rect":[25,-0.2,35,1.1], "color":"teal", "opacity":0.07},
+    {"points":[[30,0.533]], "mark":"dot", "color":"crimson", "size":4.5},
+    {"text":[31.0,0.60,"v* = 30 m/s"], "color":"crimson", "size":11, "anchor":"start"},
+    {"text":[24.4,0.95,"25–35 m/s：切线误差 < 3%"], "color":"teal", "size":10.5, "anchor":"start"},
+    {"text":[6.0,0.78,"20 m/s 处误差 12%"], "color":"crimson", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">靛蓝是真实阻力，金色虚线是切线。两者在 $30\ \text{m/s}$ 相切，两侧逐渐分开。浅绿带是"$\pm5\ \text{m/s}$"的范围。</p>
+    <p><strong>算一下误差：</strong>$v=25$ 时真值 $0.424\ \text{kN}$、切线 $0.414$，差 $2.3\%$；$v=35$ 时真值 $0.662$、切线 $0.652$，差 $1.5\%$。所以<strong>在 $25$–$35\ \text{m/s}$ 内，用一条直线代替曲线是安全的</strong>。但 $v=20$ 时真值 $0.335$、切线 $0.295$，差 $12\%$——已经不能忽略了。</p>
+    <p><strong>结论：</strong>线性化永远有效，但只在<strong>工作点附近</strong>有效。"附近"有多大，由误差预算决定，不是由数学决定。工程上判断这件事的标准做法是：把线性化模型的预测与非线性模型在整条工况范围上对比，画出误差带，再决定要不要分段线性化。</p>
+  </div>
+</div>
+
+<h3>线性化能保证什么，不能保证什么</h3>
+
+<p>这是全节最需要记住的一段。线性化给出了一个<strong>线性</strong>系统的稳定性，而原系统是<strong>非线性</strong>的。凭什么用它？</p>
+
+<div class="theorem">
+  <div class="head">定理 · Hartman–Grobman（叙述） <em>LINEARIZATION PRINCIPLE</em></div>
+  <p>设 $\mathbf{x}_*$ 是非线性系统 $\dot{\mathbf{x}}=f(\mathbf{x})$ 的平衡点，$f$ 连续可微，$J$ 是 (47) 的雅可比矩阵。若 $J$ 的<strong>所有特征值都不在虚轴上</strong>（这样的平衡点叫双曲的，hyperbolic），则非线性系统在 $\mathbf{x}_*$ 附近的轨道结构与线性系统 $\dot{\tilde{\mathbf{x}}}=J\tilde{\mathbf{x}}$ <strong>拓扑等价</strong>：稳定就都稳定，鞍点就都是鞍点，焦点就都是焦点。</p>
+  <p>换句话说：<strong>稳定性这个定性结论，可以严格地由线性化继承下来</strong>，不需要"近似"两个字。</p>
+</div>
+
+<p>但定理有前提，而前提一旦被破坏，结论就可能完全相反。三个反例，每个都值得记：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\dot x=-x^3:\ \lambda=0\ \text{但稳定};\qquad
+\dot x=+x^3:\ \lambda=0\ \text{但发散};\qquad
+\dot x=x^2:\ \lambda=0\ \text{且从右边出发时发散}.</script>
+<span class="tag">(51)</span>
+</div>
+
+<p>三个方程在原点处的线性化都得到 $\lambda=0$，都在虚轴上，所以定理<strong>不适用</strong>——而它们的真实行为各不相同（第一个渐近稳定，第二个不稳定，第三个只在一侧稳定）。这说明：<strong>线性化是一把只在"非临界"处才锋利的刀。</strong>工程上遇到"特征值恰好落在虚轴上"的情形（无阻尼振子、纯积分器、临界增益），必须换工具：能量方法（Lyapunov 函数）、中心流形、或者直接数值仿真。</p>
+
+<div class="block warn">
+  <div class="label"><span class="ico">⚠</span>把线性化用到工程上，会犯的四个错</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>在错误的工作点线性化。</strong>线性化必须在<strong>平衡点</strong>（或轨迹上的工作点）做。在 $v=0$ 处线性化巡航模型，得到 $c=0$、$\tau=\infty$——一个"永远不动"的系统，这是数学上正确、工程上无用的结论。</li>
+    <li><strong>把局部结论当全局结论。</strong>线性化证明了"小扰动会回来"，没证明"大扰动会回来"。$\sin\theta\approx\theta$ 在 $\theta=30^\circ$ 处误差 $4.5\%$，在 $90^\circ$ 处完全失效。</li>
+    <li><strong>忘了饱和。</strong>轮胎侧偏力在滑移角约 $6^\circ$ 之后饱和，此后 $F'(\alpha)\to0$，线性化给出的"刚度"高估了可用力。所有基于线性模型的 ESC 与扭矩分配算法，都要额外处理饱和区。</li>
+    <li><strong>在多平衡点系统里只线性化一个。</strong>第 (48) 的单摆有两个平衡点，一个稳一个不稳。整车模型在"直线"与"极限转弯"两个工作点上的线性化，会给出完全不同的 $A$——所以增益调度（gain scheduling）才存在。</li>
+  </ol>
+</div>
+<h2 id="s11"><span class="num">11</span>相图：时间被抹掉，命运还在</h2>
+
+<p>前面所有图都把时间画在横轴上。但时间只是一个参数——真正决定系统"性格"的是<strong>状态空间里的几何形状</strong>。把时间从图里抹掉，剩下的就是<strong>相图</strong>（phase portrait）：状态空间里每一点都画一个箭头，指出"如果此刻在这里，下一刻往哪走"。</p>
+
+<p>一维的情形最简单。$\dot x=f(x)$，相空间就是一条直线，每点一个箭头：$f&gt;0$ 向右，$f&lt;0$ 向左。箭头汇聚的点是<strong>稳定平衡点</strong>，发散的点是<strong>不稳定平衡点</strong>。判据就是第 10 节的 (46)：$f'(x_*)&lt;0$ 稳定，$&gt;0$ 不稳定。</p>
+
+<p>二维的情形，轨道不能相交（唯一性定理），所以整个平面被一族互不相交的曲线铺满。想画出这些曲线，不必解方程——把两个方程相除就能消掉时间：</p>
+
+<div class="eq">
+<script type="text/x-tex" data-display="1">\frac{\mathrm{d}x_2}{\mathrm{d}x_1}=\frac{\dot x_2}{\dot x_1}=\frac{g(x_1,x_2)}{f(x_1,x_2)}.</script>
+<span class="tag">(52)</span>
+</div>
+
+<p>这是一个一阶方程，它的解就是轨道。时间被彻底消掉了，只剩下"谁跟着谁走"的几何关系。这也解释了为什么相图里看不到"多快"——同一族轨道，走得快慢是另一回事。</p>
+
+<h3>三张基本图形</h3>
+
+<p>线性系统 $\dot{\mathbf{x}}=A\mathbf{x}$ 的相图只有这几种（其余都是它们的退化或组合）。它们由 $A$ 的两个特征值决定，而特征值又由 $\det A$ 与 $\operatorname{tr}A$ 决定——所以看一张相图，等于看一对数。</p>
+
+<div class="cards">
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3], "y":[-3,3], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["2.6*exp(-0.3*t)*cos(t)","-2.6*exp(-0.3*t)*sin(t)",0,12.57], "color":"indigo", "width":1.5},
+    {"param":["1.7*exp(-0.3*t)*cos(t)","-1.7*exp(-0.3*t)*sin(t)",0,12.57], "color":"indigo", "width":1.5},
+    {"param":["0.9*exp(-0.3*t)*cos(t)","-0.9*exp(-0.3*t)*sin(t)",0,12.57], "color":"indigo", "width":1.5},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4}
+  ]
+}
+</script></div>
+    <p><strong>稳定焦点</strong>（$\lambda=-0.3\pm i$）。螺旋向内。特征值是共轭复根、实部为负。对应欠阻尼：阶跃响应会振荡，相图上是"绕圈但越来越小"。圈数越多，$\zeta$ 越小。</p>
+  </div>
+
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3], "y":[-3,3], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["2.4*exp(-t)","2.2*exp(-2*t)",0,4], "color":"teal", "width":1.5},
+    {"param":["-2.4*exp(-t)","2.2*exp(-2*t)",0,4], "color":"teal", "width":1.5},
+    {"param":["2.4*exp(-t)","-2.2*exp(-2*t)",0,4], "color":"teal", "width":1.5},
+    {"param":["-2.4*exp(-t)","-2.2*exp(-2*t)",0,4], "color":"teal", "width":1.5},
+    {"arrow":[0,0,2.4,0], "color":"gold", "width":1.4},
+    {"arrow":[0,0,0,2.2], "color":"crimson", "width":1.4},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4}
+  ]
+}
+</script></div>
+    <p><strong>稳定结点</strong>（$\lambda=-1,\,-2$）。所有轨道从侧面切进来，最后沿着"慢特征方向"（金色，$\lambda=-1$）进入原点。对应过阻尼：阶跃响应单调回来，慢的那一项决定尾巴。红色是快方向（$\lambda=-2$），几步就贴到慢方向上了。</p>
+  </div>
+
+  <div class="card">
+    <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[-3,3], "y":[-3,3], "w":300, "h":280, "grid":0, "axis":1, "legend":0,
+  "series":[
+    {"param":["1.2*exp(t)","1.2*exp(-t)",-0.9,0.9], "color":"crimson", "width":1.5},
+    {"param":["-1.2*exp(t)","-1.2*exp(-t)",-0.9,0.9], "color":"crimson", "width":1.5},
+    {"param":["-1.2*exp(t)","1.2*exp(-t)",-0.9,0.9], "color":"crimson", "width":1.5},
+    {"param":["1.2*exp(t)","-1.2*exp(-t)",-0.9,0.9], "color":"crimson", "width":1.5},
+    {"arrow":[0,0,1.7,0], "color":"gold", "width":1.5},
+    {"arrow":[0,0,0,1.7], "color":"teal", "width":1.5},
+    {"points":[[0,0]], "mark":"dot", "color":"ink", "size":4}
+  ]
+}
+</script></div>
+    <p><strong>鞍点</strong>（$\lambda=+1,\,-1$）。四条特殊轨道（稳定/不稳定流形）沿坐标轴进出，其余轨道全是双曲线，绕开原点。$\det A&lt;0$，必不稳定。倒立摆、越界的横摆、符号写错的跟车环，都是这个形状。</p>
+  </div>
+</div>
+
+<p>第四种是<strong>中心</strong>（$\operatorname{tr}=0$，纯虚根）：一圈圈<strong>闭合</strong>的椭圆，不往里也不往外。它是"临界"的相图，也是无阻尼振子的相图。数学上它属于 Lyapunov 稳定但非渐近稳定；工程上它几乎总意味着"迟早会跑掉"，因为真实系统里的微小阻尼要么把轨道拉向里（稳定焦点），要么拉向外（不稳定焦点）。</p>
+
+<h3>相图能回答时域回答不了的问题</h3>
+
+<p>相图最大的价值不是"换一种画法"，而是它能回答<strong>全局</strong>问题。阶跃响应只告诉你"从零出发会怎样"，相图告诉你<strong>从任何地方出发</strong>会怎样。</p>
+
+<p><strong>吸引域（basin of attraction）。</strong>在单摆的相图里，闭合轨道对应"摆动"，开口轨道对应"转圈"。这两族被一条特殊的轨道分开，它从倒立点出发又回到倒立点——叫<strong>分界线</strong>（separatrix）。分界线以内，摆最终会停在下垂位置；以外，它会一直转。这条线的位置决定了"多大的扰动会让摆翻过去"，而这是<strong>任何线性化都给不出</strong>的信息，因为线性化只在平衡点附近有效。</p>
+
+<p><strong>极限环（limit cycle）。</strong>非线性系统可能有一条<strong>孤立</strong>的闭轨道：附近的轨道都被它吸引过去（稳定极限环）。此时系统"自己振荡"，不需要外部周期输入。汽车上的例子不少：方向盘在某个速度区间的自激摆振、雨刮电机的爬行、某些液压阀的啸叫。极限环的存在<strong>不可能</strong>由线性模型预测——线性系统的闭轨道只可能是中心，而中心不吸引任何轨道。</p>
+
+<p><strong>多平衡点。</strong>$\dot x=f(x)$ 在直线上有几个零点，就有几个平衡点，相图上一目了然。第 10 节的单摆有两个；一个带死区的转向系统可能有三个（左极限、中位、右极限），中位是不是稳定，决定了"松开方向盘车会不会自己回正"——这恰好是一个可以用相图讲清、用阶跃响应讲不清的问题。</p>
+
+<div class="block note">
+  <div class="label"><span class="ico">✎</span>把"急加速后收油"画成相图</div>
+  <p>取状态 $v$，方程 $m\dot v=F_{\text{drive}}(v)-F_{\text{resist}}(v)$。在一维相线（$v$ 轴）上，$F_{\text{drive}}&gt;F_{\text{resist}}$ 的区间箭头向右（加速），反之向左（减速）。两者相等的点是平衡点（匀速）。</p>
+  <p>如果驾驶员把油门踩到底（$F_{\text{drive}}$ 很大），相线在这一段全是右箭头，车一路加速到某个高速平衡点；收油后 $F_{\text{drive}}$ 掉到很小，箭头全部向左，车一路减速回到低速平衡点。<strong>两种工况、两个平衡点、一段单调的相线——这就是"急加速后收油会稳稳回到巡航速度"的几何解释。</strong>注意这里没有任何"解方程"，只看了箭头的方向：这正是相图的方法论。</p>
+  <p>反例：如果 $F_{\text{drive}}$ 随转速下降得太快（比如某些老式化油器发动机），高速段可能出现 $F_{\text{drive}}&lt;F_{\text{resist}}$ 而低速段 $&gt;$，中间的平衡点变成<strong>不稳定</strong>的——车会"要么熄火要么飞车"，这叫转速失稳（hunting）。同一个相线，箭头的方向一改，性格就全变了。</p>
+</div>
+
+<h2 id="s12"><span class="num">12</span>美在哪：三个系数，两个数，一条曲线族</h2>
+
+<p>到这里，我们已经见过 $\zeta$ 干的所有事：它决定超调、决定峰值时间（通过 $\omega_d$）、决定调节时间（通过 $\zeta\omega_n$）、决定共振峰高度、决定极点在复平面上的夹角、决定每周期衰减多少。一个人干六份工作，这已经够漂亮了。但真正美的地方还要再深一层：<strong>$\omega_n$ 其实什么形状都不管，它只负责缩放时间。</strong></p>
+
+<div class="block beauty">
+  <div class="label"><span class="ico">✦</span>美在哪：二阶系统的全部动态性格，只是一个数加上一把尺子</div>
+
+  <p>看方程</p>
+  <script type="text/x-tex" data-display="1">\ddot y+2\zeta\omega_n\dot y+\omega_n^2y=\omega_n^2u(t),\qquad y(0)=\dot y(0)=0.</script>
+  <p>做一次时间缩放：令 $\tau=\omega_nt$，$Y(\tau)=y(\tau/\omega_n)$。由链式法则，$\dfrac{\mathrm{d}y}{\mathrm{d}t}=\omega_nY'$、$\dfrac{\mathrm{d}^2y}{\mathrm{d}t^2}=\omega_n^2Y''$，代进去并除以 $\omega_n^2$：</p>
+  <script type="text/x-tex" data-display="1">Y''+2\zeta Y'+Y=u(\tau/\omega_n).</script>
+  <p><strong>$\omega_n$ 从方程里彻底消失了。</strong>剩下的方程只含 $\zeta$ 一个参数。如果输入是单位阶跃（$u\equiv1$），那么右端连时间都不显含，于是</p>
+  <script type="text/x-tex" data-display="1">Y''+2\zeta Y'+Y=1,\qquad Y(0)=Y'(0)=0.</script>
+  <p>这个方程的解 $Y_\zeta(\tau)$ <strong>只依赖 $\zeta$</strong>。把尺子换回去，原系统的响应是</p>
+  <script type="text/x-tex" data-display="1">y(t)=Y_\zeta(\omega_nt).</script>
+  <p>也就是说：<strong>所有二阶系统的阶跃响应，都是同一条曲线 $Y_\zeta$ 在时间轴上的拉伸或压缩。</strong>$\omega_n$ 放大两倍，整条曲线横向压扁一半，纵轴一动不动。</p>
+
+  <div class="proof">
+    <p><strong>三个推论，一步一个。</strong></p>
+    <p><strong>① 超调与 $\omega_n$ 无关。</strong>$M_p=\max_t y(t)-1=\max_\tau Y_\zeta(\tau)-1$，右边没有 $\omega_n$。这与 (28) 一致：$M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}$。</p>
+    <p><strong>② 所有时间指标都正比于 $1/\omega_n$。</strong>若 $t_p$ 是 $y$ 的峰值时刻，则 $\omega_nt_p$ 是 $Y_\zeta$ 的峰值时刻，是一个只依赖 $\zeta$ 的常数，所以 $t_p=T_p(\zeta)/\omega_n$。调节时间同理：$t_s=T_s(\zeta)/\omega_n$。这就是"$\omega_n$ 是速度旋钮、$\zeta$ 是形状旋钮"的精确含义。</p>
+    <p><strong>③ 参数空间的维数塌了。</strong>物理参数是三个 $(m,c,k)$，映射到 $(\omega_n,\zeta)$ 是二维的；而 $(\omega_n,\zeta)$ 里，$\omega_n$ 只做缩放、不影响形状。所以"所有可能的响应形状"只占<strong>一条曲线</strong>（以 $\zeta$ 为参数的一维族）。三维 $\to$ 二维 $\to$ 一维。</p>
+    <span class="qed">∎</span>
+  </div>
+
+  <p><strong>为什么这算"降维打击"？</strong>因为"一个系统的动态性格"本来是一个无穷维的对象——它是函数空间里的一条曲线，你可以有无穷多种方式去描述它（每一点的取值、每阶导数、每个频率的分量）。而二阶系统的这条曲线，被证明只落在<strong>一维</strong>的子集里：给定 $\zeta$，形状就定了；给定 $\omega_n$，尺度就定了。你要做的全部事情，是在一张纸上找到那个点。</p>
+
+  <p>更妙的是，这个点还可以从三个不同的方向被看见，而三个方向给出同一件事：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>代数：</strong>特征方程的两个根 $\lambda=-\zeta\omega_n\pm i\omega_n\sqrt{1-\zeta^2}$；</li>
+    <li><strong>几何：</strong>复平面上一个点，到原点的距离是 $\omega_n$，与负实轴夹角的余弦是 $\zeta$；</li>
+    <li><strong>时域：</strong>一条曲线，峰值高度是 $e^{-\pi\zeta/\sqrt{1-\zeta^2}}$，宽度是 $\pi/(\omega_n\sqrt{1-\zeta^2})$。</li>
+  </ul>
+  <p>三者是同一个对象的三张照片。u13 会加上第四张（频域的 Bode 图），第五张（$s$ 平面的极点图）。<strong>数学的美，常常就长这样：你以为自己在学五个东西，最后发现只有一个。</strong></p>
+</div>
+
+<p>这段证明里没有用到任何"近似"。时间缩放是<strong>精确</strong>的变量替换，不是"忽略小量"。这一点值得强调：工程上很多"降维"是靠近似换来的（比如线性化），而这里的降维是<strong>等价</strong>的——二阶系统的解空间真的只有那么大。</p>
+
+<p>顺带得到一个实用推论：<strong>做仿真时可以把 $\omega_n$ 归一化成 1。</strong>想验证某个 $\zeta$ 下的控制器，只需在归一化模型上跑一遍，再把时间轴乘回去。这就是为什么教科书上的图全都画成"$\omega_nt$"作横轴——不是偷懒，是因为其他 $\omega_n$ 的情形<strong>没有新信息</strong>。</p>
+<h2 id="s13"><span class="num">13</span>工程现场：悬架、巡航、跟车</h2>
+
+<p>这一节把前面十二节的全部工具，用在三件具体的事上。每件事都给数字，每个数字都可以被你自己复算。</p>
+
+<div class="block app">
+  <div class="label"><span class="ico">◧</span>工程现场 · 一辆车的三份"动态体检"</div>
+
+  <p><strong>① 悬架：为什么阻尼不能一直加大。</strong>单轮模型（$m_s=350\ \text{kg}$、$k_s=20\ \text{kN/m}$、$k_t=200\ \text{kN/m}$、$m_u=45\ \text{kg}$）的第 8 节 4 阶模型给出两个模态：车身 $1.12\ \text{Hz}$（$\zeta=0.26$）、车轮 $10.59\ \text{Hz}$（$\zeta=0.26$）。把阻尼从 $c=1587$（$\zeta=0.3$）加到 $c=3704$（$\zeta=0.7$），变化是：</p>
+  <table>
+    <thead><tr><th style="width:20%">指标</th><th style="width:22%">$\zeta=0.3$</th><th style="width:22%">$\zeta=0.7$</th><th>解读</th></tr></thead>
+    <tbody>
+      <tr><td>车身共振峰 $|G|_{\max}$</td><td class="num">1.99（6.0 dB）</td><td class="num">1.28（2.1 dB）</td><td>过坎时的冲击<strong>减少 36%</strong></td></tr>
+      <tr><td>$1.2\ \text{Hz}$ 处传递率</td><td class="num">1.95</td><td class="num">1.23</td><td>车身跟随路面起伏的幅度</td></tr>
+      <tr><td>$12\ \text{Hz}$ 处传递率</td><td class="num">0.061</td><td class="num">0.141</td><td>轮跳隔振<strong>恶化 2.3 倍</strong></td></tr>
+      <tr><td>车身模态 $\zeta$</td><td class="num">0.26</td><td class="num">0.65</td><td>过坎后晃 3 下 → 晃 1 下；同时频率从 $1.12$ 掉到 $0.96\ \text{Hz}$</td></tr>
+    </tbody>
+  </table>
+  <p>这张表就是悬架调校的全部矛盾：<strong>加大阻尼能压住车身的低频共振，却把高频隔振能力卖掉了</strong>。原因是 (33) 的分母 $(1-r^2)^2+(2\zeta r)^2$ 在高频（$r\gg1$）时被 $r^4$ 主导，但分子里还有 $2\zeta r$ 这一项——阻尼越大，高频的力越容易通过阻尼器传上来。所以量产车的 $\zeta$ 大多落在 $0.25$–$0.35$：<em>不是不想更稳，是不敢更硬。</em>这也是主动悬架存在的理由——它可以按频率分别处理，低频加大阻尼、高频减小阻尼。</p>
+
+  <p><strong>② 定速巡航：一阶模型与 PI 设计。</strong>第 3 节算过，$1500\ \text{kg}$ 的车在 $30\ \text{m/s}$ 处，线性化阻力系数 $c=23.76\ \text{N/(m/s)}$，开环时间常数 $\tau=63.1\ \text{s}$。比例控制要压到 $2\ \text{s}$ 需要 $K_p=726$，稳态误差还有 $3.2\%$。换成 PI：$\dot z=v_{\text{ref}}-v$、$F=K_p(v_{\text{ref}}-v)+K_iz$，闭环特征方程是</p>
+  <div class="eq">
+  <script type="text/x-tex" data-display="1">\tau s^2+(1+K_p)s+K_i=0
+  \quad\Longrightarrow\quad
+  \omega_n=\sqrt{\frac{K_i}{\tau}},\quad
+  \zeta=\frac{1+K_p}{2\sqrt{K_i\tau}}.</script>
+  <span class="tag">(53)</span>
+  </div>
+  <p>想要 $\omega_n=0.5\ \text{rad/s}$、$\zeta=0.7$，反解出 $K_i=\omega_n^2\tau=15.8$、$K_p=2\zeta\omega_n\tau-1=43.2$。这两个数代回第 8 节的 $A$ 矩阵，特征值正好是 $-0.35\pm0.357i$——<strong>设计目标与实现结果对上了</strong>。代价是调节时间 $4/(0.35)=11.4\ \text{s}$：巡航本来就不需要快，乘客的舒适性比"立刻到位"重要得多。</p>
+
+  <p><strong>③ 纵向跟车：一个符号决定的稳定与不稳定。</strong>取车距误差 $e$、相对速度 $\dot e$，自车加速度指令 $a=k_pe+k_v\dot e$，则 $\ddot e+k_v\dot e+k_pe=a_{\text{lead}}$。取 $k_p=0.25$、$k_v=0.9$：$\omega_n=0.5\ \text{rad/s}$、$\zeta=0.9$、超调 $0.15\%$、调节时间 $8.9\ \text{s}$。</p>
+  <p>现在把它和"串稳定"（string stability）联系起来：一队车依次跟车，前车的加速度扰动传到第 $n$ 辆时会不会放大？这个问题问的是同一个二阶低通的幅频特性。对标准二阶低通，$|G(i\omega)|\le1$ 对一切 $\omega$ 成立，当且仅当</p>
+  <div class="eq">
+  <script type="text/x-tex" data-display="1">\zeta\ge\frac{1}{\sqrt2}\approx0.707
+  \quad\iff\quad
+  k_v\ge\sqrt{2k_p}.</script>
+  <span class="tag">(54)</span>
+  </div>
+  <p>$k_p=0.25$ 时要求 $k_v\ge0.707$。取 $0.9$ 满足；若为了"跟得更紧"把 $k_v$ 降到 $0.4$，$\zeta=0.4$，共振峰 $1.36$——<strong>扰动被放大 36%</strong>。五辆车之后 $1.36^4=3.4$ 倍，第十辆车会莫名其妙地急刹一下。这就是高速上"幽灵堵车"的线性解释：<em>不是有人踩了刹车，是扰动在车队里被逐级放大了。</em></p>
+  <p>更危险的是符号。如果控制律写成 $a=-k_pe+k_v\dot e$（把"距离大了要加速"写反），方程变成 $\ddot e+k_v\dot e-k_pe=a_{\text{lead}}$，特征方程是 $\lambda^2+0.9\lambda-0.25=0$，根为 $0.223$ 与 $-1.123$——<strong>一个正一个负，鞍点，必不稳定</strong>。此时 $e$ 会指数发散：前车稍快一点，自车就越落越远；稍慢一点，自车就越贴越近。若连阻尼项也不要（$k_v=0$），根就正好是 $\pm\sqrt{k_p}=\pm0.5$。<strong>一个符号，从"稳如老狗"变成"追尾"。</strong></p>
+</div>
+
+<h3>悬架频响：一张图看懂"软硬之争"</h3>
+
+<p>把上面那张表画成曲线。横轴是路面激励频率，纵轴是"车身位移 / 路面位移"的传递率。这张图是悬架调校的主战场：<strong>每一个 $c$ 的选择，都是在这条曲线上做一次取舍。</strong></p>
+
+<div class="demo">
+  <div class="canvas"><script type="application/json" class="plot">
+{
+  "x":[0,20], "y":[0,2.2], "w":600, "h":390, "grid":1,
+  "xlabel":"路面激励频率 f / Hz", "ylabel":"|z_s / z_r| 传递率",
+  "title":"悬架传递率：ζ=0.3 压不住共振，ζ=0.7 又漏高频（k_s=20 kN/m，m_s=350 kg）",
+  "series":[
+    {"fn":"sqrt((1+(0.4987*x)^2)/((1-(0.8312*x)^2)^2+(0.4987*x)^2))", "color":"gold", "label":"ζ = 0.3：峰值 1.99"},
+    {"fn":"sqrt((1+(1.16368*x)^2)/((1-(0.8312*x)^2)^2+(1.16368*x)^2))", "color":"teal", "label":"ζ = 0.7：峰值 1.28"},
+    {"seg":[[0,1],[20,1]], "color":"muted", "dash":1, "width":1.1},
+    {"points":[[1.12,1.995],[1.12,1.254]], "mark":"dot", "color":"crimson", "size":4},
+    {"text":[2.0,2.02,"车身共振 1.12 Hz：软阻尼放大近一倍"], "color":"crimson", "size":10.5, "anchor":"start"},
+    {"text":[10.5,0.30,"12 Hz 轮跳：ζ=0.7 的传递率反而更大"], "color":"teal", "size":10.5, "anchor":"start"},
+    {"text":[8.5,1.10,"|G| = 1（完全跟随）"], "color":"muted", "size":10.5, "anchor":"start"}
+  ]
+}
+</script></div>
+  <div class="readout">
+    <p style="margin-top:0">两条曲线是同一个悬架、只改阻尼。公式是位移传递率 $|G|=\sqrt{\dfrac{1+(2\zeta r)^2}{(1-r^2)^2+(2\zeta r)^2}}$，$r=f/f_n$，$f_n=1.203\ \text{Hz}$。</p>
+    <p><strong>读三点：</strong>① 低频（$f&lt;0.5\ \text{Hz}$）两条曲线几乎重合，$|G|\approx1$——车身随路面一起起伏，这时"软硬"无所谓；② 共振区（$0.8$–$1.5\ \text{Hz}$）差距最大，$1.99$ 对 $1.28$，这是过坎冲击的直接来源；③ 高频（$f&gt;6\ \text{Hz}$）两条曲线交叉，硬阻尼反而传递更多——这就是"路感变硬"的数学含义。</p>
+    <p><strong>工程含义：</strong>如果这辆车的抱怨是"过减速带太颠"，该加大阻尼；如果抱怨是"高速上方向盘发麻、地板震"，该减小阻尼。<em>同一个参数，解决一个问题，制造另一个问题。</em>这就是为什么悬架调校是一个多目标优化，而不是一个"求最优 $\zeta$"的题目。</p>
+  </div>
+</div>
+
+<p>三份体检，一个共同点：<strong>每个结论都是由 $\zeta$ 与 $\omega_n$ 两个数推出来的，而这两个数又是由物理参数（质量、刚度、阻尼、增益）算出来的。</strong>于是设计流程是三步，方向可逆：</p>
+
+<div class="cards">
+  <div class="card"><span class="n">01</span><h4>建模</h4><p>写方程，化成一阶方程组，得到 $A$。可能 2 阶，也可能 14 阶。</p></div>
+  <div class="card"><span class="n">02</span><h4>读谱</h4><p>求 $A$ 的特征值。主导模态的 $|\lambda|$ 给 $\omega_n$，$-\operatorname{Re}\lambda/|\lambda|$ 给 $\zeta$。</p></div>
+  <div class="card"><span class="n">03</span><h4>反推</h4><p>由指标的 $(\omega_n,\zeta)$ 目标，反解物理参数或控制增益。若不可行，改结构。</p></div>
+</div>
+
+<p>第三步是工程师真正的工作。数学只能告诉你"要 $\zeta\ge0.6$"，不能告诉你"这需要多大刚度的稳定杆"——后者要查零件库、要算成本、要过耐久。但有了第一步与第二步，你至少知道<strong>该动哪个参数、动多少、代价在哪</strong>。这比"多试几轮"要省太多。</p>
+<h2 id="s14"><span class="num">14</span>LAB：手写 RK4 扫描阻尼比</h2>
+
+<div class="block ex">
+  <div class="label"><span class="ico">▶</span>LAB · 不用 scipy，用 40 行代码验证第 6 节的每一个数字</div>
+
+  <p>目标：把 $\ddot x+2\zeta\omega_n\dot x+\omega_n^2x=0$ 用 RK4 解出来，扫 $\zeta=0.1,0.3,1,2$，打印超调与调节时间，再解一个受迫情形看稳态。</p>
+
+  <p><strong>关键技巧：怎么从齐次解得到阶跃响应。</strong>齐次方程配 $x(0)=0$ 的解是零，没法测超调。但取 $x(0)=1$、$\dot x(0)=0$，则 $y=1-x$ 满足 $\ddot y+2\zeta\omega_n\dot y+\omega_n^2y=\omega_n^2\cdot1$——<strong>正好是单位阶跃响应</strong>（直流增益 1）。所以测量 $|x|$ 的衰减，就等于测量 $|y-1|$ 的收敛。这个"补一个常数"的技巧，在数值计算里非常常用。</p>
+
+<pre><code>import numpy as np
+
+def f(s, z, wn):                       # 状态 s = [x, x']
+    x, v = s
+    return np.array([v, -2.0*z*wn*v - wn*wn*x])
+
+def rk4(s, h, z, wn):
+    k1 = f(s, z, wn)
+    k2 = f(s + 0.5*h*k1, z, wn)
+    k3 = f(s + 0.5*h*k2, z, wn)
+    k4 = f(s + h*k3, z, wn)
+    return s + h*(k1 + 2*k2 + 2*k3 + k4)/6.0
+
+def step_response(z, wn=1.0, T=60.0, h=2e-3):
+    n = int(round(T/h))
+    ts = np.linspace(0.0, T, n+1)
+    y = np.empty(n+1)
+    s = np.array([1.0, 0.0])           # x(0)=1, x'(0)=0
+    for i in range(n+1):
+        y[i] = 1.0 - s[0]              # y = 1 - x 就是阶跃响应
+        s = rk4(s, h, z, wn)
+    return ts, y
+
+def report(z):
+    ts, y = step_response(z)
+    Mp = max(0.0, (y.max() - 1.0)*100.0)
+    tp = ts[int(np.argmax(y))] if Mp &gt; 1e-6 else float('nan')
+    def settle(band):
+        out = np.nonzero(np.abs(y - 1.0) &gt; band)[0]
+        return ts[out[-1]] if out.size else 0.0
+    return Mp, tp, settle(0.02), settle(0.05)
+
+print("zeta   Mp[%]   tp[s]   ts2[s]  ts5[s]   Mp formula[%]")
+for z in (0.1, 0.3, 1.0, 2.0):
+    Mp, tp, t2, t5 = report(z)
+    fml = np.exp(-np.pi*z/np.sqrt(1-z*z))*100.0 if z &lt; 1 else 0.0
+    print("%4.1f  %6.2f  %6.3f  %6.3f  %6.3f   %8.2f" % (z, Mp, tp, t2, t5, fml))
+</code></pre>
+
+  <p><strong>预期输出</strong>（$h=0.002\ \text{s}$、$\omega_n=1$，RK4 的截断误差在 $10^{-10}$ 量级，表里的数字是可靠的）：</p>
+
+<pre><code>zeta   Mp[%]   tp[s]   ts2[s]  ts5[s]   Mp formula[%]
+ 0.1   72.92   3.158  38.382  28.966      72.92
+ 0.3   37.23   3.294  11.230  10.136      37.23
+ 1.0    0.00     nan   5.832   4.742       0.00
+ 2.0    0.00     nan  14.876  11.458       0.00
+</code></pre>
+
+  <p>四列数字的含义与读法：</p>
+  <ul style="margin:.3rem 0">
+    <li><strong>数值与公式完全一致</strong>（$72.92$ 对 $72.92$，$37.23$ 对 $37.23$）：这验证了 (26)–(28) 这一整套推导，也验证了 RK4 的实现没有符号错误。$\zeta=1,2$ 时公式给出 $0$，因为 (28) 只对 $0\le\zeta&lt;1$ 成立（指数里的根号会变成虚数）。</li>
+    <li><strong>$t_s$ 的两个带宽不能混用：</strong>$\zeta=0.1$ 时 $\pm2\%$ 要 $38.4\ \text{s}$，$\pm5\%$ 只要 $29.0\ \text{s}$，差 $25\%$。写需求时要指明带宽，否则验收时两边会吵架。</li>
+    <li><strong>$\zeta=2$ 的 $t_s=14.9$ 比 $\zeta=1$ 的 $5.8$ 大了 2.6 倍：</strong>过阻尼被慢根 $-0.268$ 主导，纯粹是"用时间换平稳"。这一行是"阻尼不是越大越好"最硬的证据。</li>
+  </ul>
+
+  <p>接下来解受迫情形。把输入换成 $\sin(2t)$（即 $r=2$、$\zeta=0.3$），跑 $40\ \text{s}$，取最后 $10\ \text{s}$ 的最大值作为稳态幅值：</p>
+
+<pre><code>z, wn, r = 0.3, 1.0, 2.0
+wf, h = r*wn, 1e-3
+def g(s, t):
+    return np.array([s[1], -2*z*wn*s[1] - wn*wn*s[0] + wn*wn*np.sin(wf*t)])
+s, mx = np.array([0.0, 0.0]), 0.0
+for i in range(int(40/h)):
+    t = i*h
+    k1 = g(s, t)
+    k2 = g(s + 0.5*h*k1, t + 0.5*h)
+    k3 = g(s + 0.5*h*k2, t + 0.5*h)
+    k4 = g(s + h*k3, t + h)
+    s = s + h*(k1 + 2*k2 + 2*k3 + k4)/6.0
+    if t &gt; 30:
+        mx = max(mx, abs(s[0]))
+print("sim  |x|max = %.4f" % mx)
+print("formula |G| = %.4f" % (1/np.sqrt((1-r*r)**2 + (2*z*r)**2)))
+</code></pre>
+
+<pre><code>sim  |x|max = 0.3095
+formula |G| = 0.3095
+</code></pre>
+
+  <p>仿真与 (33) 在四位数字上一致。这一行代码把"频率响应"从一个公式变成了一个<strong>可以测的量</strong>：给系统一个正弦，量它的稳态幅值，两者一除就是 $|G|$。工程上做频响扫频（sine sweep）就是这件事，只不过用的是真车与转鼓。</p>
+
+  <p><strong>自己动手改三处：</strong>① 把 <code>h</code> 改成 <code>2e-2</code>，看 $\zeta=2$ 的 $t_s$ 是否还准——你会看到 RK4 在"慢过程 + 大步长"下依然稳（这是它比显式欧拉强的地方）；② 把 <code>f</code> 里的阻尼项改成 <code>-0.2*wn*v</code>（负阻尼，$\zeta=-0.1$），看曲线是否指数发散；③ 把 $T$ 加到 $120$，确认 $\zeta=0.1$ 的 $t_s$ 收敛到 $38.4$ 而不是被 $T$ 截断。</p>
+</div>
+
+<h2 id="s15"><span class="num">15</span>习题</h2>
+
+<ol class="exer">
+  <li><span class="lvl a">A</span> 解初值问题 $\dot y+2y=4$、$y(0)=0$。给出时间常数、稳态值，以及到达 $95\%$ 稳态所需的时间。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>标准形对应 (6)：$a=2$、$bU=4$，所以 $\tau=1/a=0.5\ \text{s}$、$y_{ss}=bU/a=2$。</p>
+      <p>由 (9)：$y(t)=2\big(1-e^{-2t}\big)$。验算：$y(0)=0$ ✓，$\dot y=4e^{-2t}$，代入 $\dot y+2y=4e^{-2t}+4-4e^{-2t}=4$ ✓。</p>
+      <p>到 $95\%$：$1-e^{-2t}=0.95\Rightarrow e^{-2t}=0.05\Rightarrow t=\ln20/2=1.498\ \text{s}$。这正好是 $3\tau=1.5\ \text{s}$，与第 3 节的表对上。</p>
+      <p><strong>要点：</strong>一阶系统的三个数（$\tau$、$y_{ss}$、$t_{95\%}\approx3\tau$）都是从 $a$ 与 $bU$ 直接读出来的，不需要解方程。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl a">A</span> 解 $\ddot x+3\dot x+2x=0$，$x(0)=1$、$\dot x(0)=0$，并判断它是过阻尼、临界还是欠阻尼。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>特征方程 $\lambda^2+3\lambda+2=0$，根 $-1$ 与 $-2$，相异负实根，所以是<strong>过阻尼</strong>。</p>
+      <p>通解 $x=c_1e^{-t}+c_2e^{-2t}$。代入初值：$c_1+c_2=1$，$-c_1-2c_2=0$，解得 $c_2=-1$、$c_1=2$：</p>
+      <p>$x(t)=2e^{-t}-e^{-2t}$。</p>
+      <p>验算：$x(0)=1$ ✓；$\dot x=-2e^{-t}+2e^{-2t}$，$\dot x(0)=0$ ✓。且 $\dot x=2e^{-2t}(1-e^{t})&lt;0$（$t&gt;0$），所以<strong>单调下降</strong>，不穿零——过阻尼的特征。</p>
+      <p>换算成参数：$\omega_n=\sqrt2=1.414\ \text{rad/s}$，$\zeta=3/(2\sqrt2)=1.061$。$\zeta&gt;1$ 与"相异负实根"是同一件事。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 某二阶系统 $\omega_n=10\ \text{rad/s}$、$\zeta=0.5$。求超调、峰值时间、$\pm2\%$ 调节时间。若把 $\omega_n$ 改成 $20$ 而 $\zeta$ 不变，这三个量各变成多少？
+    <details><summary>提示与解答</summary><div class="body">
+      <p>超调：$M_p=e^{-\pi(0.5)/\sqrt{1-0.25}}=e^{-1.8138}=16.3\%$。</p>
+      <p>峰值时间：$\omega_d=10\sqrt{0.75}=8.660\ \text{rad/s}$，$t_p=\pi/8.660=0.363\ \text{s}$。</p>
+      <p>调节时间：$t_s\approx4/(\zeta\omega_n)=4/5=0.80\ \text{s}$。查第 6 节的表（$\zeta=0.5$ 时 $8.076/\omega_n$）得 $0.808\ \text{s}$，近似公式在这里只差 $1\%$。</p>
+      <p>$\omega_n$ 翻倍后：$M_p$ <strong>不变</strong>（$16.3\%$，因为超调只依赖 $\zeta$）；$t_p$ 减半为 $0.181\ \text{s}$；$t_s$ 减半为 $0.40\ \text{s}$。<strong>这正是第 12 节的时间尺度不变性</strong>：$\omega_n$ 是速度旋钮，$\zeta$ 是形状旋钮。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 把 $\ddot x+4\dot x+3x=2u$ 写成状态空间形式（取 $y=x$），求 $A$ 的特征值，判断稳定性，并算出 $\omega_n$ 与 $\zeta$。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>取 $x_1=x$、$x_2=\dot x$，则 $\dot x_1=x_2$、$\dot x_2=-3x_1-4x_2+2u$，即</p>
+      <p>$A=\begin{bmatrix}0 & 1\\ -3 & -4\end{bmatrix}$，$B=\begin{bmatrix}0\\ 2\end{bmatrix}$，$C=\begin{bmatrix}1 & 0\end{bmatrix}$，$D=0$。</p>
+      <p>特征多项式 $\lambda^2+4\lambda+3=(\lambda+1)(\lambda+3)$，特征值 $-1,-3$，实部全负，<strong>渐近稳定</strong>。</p>
+      <p>$\omega_n=\sqrt{\det A}=\sqrt3=1.732\ \text{rad/s}$；$\zeta=-\operatorname{tr}A/(2\sqrt{\det A})=4/(2\sqrt3)=1.155$，过阻尼，与两个相异负实根一致。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl b">B</span> 巡航车阻力 $F(v)=176.6+0.396v^2$（N）。在 $v_*=25\ \text{m/s}$ 处线性化，求等效阻尼系数 $c$ 与时间常数 $\tau$；再估计用这条切线在 $v=20\ \text{m/s}$ 处的相对误差。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>$c=F'(v_*)=2\times0.396\times25=19.8\ \text{N/(m/s)}$，$\tau=m/c=1500/19.8=75.8\ \text{s}$。对比 $30\ \text{m/s}$ 处的 $23.76$ 与 $63.1\ \text{s}$：<strong>速度越低，等效阻尼越小，时间常数越长</strong>——这正说明线性化的参数是"随工作点漂移"的。</p>
+      <p>切线在 $v=20$ 处的值：$F(25)+c(20-25)=0.424-0.099=0.325\ \text{kN}$。真值 $F(20)=0.177+0.158=0.335\ \text{kN}$。相对误差 $(0.335-0.325)/0.335=3.0\%$。</p>
+      <p>注意：同样是 $v=20$，以 $30$ 为工作点时误差是 $12\%$，以 $25$ 为工作点时只有 $3\%$。<strong>误差大小不由"函数有多弯"决定，而由"离工作点多远"决定。</strong></p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 某二阶系统的超调必须小于 $10\%$，且 $\pm2\%$ 调节时间不超过 $2\ \text{s}$。求 $\zeta$ 与 $\omega_n$ 的取值范围，给出一组具体参数，并验证你的设计。
+    <details><summary>提示与解答</summary><div class="body">
+      <p><strong>超调约束：</strong>令 $e^{-\pi\zeta/\sqrt{1-\zeta^2}}&lt;0.1$，两边取对数得 $\pi\zeta/\sqrt{1-\zeta^2}&gt;2.3026$，即 $\zeta/\sqrt{1-\zeta^2}&gt;0.7329$。两边平方解出</p>
+      <p>$\zeta&gt;\dfrac{0.7329}{\sqrt{1+0.7329^2}}=0.591$。</p>
+      <p><strong>时间约束：</strong>$4/(\zeta\omega_n)\le2$，即 $\zeta\omega_n\ge2$。</p>
+      <p><strong>取一组：</strong>$\zeta=0.6$、$\omega_n=4\ \text{rad/s}$（$\zeta\omega_n=2.4\ge2$ ✓）。此时 $M_p=e^{-0.6\pi/0.8}=e^{-2.356}=9.5\%&lt;10\%$ ✓，$t_s\approx4/2.4=1.67\ \text{s}&lt;2$ ✓。物理参数：$2\zeta\omega_n=4.8$、$\omega_n^2=16$，即 $\ddot x+4.8\dot x+16x=\dots$。</p>
+      <p><strong>验证的细节：</strong>严格按第 6 节的表算，$\zeta=0.6$ 的 $t_s$ 约为 $1.55\ \text{s}$（比 $4/(\zeta\omega_n)$ 略小），所以设计还有 $20\%$ 余量。工程上留余量是必须的：模型误差、执行器延迟都会让实际 $t_s$ 变大。若余量不足，把 $\omega_n$ 提到 $5\ \text{rad/s}$，$t_s$ 再降 $20\%$。</p>
+    </div></details>
+  </li>
+
+  <li><span class="lvl c">C</span> 设 $\dot x=-x+g(x)$，其中 $g(0)=0$ 且 $|g(x)|\le Mx^2$。证明：存在 $\delta&gt;0$，使得当 $|x_0|&lt;\delta$ 时，解与线性化解 $x_{\text{lin}}(t)=x_0e^{-t}$ 之差不超过 $4Mx_0^2$。再用 $g(x)=\sin x-x$ 估计"线性化误差小于 $5\%$ 的最大摆角"。
+    <details><summary>提示与解答</summary><div class="body">
+      <p>由常数变易公式（就是一阶线性方程的 (8)）：</p>
+      <p>$x(t)=x_0e^{-t}+\int_0^t e^{-(t-s)}g(x(s))\,\mathrm{d}s$。</p>
+      <p>于是 $|x(t)-x_{\text{lin}}(t)|\le\int_0^t e^{-(t-s)}M|x(s)|^2\,\mathrm{d}s\le M\sup_{s\le t}|x(s)|^2$。</p>
+      <p>设 $u(t)=\sup_{s\le t}|x(s)|$。由上式与 $|x_{\text{lin}}|\le|x_0|$ 得 $u(t)\le|x_0|+Mu(t)^2$。取 $\delta$ 使 $4M\delta\le1$ 且 $|x_0|&lt;\delta$，则可用归纳（对 $t$ 连续延拓）证明 $u(t)\le2|x_0|$：若某时刻 $u=2|x_0|$，则右端 $\le|x_0|+M\cdot4x_0^2\le2|x_0|$，不可能越过。于是</p>
+      <p>$|x(t)-x_{\text{lin}}(t)|\le M(2x_0)^2=4Mx_0^2$。</p>
+      <p>对 $g(x)=\sin x-x$：$|\sin x-x|\le|x|^3/6\le Mx^2$ 取 $M=|x|/6$ 即可（局部地，$M=x_{\max}/6$）。严格地说 $g$ 不满足全局二次界，但在 $|x|\le1$ 内可以取 $M=1/6$，得误差界 $\frac23x_0^2$。</p>
+      <p><strong>具体数字：</strong>要求相对误差 $\le5\%$，即 $|\sin\theta-\theta|/\theta\le0.05$，等价于 $\sin\theta/\theta\ge0.95$。解得 $\theta\le0.55\ \text{rad}=31.5^\circ$。<strong>所以"小角度近似"在 $31.5^\circ$ 以内误差不到 $5\%$，超过它就必须保留三次项。</strong>这也解释了为什么单摆的线性化在"大幅摆动"时会明显失准：$90^\circ$ 处 $\sin\theta/\theta=0.637$，误差 $36\%$。</p>
+    </div></details>
+  </li>
+</ol>
+
+<h2 id="s16"><span class="num">16</span>自测与速查</h2>
+
+<div class="quiz" data-answer="B">
+  <div class="q">某二阶系统 $\omega_n=8\ \text{rad/s}$、$\zeta=0.5$，其阶跃响应的超调约为：</div>
+  <button class="opt" data-k="A"><span class="key">A</span>$4.6\%$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>$16.3\%$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>$37.2\%$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>$50\%$</button>
+  <div class="fb">B 正确。$M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}=e^{-\pi(0.5)/0.866}=e^{-1.814}=16.3\%$。<strong>$\omega_n=8$ 这个信息是干扰项</strong>——超调与 $\omega_n$ 无关（第 12 节的时间尺度不变性）。A 是 $\zeta=0.7$ 的值，C 是 $\zeta=0.3$ 的值，D 是把 $\zeta$ 直接当成超调（把"阻尼比"与"百分比"混为一谈）。</div>
+</div>
+
+<div class="quiz" data-answer="C">
+  <div class="q">把一个二阶系统的 $\omega_n$ 从 $2$ 提到 $4\ \text{rad/s}$（$\zeta$ 不变），下列哪个量<strong>不变</strong>？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>峰值时间 $t_p$</button>
+  <button class="opt" data-k="B"><span class="key">B</span>调节时间 $t_s$</button>
+  <button class="opt" data-k="C"><span class="key">C</span>超调 $M_p$</button>
+  <button class="opt" data-k="D"><span class="key">D</span>共振峰高度 $|G|_{\max}$ 与 $M_p$ 都变</button>
+  <div class="fb">C 正确。$M_p$ 只依赖 $\zeta$；$t_p\propto1/\omega_n$、$t_s\propto1/\omega_n$ 都会减半。D 是故意混入的干扰项：$|G|_{\max}=1/(2\zeta\sqrt{1-\zeta^2})$ 也只依赖 $\zeta$，所以它其实也<strong>不变</strong>——D 说"都变"是错的。这道题的陷阱在于：不变的不止一个，但选项里只有一个正确表述。</div>
+</div>
+
+<div class="quiz" data-answer="B">
+  <div class="q">$\dot x=-x^3$ 在 $x_*=0$ 处线性化得到 $A=0$（$\lambda=0$）。关于原点的稳定性，能得出什么结论？</div>
+  <button class="opt" data-k="A"><span class="key">A</span>渐近稳定，因为 $\operatorname{Re}\lambda=0$ 不超过零</button>
+  <button class="opt" data-k="B"><span class="key">B</span>线性化给不出结论，需要用别的方法（这里实际是渐近稳定的）</button>
+  <button class="opt" data-k="C"><span class="key">C</span>不稳定，因为 $A=0$ 是退化情形</button>
+  <button class="opt" data-k="D"><span class="key">D</span>临界稳定，会等幅振荡</button>
+  <div class="fb">B 正确。特征值落在虚轴上，Hartman–Grobman 的前提（双曲）不满足，线性化<strong>失效</strong>。而 $\dot x=-x^3$ 实际是渐近稳定的：$x&lt;0$ 时 $\dot x&gt;0$、$x&gt;0$ 时 $\dot x&lt;0$，两侧都被推回原点；解 $x(t)=x_0/\sqrt{1+2x_0^2t}\to0$。A 把"实部不大于零"当成了充分条件，这是把 Lyapunov 稳定的判据错用到 $\lambda=0$ 上；D 忽略了 $\lambda=0$ 时"等幅振荡"需要的是 $\pm i\omega$ 而非 $0$。</div>
+</div>
+
+<h3>一页速查</h3>
+
+<table>
+  <thead><tr><th style="width:27%">条目</th><th>内容</th></tr></thead>
+  <tbody>
+    <tr><td>一阶线性</td><td>$\dot y+ay=bu$；积分因子 $e^{at}$；$y=e^{-at}y_0+\int_0^te^{-a(t-s)}bu(s)\mathrm{d}s$</td></tr>
+    <tr><td>阶跃响应</td><td>$y=y_{ss}+(y_0-y_{ss})e^{-t/\tau}$，$y_{ss}=bU/a$，$\tau=1/a$</td></tr>
+    <tr><td>时间常数</td><td>$63.2\%$ at $\tau$；$95\%$ at $3\tau$；$98\%$ at $4\tau$；$99.3\%$ at $5\tau$</td></tr>
+    <tr><td>可分离</td><td>$\mathrm{d}y/g(y)=f(t)\mathrm{d}t$；注意 $g(y_*)=0$ 丢掉的常数解</td></tr>
+    <tr><td>特征方程</td><td>$\lambda^2+2\zeta\omega_n\lambda+\omega_n^2=0$，$\lambda=-\zeta\omega_n\pm\omega_n\sqrt{\zeta^2-1}$</td></tr>
+    <tr><td>三种根</td><td>相异负实根（过阻尼）／重根 $\lambda=-\omega_n$、解含 $te^{-\omega_nt}$（临界）／共轭复根（欠阻尼）</td></tr>
+    <tr><td>参数换算</td><td>$\omega_n=\sqrt{k/m}$，$\zeta=c/(2\sqrt{km})$；从矩阵：$\omega_n=\sqrt{\det A}$，$\zeta=-\operatorname{tr}A/(2\sqrt{\det A})$</td></tr>
+    <tr><td>最速无超调</td><td>$\zeta=1$：$x=(c_1+c_2t)e^{-\omega_nt}$，$t_s\approx5.83/\omega_n$</td></tr>
+    <tr><td>阶跃指标</td><td>$M_p=e^{-\pi\zeta/\sqrt{1-\zeta^2}}$，$t_p=\pi/(\omega_n\sqrt{1-\zeta^2})$，$t_s\approx4/(\zeta\omega_n)$（$0.3\le\zeta\le0.8$）</td></tr>
+    <tr><td>几何</td><td>极点在半径 $\omega_n$ 的圆上；$\zeta=\cos\theta$（$\theta$ 为与负实轴夹角）；$\omega_d=\omega_n\sqrt{1-\zeta^2}$</td></tr>
+    <tr><td>每周期衰减</td><td>$\delta=2\pi\zeta/\sqrt{1-\zeta^2}$，$x_{k+1}/x_k=e^{-\delta}$；$\zeta=\delta/\sqrt{4\pi^2+\delta^2}$</td></tr>
+    <tr><td>受迫响应</td><td>通解 = 齐次解（瞬态）+ 特解（稳态）；稳定时瞬态按 $e^{\operatorname{Re}\lambda t}$ 消失</td></tr>
+    <tr><td>频率响应</td><td>$|G|=1/\sqrt{(1-r^2)^2+(2\zeta r)^2}$，$\varphi=-\operatorname{atan2}(2\zeta r,\ 1-r^2)$</td></tr>
+    <tr><td>共振</td><td>$r_p=\sqrt{1-2\zeta^2}$，$|G|_{\max}=1/(2\zeta\sqrt{1-\zeta^2})$；$\zeta\ge1/\sqrt2$ 时无峰</td></tr>
+    <tr><td>状态空间</td><td>$\dot{\mathbf{x}}=A\mathbf{x}+B\mathbf{u}$，$\mathbf{y}=C\mathbf{x}+D\mathbf{u}$；$n$ 阶方程 $\to n$ 个一阶方程</td></tr>
+    <tr><td>稳定性</td><td>全部 $\operatorname{Re}\lambda_i&lt;0$；$2\times2$：$\operatorname{tr}&lt;0$ 且 $\det&gt;0$</td></tr>
+    <tr><td>三阶判据</td><td>$\lambda^3+a_2\lambda^2+a_1\lambda+a_0$：系数全正且 $a_2a_1&gt;a_0$</td></tr>
+    <tr><td>线性化</td><td>$\dot{\tilde{\mathbf{x}}}=J\tilde{\mathbf{x}}$；特征值不在虚轴时稳定性可继承</td></tr>
+    <tr><td>相图</td><td>$\det&lt;0$ 鞍点；$\det&gt;0,\operatorname{tr}&lt;0$ 稳定（$\operatorname{tr}^2&gt;4\det$ 结点／$&lt;$ 焦点）；$\operatorname{tr}=0$ 中心</td></tr>
+  </tbody>
+</table>
+
+<div class="block idea" style="margin-top:2rem">
+  <div class="label"><span class="ico">◈</span>把这一单元带走的三句话</div>
+  <ol style="margin:.3rem 0">
+    <li><strong>解方程的目的是读出特征值。</strong>线性定常系统的一切长期行为都由 $\lambda_1,\dots,\lambda_n$ 决定；二阶系统更进一步，两个数 $(\zeta,\omega_n)$ 就定完了全部动态性格。</li>
+    <li><strong>$\omega_n$ 是速度，$\zeta$ 是形状。</strong>时间缩放 $\tau=\omega_nt$ 把 $\omega_n$ 从方程里彻底消掉，于是所有阶跃响应都是同一条曲线的时间伸缩。这条结论让"调参"变成在一维曲线上找点。</li>
+    <li><strong>非线性问题，先找平衡点，再做线性化。</strong>雅可比矩阵就是高维的切线；只要特征值不在虚轴上，局部稳定性的结论是严格的。而当特征值落在虚轴上时，请换工具——线性化在那里没有发言权。</li>
+  </ol>
+</div>
+
+<p style="margin-top:2.4rem">下一单元换到频域：<strong>u13 拉普拉斯变换与频率</strong>。你会发现这一单元的所有结论都可以从另一个方向重新得到一次——微分方程变成代数方程，卷积变成乘积，而 $\zeta$ 与 $\omega_n$ 变成复平面上的一个点。第 6 节那个"极点在半径 $\omega_n$ 的圆上、$\zeta$ 是夹角余弦"的图，会在 $s$ 平面上展开成整张地图；第 7 节的频率响应，会变成 Bode 图上的一条曲线。同一个系统，三张照片，我们只是换了一个角度再看它一遍。</p>
+
+<script type="application/json" class="objectives">
+[
+  "用积分因子解一阶线性方程，并读出时间常数与稳态值",
+  "用分离变量解非线性一阶方程，说明为什么会丢掉常数解",
+  "由特征方程判断二阶系统的三种根，并写出对应的通解",
+  "由 $\\zeta,\\omega_n$ 计算超调、峰值时间与调节时间",
+  "求正弦输入的稳态幅值与相位，定位共振峰",
+  "把二阶及高阶方程化为状态空间 $\\dot x=Ax+Bu$",
+  "用特征值（或 Routh 判据）判断稳定性与稳定裕度",
+  "在平衡点求雅可比矩阵并做线性化，说明其适用边界",
+  "用相图判断平衡点类型、吸引域与极限环的存在"
+]
+</script>
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+</body>
+</html>

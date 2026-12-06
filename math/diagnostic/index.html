@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>诊断 · 你的数学地形图 · 数学工坊</title>
+<link rel="stylesheet" href="../system/theme.css">
+<style>
+/* ── 诊断页私有样式：自定义题卡、结果区、打印 ───────────────────── */
+.dq{margin:1.05rem 0;padding:1rem 1.15rem;border:1px solid var(--line);border-radius:var(--radius);background:var(--paper-2);}
+.dq.solved{border-color:#b7d5cf;background:linear-gradient(0deg,rgba(31,111,106,.035),rgba(31,111,106,.035)),var(--paper-2);}
+.dq .dq-q{font-weight:600;margin:.55rem 0 .7rem;}
+.dq .dopt{display:block;width:100%;text-align:left;cursor:pointer;font-family:var(--sans);font-size:.87rem;
+  color:var(--ink-2);background:var(--paper);border:1px solid var(--line);border-radius:2px;
+  padding:.5rem .7rem;margin:.32rem 0;transition:all .12s;}
+.dq .dopt:hover:not(:disabled){border-color:var(--indigo);background:var(--indigo-soft);}
+.dq .dopt .key{display:inline-block;width:1.4rem;color:var(--muted);font-weight:600;}
+.dq .dopt.right{border-color:var(--teal);background:var(--teal-soft);}
+.dq .dopt.wrong{border-color:var(--crimson);background:var(--crimson-soft);opacity:.72;}
+.dq .dopt:disabled{cursor:default;}
+.dq .dskip{margin-top:.25rem;padding:.1rem 0;background:none;border:0;border-bottom:1px dotted var(--line);
+  cursor:pointer;font-family:var(--sans);font-size:.76rem;color:var(--muted);}
+.dq .dskip:hover{color:var(--crimson);border-bottom-color:var(--crimson);}
+.dq .dmark{margin-top:.55rem;font-family:var(--sans);font-size:.78rem;color:var(--muted);font-style:italic;}
+.dq .dfb{display:none;margin-top:.7rem;padding:.65rem .8rem;border-left:2px solid var(--teal);
+  background:var(--teal-soft);font-size:.88rem;line-height:1.72;}
+.dq .dfb.show{display:block;}
+.dq .dfb.bad{border-left-color:var(--crimson);background:var(--crimson-soft);}
+
+.dresult{display:none;margin-top:2.6rem;padding-top:1.2rem;border-top:2px solid var(--line);}
+.dresult.show{display:block;}
+.dresult h2{margin-top:1.4rem;}
+.dresult h3{margin-top:2rem;}
+.dsum{font-size:1.02rem;}
+.dnotice{font-family:var(--sans);font-size:.82rem;color:var(--crimson);background:var(--crimson-soft);
+  border-left:2px solid var(--crimson);padding:.55rem .8rem;margin:.9rem 0;}
+.dradar{background:var(--paper-2);border:1px solid var(--line);border-radius:var(--radius);
+  padding:.8rem .6rem .5rem;margin:1.3rem 0;text-align:center;}
+.dradar .cap{font-family:var(--sans);font-size:.74rem;color:var(--muted);letter-spacing:.04em;margin:.2rem 0 .4rem;}
+.dtable{font-size:.86rem;}
+.dtable td.mid{vertical-align:middle;}
+.lvlb{display:inline-block;font-family:var(--sans);font-size:.7rem;letter-spacing:.08em;
+  padding:.08rem .5rem;border-radius:2px;border:1px solid var(--line);white-space:nowrap;}
+.lvlb.ok{color:var(--teal);border-color:#a9d1cb;background:var(--teal-soft);}
+.lvlb.rust{color:var(--gold);border-color:#e0c98f;background:var(--gold-soft);}
+.lvlb.thin{color:#a9591a;border-color:#e8cba8;background:#fbf1e3;}
+.lvlb.broken{color:var(--crimson);border-color:#e8c9c4;background:var(--crimson-soft);}
+.dpath{font-family:var(--sans);font-size:.87rem;}
+.dpath li{margin:.55rem 0;padding-left:.2rem;}
+.dpath li.first{border-left:2px solid var(--gold);padding-left:.65rem;}
+.dpath .why{display:block;color:var(--muted);font-size:.78rem;line-height:1.5;}
+.dresult .noprint{margin-top:2rem;}
+#dgen:hover{filter:brightness(1.1);}
+#dgen:active{transform:translateY(1px);}
+#dgen:focus-visible{outline:2px solid var(--gold);outline-offset:2px;}
+
+@media print{
+  .lede,.diag-intro,.diag-map,.dq,#dgen-wrap,.dresult .noprint,.crumbs,.dnotice{display:none !important;}
+  .dresult{display:block !important;border-top:0;padding-top:0;margin-top:1rem;}
+  .dresult h3{page-break-after:avoid;}
+  .dradar{break-inside:avoid;border:0;padding:0;}
+  .dtable{font-size:9pt;}
+  .dtable tr{break-inside:avoid;}
+  body{background:#fff;}
+  @page{margin:14mm;}
+}
+</style>
+</head>
+<body>
+<main id="doc" data-page="diagnostic" data-root="../">
+
+<h1>诊断 · 你的数学地形图</h1>
+<p class="lede">这不是一场考试，而是一次测绘：看看你的数学里，哪些地方只是生了锈，哪些地方是真的断了。</p>
+
+<p class="diag-intro">没有分数，没有排名，也不会被存档——这张图只属于你。我们要做的是一件更具体的事：把数学拆成八块地形，看清哪些地方只是太久没用、落了灰（擦一擦就亮），哪些地方是真的断了（得回去重新接上）。</p>
+
+<p class="diag-intro">建议一次做完，约 35–45 分钟；别开搜索、也别用计算器验算，我要的是你此刻脑子里真正剩下的东西。做不出来就点「不确定 / 先跳过」，不要瞎猜——「我知道我不会」和「我以为我会、其实不会」是两条完全不同的信息，后者才是这张图最想照出来的。</p>
+
+<p class="diag-intro">每题只有第一次点击计入评分；之后可以重看解析、再点一次，那是学习，不是补考。</p>
+
+<div class="block note diag-map">
+<div class="label"><span class="ico">◇</span>八块地形 · 对应单元</div>
+<p>代数与函数 → u02；三角与几何 → u04 / u07；微积分 → u03–u06；线性代数 → u07 / u08；概率统计 → u09 / u10；离散数学 → u01 / u15；微分方程与系统 → u12 / u13；工程直觉 → u11 / u12。答完点页面底部的按钮，会生成一张八边形雷达图、八块等级、一条阅读路线和一份返修清单。</p>
+</div>
+
+<!-- ══════════════ 1 · 代数与函数 ══════════════ -->
+<div class="dq" data-domain="alg" data-level="A" data-topic="因式分解与根的关系" data-unit="u02" data-answer="A">
+<div class="pill teal">代数与函数 · A</div>
+<div class="dq-q">把 $x^2-5x+6$ 分解成两个一次因式的乘积，结果是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$(x-2)(x-3)$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$(x+2)(x+3)$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$(x-1)(x-6)$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$(x-2)(x+3)$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">展开 $(x-2)(x-3)=x^2-5x+6$：一次项系数是两根之和的相反数（$2+3=5$），常数项是两根之积（$2\times3=6$）。B 把两根的符号同时弄反，展开得 $x^2+5x+6$；C 只盯着常数项 $6=1\times6$，却让一次项变成 $-7x$；D 交叉错了符号，常数项会变成 $-6$。考点：因式分解就是反用韦达定理——先定两根的和与积，再写括号。</div>
+</div>
+
+<div class="dq" data-domain="alg" data-level="B" data-topic="指数方程与换元" data-unit="u06" data-answer="C">
+<div class="pill indigo">代数与函数 · B</div>
+<div class="dq-q">方程 $e^{2x}-3e^{x}+2=0$ 的解是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$x=1$ 或 $x=2$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$x=\ln 2$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$x=0$ 或 $x=\ln 2$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$x=0$ 或 $x=\ln 3$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">令 $u=e^{x}$（注意 $u&gt;0$），方程化为 $u^2-3u+2=0$，即 $(u-1)(u-2)=0$，于是 $e^x=1$ 或 $e^x=2$，得 $x=0$ 或 $x=\ln 2$。A 把 $u$ 的解直接当成了 $x$，忘了回代；B 漏掉 $e^x=1$ 这一支（把 $u=1$ 当成无解）；D 里的 $u=3$ 根本不满足 $u^2-3u+2=0$。考点：换元之后必须回代，且别忘了指数函数的值域是 $(0,\infty)$。</div>
+</div>
+
+<div class="dq" data-domain="alg" data-level="C" data-topic="反函数与复合" data-unit="u02" data-answer="B">
+<div class="pill gold">代数与函数 · C</div>
+<div class="dq-q">$f(x)=\dfrac{2x+1}{x-3}$（$x\ne 3$）的反函数 $f^{-1}(x)$ 是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$\dfrac{x-3}{2x+1}$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$\dfrac{3x+1}{x-2}$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$\dfrac{3x-1}{x+2}$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$f^{-1}(x)=f(x)$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">由 $y=\frac{2x+1}{x-3}$ 得 $y(x-3)=2x+1$，整理成 $x(y-2)=3y+1$，所以 $x=\frac{3y+1}{y-2}$，交换字母即得答案。检验的办法是代回去看 $f(f^{-1}(x))=x$——这题代进去正好约掉。A 把反函数当成了取倒数（$f^{-1}$ 是逆映射，不是 $-1$ 次幂）；C 在移项时把 $3y+1$ 的符号弄错；D 只有 $f(x)=1/x$ 这类对合函数才满足 $f^{-1}=f$。考点：求反函数 = 解出 $x$ 再交换角色，$f^{-1}(f(x))=x$ 是可验证的定义。</div>
+</div>
+
+<!-- ══════════════ 2 · 三角与几何 ══════════════ -->
+<div class="dq" data-domain="trig" data-level="A" data-topic="单位圆定义" data-unit="u04" data-answer="D">
+<div class="pill teal">三角与几何 · A</div>
+<div class="dq-q">单位圆上角度 $120^\circ$ 对应的点的坐标是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$\left(\frac12,\frac{\sqrt3}{2}\right)$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$\left(\frac{\sqrt3}{2},-\frac12\right)$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$\left(-\frac{\sqrt3}{2},\frac12\right)$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$\left(-\frac12,\frac{\sqrt3}{2}\right)$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">单位圆上角度 $\theta$ 的点就是 $(\cos\theta,\sin\theta)$；$120^\circ$ 落在第二象限，横坐标为负、纵坐标为正，而 $\cos 120^\circ=-\frac12$，$\sin 120^\circ=\frac{\sqrt3}{2}$。A 丢掉了第二象限的负号；C 把 $\cos$ 与 $\sin$ 的位置互换了（那是 $150^\circ$ 的点）；B 落在第四象限，是 $330^\circ$ 附近。考点：三角函数的坐标定义，以及符号随象限变化。</div>
+</div>
+
+<div class="dq" data-domain="trig" data-level="B" data-topic="和角公式" data-unit="u04" data-answer="C">
+<div class="pill indigo">三角与几何 · B</div>
+<div class="dq-q">$\cos 75^\circ$ 的值是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$\frac{\sqrt6+\sqrt2}{4}$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$\frac{\sqrt6-\sqrt2}{2}$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$\frac{\sqrt6-\sqrt2}{4}$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$\frac{\sqrt2-\sqrt6}{4}$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">$\cos 75^\circ=\cos(45^\circ+30^\circ)=\cos45^\circ\cos30^\circ-\sin45^\circ\sin30^\circ=\frac{\sqrt2}{2}\cdot\frac{\sqrt3}{2}-\frac{\sqrt2}{2}\cdot\frac12=\frac{\sqrt6-\sqrt2}{4}$。A 把中间的减号写成了加号，那其实是 $\cos15^\circ$；D 符号颠倒会得到负数，而 $75^\circ$ 的余弦是正的；B 丢了 $\frac12\cdot\frac12=\frac14$ 这个因子。考点：和角公式加上特殊角的值，符号最后由象限裁定。顺带一提，三角函数不是线性的，$\cos(\alpha+\beta)\ne\cos\alpha+\cos\beta$。</div>
+</div>
+
+<div class="dq" data-domain="trig" data-level="C" data-topic="向量点积与夹角" data-unit="u07" data-answer="D">
+<div class="pill gold">三角与几何 · C</div>
+<div class="dq-q">$\vec{a}=(2,1)$，$\vec{b}=(1,3)$，两向量的夹角是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$30^\circ$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$135^\circ$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$60^\circ$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$45^\circ$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">$\vec{a}\cdot\vec{b}=2\times1+1\times3=5$，$|\vec{a}|=\sqrt5$，$|\vec{b}|=\sqrt{10}$，所以 $\cos\theta=\frac{5}{\sqrt{50}}=\frac{1}{\sqrt2}$，$\theta=45^\circ$。B 对应的是点积算成负数、或者把补角当答案；A 和 C 都是没做归一化，凭点积的绝对大小猜角度。考点：点积要先除以两个模长才得到余弦——这一步正是「投影」的代数形式。</div>
+</div>
+
+<!-- ══════════════ 3 · 微积分 ══════════════ -->
+<div class="dq" data-domain="calc" data-level="A" data-topic="导数定义（差商极限）" data-unit="u03" data-answer="A">
+<div class="pill teal">微积分 · A</div>
+<div class="dq-q">$\lim_{h\to 0}\dfrac{(3+h)^2-3^2}{h}$ 等于：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$6$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$3$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$9$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$2x$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">先把分子展开：$(3+h)^2-9=6h+h^2$，除以 $h$ 得 $6+h$，再让 $h\to0$，极限是 6。这正好是 $f(x)=x^2$ 在 $x=3$ 处的导数定义——差商的极限。B 是 $(f(3)-f(0))/3=3$ 这类割线斜率；C 是函数值 $f(3)=9$；D 是导函数 $2x$，还没代入 $x=3$。考点：导数 = 差商的极限；先化简再取极限，不能直接把 $h=0$ 代进去。</div>
+</div>
+
+<div class="dq" data-domain="calc" data-level="B" data-topic="链式法则" data-unit="u04" data-answer="B">
+<div class="pill indigo">微积分 · B</div>
+<div class="dq-q">$\dfrac{d}{dx}\sin(3x^2)$ 等于：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$\cos(3x^2)$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$6x\cos(3x^2)$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$6x\sin(3x^2)$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$-6x\cos(3x^2)$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">外层是 $\sin$，导数是 $\cos$；内层 $3x^2$ 的导数是 $6x$；两者相乘得 $6x\cos(3x^2)$。A 漏了内层导数，是链式法则最典型的漏项；C 把 $\cos$ 记成了 $\sin$，把求导和积分的符号串了；D 多了一个负号——负号是 $\cos$ 求导才会带出来的。考点：链式法则 = 外层导数 × 内层导数，一层都不能少。</div>
+</div>
+
+<div class="dq" data-domain="calc" data-level="C" data-topic="定积分与牛顿-莱布尼茨" data-unit="u05" data-answer="D">
+<div class="pill gold">微积分 · C</div>
+<div class="dq-q">$\int_0^1 (3x^2+2x)\,dx$ 等于：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$1$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$6$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$5$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$2$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">原函数是 $x^3+x^2$，代入上下限得 $(1+1)-(0+0)=2$。C 把 $\int 3x^2$ 当成了 $3x^3$、把 $\int 2x$ 当成了 $2x^2$，两项都忘了除以 $(n+1)$，于是算出 5；A 只积了 $3x^2$ 那一项，把 $2x$ 漏了；B 是把积分当成了求导（$6x+2$ 在两端相减恰好是 6）。考点：$\int x^n=x^{n+1}/(n+1)$ 加上牛顿-莱布尼茨公式——先找原函数，再作差。</div>
+</div>
+
+<!-- ══════════════ 4 · 线性代数 ══════════════ -->
+<div class="dq" data-domain="lin" data-level="A" data-topic="矩阵乘法与不可交换" data-unit="u07" data-answer="D">
+<div class="pill teal">线性代数 · A</div>
+<div class="dq-q">$A=\begin{pmatrix}1&2\\3&4\end{pmatrix}$，$B=\begin{pmatrix}0&1\\1&0\end{pmatrix}$，则：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$AB=BA=\begin{pmatrix}2&1\\4&3\end{pmatrix}$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$AB=BA=\begin{pmatrix}1&2\\3&4\end{pmatrix}$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$AB=\begin{pmatrix}0&2\\3&0\end{pmatrix}$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$AB=\begin{pmatrix}2&1\\4&3\end{pmatrix}$，$BA=\begin{pmatrix}3&4\\1&2\end{pmatrix}$，两者不等</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">矩阵乘法是「行乘列」：$AB$ 的第一行 $(1,2)$ 分别乘 $B$ 的两列，得 $(2,1)$，第二行得 $(4,3)$；而 $BA$ 是先换行再乘，得 $(3,4)$ 与 $(1,2)$。A 默认了乘法可交换；C 是逐元素相乘（Hadamard 积，完全是另一种运算）；选项 B 则把 $\begin{pmatrix}0&1\\1&0\end{pmatrix}$ 当成了单位矩阵——它其实是交换两行的置换矩阵。考点：$AB\ne BA$ 是常态，矩阵乘法记录的是「怎样做线性组合」，顺序就是信息。</div>
+</div>
+
+<div class="dq" data-domain="lin" data-level="B" data-topic="秩与线性相关" data-unit="u07" data-answer="C">
+<div class="pill indigo">线性代数 · B</div>
+<div class="dq-q">矩阵 $\begin{pmatrix}1&2&3\\2&4&6\\1&1&1\end{pmatrix}$ 的秩是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$1$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$3$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$2$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$0$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">第二行 $(2,4,6)=2\times$ 第一行，两行线性相关；第一行与第三行不成比例、彼此独立，所以秩为 2，行列式也必然为 0。B 是「有三行就满秩」的误解——行数不等于秩；A 以为一行相关就只剩一行信息（其实还剩两行）；D 只有零矩阵的秩才是 0。考点：秩 = 极大线性无关组的行数；$\det=0$ 与「行线性相关」是同一句话。</div>
+</div>
+
+<div class="dq" data-domain="lin" data-level="C" data-topic="特征值与迹、行列式" data-unit="u08" data-answer="B">
+<div class="pill gold">线性代数 · C</div>
+<div class="dq-q">$A=\begin{pmatrix}2&1\\1&2\end{pmatrix}$ 的特征值是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$2$ 和 $2$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$3$ 和 $1$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$4$ 和 $3$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$-3$ 和 $-1$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">特征多项式 $\det(A-\lambda I)=(2-\lambda)^2-1=\lambda^2-4\lambda+3=(\lambda-1)(\lambda-3)$，根是 1 和 3。自检两条：特征值之和应等于迹（4），之积应等于行列式（3）。A 只读了对角线——对角元一般不是特征值；C 把迹和行列式直接当成了特征值；D 解方程时符号弄反，得到 $(\lambda+1)(\lambda+3)$。考点：$2\times2$ 矩阵的特征值来自 $\lambda^2-\text{tr}(A)\lambda+\det(A)=0$。</div>
+</div>
+
+<!-- ══════════════ 5 · 概率统计 ══════════════ -->
+<div class="dq" data-domain="prob" data-level="A" data-topic="条件概率" data-unit="u09" data-answer="C">
+<div class="pill teal">概率统计 · A</div>
+<div class="dq-q">已知 $P(A)=0.5$，$P(B)=0.4$，$P(A\cap B)=0.2$，则 $P(A\mid B)=$</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$0.1$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$0.2$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$0.5$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$0.4$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">条件概率是「在 $B$ 已经发生的世界里」重算比例：$P(A\mid B)=\frac{P(A\cap B)}{P(B)}=\frac{0.2}{0.4}=0.5$。D 算的其实是 $P(B\mid A)=\frac{0.2}{0.5}=0.4$——条件写反了，这是本题最主要的坑；A 是 $P(A)P(B)$，只有独立时才成立；B 是交集的概率本身，没有除以条件事件。考点：条件概率的分母永远是「条件」那个事件。</div>
+</div>
+
+<div class="dq" data-domain="prob" data-level="B" data-topic="贝叶斯公式" data-unit="u09" data-answer="A">
+<div class="pill indigo">概率统计 · B</div>
+<div class="dq-q">某故障在车队中的发生率是 1%；检测灵敏度 99%（有故障时报警的概率），误报率 1%（无故障时报警的概率）。某车报警了，它真的存在该故障的概率约为：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>约 $50\%$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>约 $1\%$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>约 $98\%$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>约 $99\%$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">贝叶斯：真阳比例 $0.99\times0.01=0.0099$，假阳比例 $0.01\times0.99=0.0099$，两者相等，所以后验是 $50\%$。D 报出的是 $P(+\mid \text{有病})=0.99$，把两个条件概率的方向搞混了；B 是先验概率，完全忽略了检测结果；C 是把 $0.99\times0.99$ 相乘。考点：后验 ∝ 先验 × 似然；当故障率很低时，哪怕灵敏度 99%，报警里也有一半是误报——这就是为什么产线要有二次确认。</div>
+</div>
+
+<div class="dq" data-domain="prob" data-level="C" data-topic="方差的定义" data-unit="u10" data-answer="D">
+<div class="pill gold">概率统计 · C</div>
+<div class="dq-q">掷一枚均匀骰子，点数 $X$ 的方差是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$3.5$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$12.25$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$\frac{91}{6}$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$\frac{35}{12}$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">$E[X]=\frac72$，$E[X^2]=\frac{1+4+9+16+25+36}{6}=\frac{91}{6}$，所以 $\text{Var}(X)=\frac{91}{6}-\frac{49}{4}=\frac{35}{12}\approx2.92$。A 是期望本身，把「中心」当成了「离散度」；B 是期望的平方，忘了先减均值；C 是 $E[X^2]$，最后一步没减。考点：$\text{Var}(X)=E[X^2]-(E[X])^2$——方差是「离中心的平方的平均」。</div>
+</div>
+
+<!-- ══════════════ 6 · 离散数学 ══════════════ -->
+<div class="dq" data-domain="disc" data-level="A" data-topic="蕴含的真值表" data-unit="u01" data-answer="C">
+<div class="pill teal">离散数学 · A</div>
+<div class="dq-q">命题 $p\to q$（「若 $p$ 则 $q$」）在哪种情况下为假？</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$p$ 真、$q$ 真</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$p$ 假、$q$ 真</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$p$ 真、$q$ 假</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$p$ 假、$q$ 假</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">蕴含只在「承诺了却没兑现」时为假：前件真、后件假。B 和 D 里前件都是假——前提没发生，就谈不上违约，蕴含按定义为真（这叫空真，vacuously true）。考点：$p\to q\equiv\neg p\lor q$，蕴含其实是「或」的伪装；只有 $p$ 真 $q$ 假时整个式子才为假。这也解释了为什么需求里写「若检测到碰撞则切断点火」，没碰撞时并不构成违反。</div>
+</div>
+
+<div class="dq" data-domain="disc" data-level="B" data-topic="握手引理与图论" data-unit="u15" data-answer="A">
+<div class="pill indigo">离散数学 · B</div>
+<div class="dq-q">一个无向图有 8 个顶点，每个顶点的度数都是 3。它有多少条边？</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$12$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$8$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$16$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$24$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">握手引理：所有顶点的度数之和等于边数的两倍（每条边给两个端点各贡献 1）。于是 $8\times3=24=2|E|$，$|E|=12$。D 算的正是度数和，忘了每条边被数了两次；C 是 $8\times2$；B 是顶点数。考点：$\sum_v\deg(v)=2|E|$——它是判断「度数序列能否实现」的第一道检查，也是「不可能有三个顶点度数为奇数」这类结论的来源。</div>
+</div>
+
+<div class="dq" data-domain="disc" data-level="C" data-topic="量词顺序" data-unit="u01" data-answer="B">
+<div class="pill gold">离散数学 · C</div>
+<div class="dq-q">需求甲：「每个 DTC 都能被某个工况触发」，记作 $\forall d\,\exists c\;T(c,d)$。需求乙：「存在某个工况能触发所有 DTC」，记作 $\exists c\,\forall d\;T(c,d)$。两者的关系是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>等价，只是写法不同</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>乙更强：乙成立则甲必成立，反之不成立</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>甲更强：甲成立则乙必成立</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>两者没有关系，可以都不成立</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">需求乙说的是一把「万能钥匙」：若存在某个 $c$ 对所有 $d$ 都成立，那么每个 $d$ 当然都能找到一个（就用这个 $c$），所以乙推出甲。反过来推不出：甲里每个 DTC 可以有各自不同的工况，未必存在一个能覆盖全部。选「等价」是量词换序最经典的误判——$\forall\exists$ 允许 $c$ 依赖 $d$，$\exists\forall$ 不许。考点：量词顺序编码了「依赖关系」，这正是 $\varepsilon$-$\delta$ 语言的预演。</div>
+</div>
+
+<!-- ══════════════ 7 · 微分方程与系统 ══════════════ -->
+<div class="dq" data-domain="ode" data-level="A" data-topic="一阶线性 ODE" data-unit="u12" data-answer="C">
+<div class="pill teal">微分方程与系统 · A</div>
+<div class="dq-q">$\dot{y}+2y=0$，$y(0)=3$ 的解是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$y=3e^{2t}$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$y=e^{-2t}$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$y=3e^{-2t}$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$y=3-2t$</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">一阶线性齐次方程的通解是 $y=Ce^{-2t}$（把 $e^{\lambda t}$ 代进去得 $\lambda+2=0$），初值给出 $C=3$。A 把特征根的符号弄反了，代回原式得 $12e^{2t}\ne0$；B 忘了用初值；D 是线性函数，代回去是 $4-4t$ 而不是 0。考点：一阶系统只有一个时间常数 $\tau=1/2$，响应是指数衰减——「多久落到 63%」这件事由 $\tau$ 决定。</div>
+</div>
+
+<div class="dq" data-domain="ode" data-level="B" data-topic="二阶系统特征根与稳定性" data-unit="u12" data-answer="A">
+<div class="pill indigo">微分方程与系统 · B</div>
+<div class="dq-q">$\ddot{y}+3\dot{y}+2y=0$ 的特征根与稳定性是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$s=-1,-2$，稳定（过阻尼）</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$s=1,2$，稳定</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$s=-1.5$ 和 $-1.5$，临界稳定</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$s=-1,-2$，不稳定</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">特征方程 $s^2+3s+2=0$，判别式 $9-8=1&gt;0$，两个不同的实根 $-1,-2$，都在左半平面，所以稳定且是过阻尼（不振荡）。B 符号错了，正实部的根会让响应指数发散；C 把 $-\frac{\text{tr}}{2}=-1.5$ 当成了唯一根，忽略了判别式为正；D 把「负根」误当成不稳定——不稳定对应的是右半平面的根。考点：二阶系统的根决定一切，实部管稳定，判别式管过阻尼还是欠阻尼。</div>
+</div>
+
+<div class="dq" data-domain="ode" data-level="C" data-topic="终值定理与直流增益" data-unit="u13" data-answer="B">
+<div class="pill gold">微分方程与系统 · C</div>
+<div class="dq-q">系统 $G(s)=\dfrac{1}{s+2}$ 在单位阶跃输入下的稳态输出是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$0$</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$\frac12$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$1$</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>发散到无穷</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">单位阶跃的变换是 $1/s$，输出 $Y(s)=\frac{1}{s(s+2)}$；极点 $0$ 与 $-2$ 都在闭左半平面、且 $s=0$ 只有一重，终值定理可用：$y(\infty)=\lim_{s\to0}sY(s)=\frac12$，也就是直流增益 $G(0)$。A 把 $e^{-2t}$ 衰减到 0 误当成输出为 0（其实输出被缩放到 $\frac12$）；C 以为阶跃会原样传过去；D 看到 $s=0$ 极点就以为发散——那个极点是输入自带的，不是系统的。考点：终值定理 = 求直流增益，前提是系统极点都在左半平面。</div>
+</div>
+
+<!-- ══════════════ 8 · 工程直觉 ══════════════ -->
+<div class="dq" data-domain="eng" data-level="A" data-topic="PID 三项的作用" data-unit="u12" data-answer="D">
+<div class="pill teal">工程直觉 · A</div>
+<div class="dq-q">在位置环 PID 里，要让阶跃指令下的稳态误差为零，主要靠哪一项？</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>比例项——增益足够大就能消除静差</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>三项都不行，静差无法消除</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>微分项</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>积分项</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">积分项累积历史误差：只要还剩一点静差，它就继续加大输出，直到误差被压到零，所以积分项才是消除静差的那一项。A 是常见误解——纯 P 只能把静差压到 $\frac{1}{1+K_p}$ 量级，永远差一点；C 的微分项改善超调与阻尼，对静差没有贡献；选项 B 说「都不行」，对大多数可稳对象并不成立。考点：P 管快慢、I 管静差、D 管超调与噪声，三者的分工不能混。</div>
+</div>
+
+<div class="dq" data-domain="eng" data-level="B" data-topic="数量级估算与单位" data-unit="u04" data-answer="A">
+<div class="pill indigo">工程直觉 · B</div>
+<div class="dq-q">一辆车以 100 km/h 行驶，以 10 m/s²（约 1 g）减速刹停，刹车距离约为：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$40$ m</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$5$ m</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$78$ m</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>$500$ m</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">$100$ km/h $=27.8$ m/s，$d=\frac{v^2}{2a}=\frac{772}{20}\approx38.6$ m，约 40 m。C 忘了除以 2（$\frac{v^2}{a}=77$ m）；D 是没把 km/h 换成 m/s（$\frac{100^2}{20}=500$ m）；B 低估了一个数量级。顺手做个量纲检查：单位是 m²/s² ÷ m/s² = m，公式本身没问题，错的只是单位换算。考点：估算两步——先统一单位，再代入；注意距离对速度是平方关系，速度翻倍、距离变四倍。</div>
+</div>
+
+<div class="dq" data-domain="eng" data-level="C" data-topic="最小二乘的几何意义" data-unit="u11" data-answer="B">
+<div class="pill gold">工程直觉 · C</div>
+<div class="dq-q">超定方程 $\mathbf{A}\mathbf{x}=\mathbf{b}$（方程比未知数多）的最小二乘解，其残差 $\mathbf{r}=\mathbf{b}-\mathbf{A}\mathbf{x}$ 的几何意义是：</div>
+<button class="dopt" type="button" data-k="A"><span class="key">A</span>$\mathbf{r}=0$，方程总能精确解出</button>
+<button class="dopt" type="button" data-k="B"><span class="key">B</span>$\mathbf{r}$ 与 $\mathbf{A}$ 的列空间正交，即 $\mathbf{A}^\top\mathbf{r}=0$</button>
+<button class="dopt" type="button" data-k="C"><span class="key">C</span>$\mathbf{r}$ 与 $\mathbf{b}$ 正交</button>
+<button class="dopt" type="button" data-k="D"><span class="key">D</span>使 $\|\mathbf{A}\|$ 最小</button>
+<button class="dskip" type="button">不确定 / 先跳过</button>
+<div class="dfb">最小二乘的几何图像是：把 $\mathbf{b}$ 正交投影到 $\mathbf{A}$ 的列空间，$\mathbf{A}\mathbf{x}$ 是那个投影，残差 $\mathbf{r}$ 是被扔掉的垂直分量，所以 $\mathbf{A}^\top\mathbf{r}=0$——这正是正规方程 $\mathbf{A}^\top\mathbf{A}\mathbf{x}=\mathbf{A}^\top\mathbf{b}$ 的来源。A 只在 $\mathbf{b}$ 恰好落在列空间时成立（那时是精确解，不需要最小二乘）；C 把「与列空间正交」错记成「与 $\mathbf{b}$ 正交」；D 最小化的是 $\|\mathbf{r}\|$，不是 $\|\mathbf{A}\|$。考点：最小二乘 = 投影。抓住这一点，标定、拟合、参数辨识就是同一件事。</div>
+</div>
+
+<div id="dgen-wrap" style="margin:2.6rem 0 1rem;text-align:center">
+<button id="dgen" type="button" style="font-family:var(--sans);font-size:.94rem;letter-spacing:.04em;cursor:pointer;padding:.78rem 1.9rem;border-radius:3px;border:1px solid var(--indigo);background:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0)),var(--indigo);color:var(--paper-2);box-shadow:0 1px 0 rgba(29,36,51,.08),0 10px 26px -14px rgba(47,75,143,.75)">生成我的地形图</button>
+<p style="font-family:var(--sans);font-size:.78rem;color:var(--muted);margin:.65rem 0 0;line-height:1.6">判分只认每题第一次点击。结果只存在这个页面里，不会保存；想重做，刷新即可（Ctrl+R）。</p>
+</div>
+
+<section class="dresult" id="dresult" aria-live="polite"></section>
+
+</main>
+<script src="../system/course.js"></script>
+<script src="../system/mj.js"></script>
+<script src="../system/plot.js"></script>
+<script src="../system/shell.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  /* ---------------- 领域与单元元数据 ---------------- */
+  var DOMAINS = [
+    { id:'alg',  name:'代数与函数',   unit:'u02', units:['u02'] },
+    { id:'trig', name:'三角与几何',   unit:'u04', units:['u04','u07'] },
+    { id:'calc', name:'微积分',       unit:'u03', units:['u03','u04','u05','u06'] },
+    { id:'lin',  name:'线性代数',     unit:'u07', units:['u07','u08'] },
+    { id:'prob', name:'概率统计',     unit:'u09', units:['u09','u10'] },
+    { id:'disc', name:'离散数学',     unit:'u01', units:['u01'] },
+    { id:'ode',  name:'微分方程与系统', unit:'u12', units:['u12','u13'] },
+    { id:'eng',  name:'工程直觉',     unit:'u11', units:['u11','u12'] }
+  ];
+
+  var UNITS = {
+    u01:'逻辑、量词与证明', u02:'集合、映射与函数', u03:'极限', u04:'导数', u05:'积分',
+    u06:'微积分基本定理与级数', u07:'线性代数 I', u08:'线性代数 II', u09:'概率论',
+    u10:'随机变量与统计推断', u11:'最小二乘与最优化', u12:'微分方程与系统',
+    u13:'拉普拉斯变换与频率', u15:'离散数学与图论'
+  };
+
+  var ORDER = ['u01','u02','u03','u04','u05','u06','u07','u08','u09','u10','u11','u12','u13','u15'];
+
+  var PRE = {
+    u02:['u01'], u03:['u02'], u04:['u03'], u05:['u04'], u06:['u05'],
+    u07:['u02'], u08:['u07'], u09:['u02'], u10:['u09'],
+    u11:['u07','u10'], u12:['u04','u08'], u13:['u12']
+  };
+
+  var LEVELS = [
+    { name:'完好', cls:'ok',     adv:'这块不用回头，最多挑两道 C 题热身。' },
+    { name:'生锈', cls:'rust',   adv:'概念还在，只是符号生了锈：花二十分钟翻一遍 {u} 的速查表与例题，就能擦亮。' },
+    { name:'薄弱', cls:'thin',   adv:'记住的是形状，细节对不上：把 {u} 完整读一遍，重点补定义和推导。' },
+    { name:'断点', cls:'broken', adv:'基本是从零开始：不要跳，按路线图的顺序把 {u} 从头读到尾。' }
+  ];
+
+  /* ---------------- 答题状态（只存在内存里） ---------------- */
+  var cards = Array.prototype.slice.call(document.querySelectorAll('.dq'));
+  var state = new Array(cards.length);
+
+  cards.forEach(function (card, idx) {
+    card.id = 'q' + (idx + 1);
+    var ans = (card.getAttribute('data-answer') || '').trim();
+    var fb = card.querySelector('.dfb');
+    var opts = Array.prototype.slice.call(card.querySelectorAll('.dopt'));
+    var skip = card.querySelector('.dskip');
+    var answered = false, solved = false;
+
+    opts.forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        if (solved) return;
+        var k = btn.getAttribute('data-k');
+        if (!answered) {
+          answered = true;
+          state[idx] = (k === ans) ? 'ok' : 'no';
+        }
+        if (k === ans) {
+          solved = true;
+          btn.classList.add('right');
+          card.classList.add('solved');
+          if (fb) { fb.classList.add('show'); fb.classList.remove('bad'); }
+          opts.forEach(function (b) { b.disabled = true; });
+        } else {
+          btn.classList.add('wrong');
+          btn.disabled = true;
+          if (fb) { fb.classList.add('show', 'bad'); }
+        }
+      });
+    });
+
+    if (skip) {
+      skip.addEventListener('click', function () {
+        if (answered || solved) return;
+        answered = true;
+        state[idx] = 'unsure';
+        card.classList.add('skipped');
+        var t = document.createElement('div');
+        t.className = 'dmark';
+        t.textContent = '已标记为「不确定」——计分按未掌握算。想练手可以继续选，但成绩不再改变。';
+        card.appendChild(t);
+        skip.disabled = true;
+        skip.style.opacity = '0.5';
+      });
+    }
+  });
+
+  /* ---------------- 小工具 ---------------- */
+  function oi(u) { return ORDER.indexOf(u); }
+  function uLink(u) { return '<a href="../units/' + u + '.html">' + u + ' · ' + (UNITS[u] || u) + '</a>'; }
+  function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
+
+  function radarSVG(scores) {
+    var W = 660, H = 480, cx = 330, cy = 240, R = 150, n = 8;
+    var pt = function (i, r) {
+      var a = -Math.PI / 2 + i * 2 * Math.PI / n;
+      return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
+    };
+    var ring = function (r) {
+      var out = [];
+      for (var i = 0; i < n; i++) { var p = pt(i, r); out.push(p[0].toFixed(1) + ',' + p[1].toFixed(1)); }
+      return out.join(' ');
+    };
+    var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" style="max-width:660px;display:block;margin:0 auto" role="img" aria-label="八个领域的得分雷达图，每格 1 分，满分 3 分">';
+    [1, 2, 3].forEach(function (k) {
+      s += '<polygon points="' + ring(R * k / 3) + '" fill="none" stroke="' + (k === 3 ? '#c9bfa9' : '#e4ddce') + '" stroke-width="1"/>';
+    });
+    for (var i = 0; i < n; i++) {
+      var e = pt(i, R);
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + e[0].toFixed(1) + '" y2="' + e[1].toFixed(1) + '" stroke="#e4ddce" stroke-width="1"/>';
+    }
+    var poly = [], dots = '';
+    scores.forEach(function (v, j) {
+      var p = pt(j, R * Math.max(0, v) / 3);
+      poly.push(p[0].toFixed(1) + ',' + p[1].toFixed(1));
+      if (v > 0) dots += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="3.6" fill="#a8761a"/>';
+    });
+    s += '<polygon points="' + poly.join(' ') + '" fill="rgba(47,75,143,.17)" stroke="#2f4b8f" stroke-width="2" stroke-linejoin="round"/>';
+    s += dots;
+    s += '<circle cx="' + cx + '" cy="' + cy + '" r="2" fill="#b9b0a0"/>';
+    DOMAINS.forEach(function (d, j) {
+      var p = pt(j, R + 26);
+      var c = Math.cos(-Math.PI / 2 + j * 2 * Math.PI / n);
+      var anchor = c > 0.15 ? 'start' : (c < -0.15 ? 'end' : 'middle');
+      s += '<text x="' + p[0].toFixed(1) + '" y="' + (p[1] + 4).toFixed(1) + '" text-anchor="' + anchor +
+           '" font-size="12.5" fill="#3d4759" font-family="Inter, Segoe UI, PingFang SC, sans-serif">' + esc(d.name) + '</text>';
+    });
+    s += '</svg>';
+    return s;
+  }
+
+  /* ---------------- 生成地形图 ---------------- */
+  function generate() {
+    var dom = DOMAINS.map(function (d) {
+      return { id: d.id, name: d.name, unit: d.unit, units: d.units.slice(), score: 0 };
+    });
+    var by = {};
+    dom.forEach(function (d) { by[d.id] = d; });
+
+    var blanks = 0, unsures = 0;
+    cards.forEach(function (card, i) {
+      var d = by[card.getAttribute('data-domain')];
+      if (!d) return;
+      var st = state[i];
+      if (st === 'ok') d.score++;
+      else if (st === 'unsure') unsures++;
+      else if (!st) blanks++;
+    });
+
+    var total = dom.reduce(function (a, d) { return a + d.score; }, 0);
+    var cnt = { 3: 0, 2: 0, 1: 0, 0: 0 };
+    dom.forEach(function (d) { cnt[d.score]++; });
+
+    /* 把地形图存进 localStorage，供「我的进度」页读取 */
+    try {
+      var snap = {};
+      dom.forEach(function (d) { snap[d.id] = d.score; });
+      localStorage.setItem('math-atelier-diagnostic', JSON.stringify({
+        date: new Date().toISOString().slice(0, 10),
+        total: total,
+        scores: snap,
+        names: dom.map(function (d) { return d.name; })
+      }));
+    } catch (e) {}
+
+    var html = '<h2>你的地形图</h2>';
+    html += '<p class="dsum">24 题里答对 <b>' + total + '</b> 题。八块地形中：<b>' + cnt[3] + '</b> 块完好、<b>' +
+            cnt[2] + '</b> 块生锈、<b>' + cnt[1] + '</b> 块薄弱、<b>' + cnt[0] + '</b> 块是断点。</p>';
+
+    if (blanks || unsures) {
+      html += '<p class="dnotice">有 ' + blanks + ' 题没有作答' +
+              (unsures ? '、' + unsures + ' 题标了「不确定」' : '') +
+              '，它们按 0 分计入。这不是扣分——「这里我不会」本身就是地形图上的一块洼地。</p>';
+    }
+
+    /* 1. 雷达图 */
+    html += '<div class="dradar">' + radarSVG(dom.map(function (d) { return d.score; })) +
+            '<div class="cap">内圈到外圈：0 → 3 分（每块 3 题）。面积越小，越值得先修。</div></div>';
+
+    /* 2. 八块等级 */
+    html += '<h3>八块地形，逐块判定</h3>';
+    html += '<table class="dtable"><thead><tr><th>领域</th><th class="num">得分</th><th>等级</th><th>一句话建议</th></tr></thead><tbody>';
+    dom.forEach(function (d) {
+      var lv = LEVELS[3 - d.score];
+      html += '<tr><td><b>' + esc(d.name) + '</b></td><td class="num">' + d.score + '/3</td>' +
+              '<td class="mid"><span class="lvlb ' + lv.cls + '">' + lv.name + '</span></td>' +
+              '<td>' + lv.adv.replace('{u}', uLink(d.unit)) + '</td></tr>';
+    });
+    html += '</tbody></table>';
+
+    /* 3. 路线 */
+    var weak = dom.filter(function (d) { return d.score <= 1; })
+                  .sort(function (a, b) { return (a.score - b.score) || (oi(a.unit) - oi(b.unit)); });
+    var rust = dom.filter(function (d) { return d.score === 2; });
+    var need = {};
+
+    html += '<h3>一条属于你的路线</h3>';
+
+    if (weak.length) {
+      weak.forEach(function (d) { d.units.forEach(function (x) { need[x] = 1; }); });
+      var changed = true;
+      while (changed) {
+        changed = false;
+        Object.keys(need).forEach(function (k) {
+          (PRE[k] || []).forEach(function (p) { if (!need[p]) { need[p] = 1; changed = true; } });
+        });
+      }
+      var list = ORDER.filter(function (x) { return need[x]; });
+      var names = weak.slice(0, 2).map(function (d) { return '<b>' + esc(d.name) + '</b>（' + d.score + '/3）'; });
+      html += '<p>离地面最远的是 ' + names.join(' 和 ') + '。下面这条顺序不是按兴趣排的，而是按依赖关系展开过的：' +
+              '先接地基，再修断点。也别从你最想学的控制理论开始——它站在导数和特征值上面。</p>';
+      html += '<ol class="dpath">';
+      list.forEach(function (x, k) {
+        var owners = [];
+        weak.forEach(function (d) { if (d.units.indexOf(x) >= 0) owners.push(esc(d.name) + ' · ' + LEVELS[3 - d.score].name); });
+        var why = owners.length ? owners.join('、') : '前置：后面几块要踩在它上面';
+        var hasErr = cards.some(function (c, ci) { return c.getAttribute('data-unit') === x && state[ci] !== 'ok'; });
+        html += '<li class="' + (k === 0 ? 'first' : '') + '">' + uLink(x) +
+                (hasErr ? ' <span class="lvlb thin">有错题</span>' : '') +
+                '<span class="why">' + why + '</span></li>';
+      });
+      html += '</ol>';
+    } else if (rust.length) {
+      rust.forEach(function (d) { d.units.forEach(function (x) { need[x] = 1; }); });
+      var list2 = ORDER.filter(function (x) { return need[x]; });
+      html += '<p>八个领域里没有真正的断点，最多是生锈。下面这几块值得花一个周末擦一擦，顺序可以按兴趣来，不必严格照搬。</p>';
+      html += '<ol class="dpath">';
+      list2.forEach(function (x, k) {
+        var owners = rust.filter(function (d) { return d.units.indexOf(x) >= 0; })
+                         .map(function (d) { return esc(d.name) + ' · 生锈'; });
+        html += '<li class="' + (k === 0 ? 'first' : '') + '">' + uLink(x) +
+                '<span class="why">' + (owners.length ? owners.join('、') : '顺带补一下') + '</span></li>';
+      });
+      html += '</ol>';
+    } else {
+      html += '<p>24 题全对。这张地形图对你是平的——把它收好，直接去 u09 概率论和 u12 微分方程开新地图；遇到卡壳再回来查速查表就行。</p>';
+    }
+
+    /* 4. 返修清单 */
+    var items = [];
+    cards.forEach(function (card, ix) {
+      var st = state[ix];
+      if (st === 'ok') return;
+      items.push({
+        ix: ix,
+        st: st || 'blank',
+        lvl: card.getAttribute('data-level'),
+        topic: card.getAttribute('data-topic'),
+        unit: card.getAttribute('data-unit'),
+        dom: by[card.getAttribute('data-domain')]
+      });
+    });
+    items.sort(function (a, b) { return (oi(a.unit) - oi(b.unit)) || (a.ix - b.ix); });
+
+    html += '<h3>返修清单</h3>';
+    if (!items.length) {
+      html += '<p>没有需要返修的题。这份清单是空的，说明八块地形都踩得住——接下来缺的只是把它们串起来。</p>';
+    } else {
+      var stName = { 'no': '答错', 'unsure': '不确定', 'blank': '未答' };
+      html += '<p>按「先读哪个单元」排序，照着从上往下走就行。题号可以点，跳回原题看解析。</p>';
+      html += '<table class="dtable"><thead><tr><th>题</th><th>状态</th><th>领域 · 难度</th><th>知识点</th><th>去读</th></tr></thead><tbody>';
+      items.forEach(function (it) {
+        html += '<tr><td><a href="#q' + (it.ix + 1) + '">Q' + (it.ix + 1) + '</a></td>' +
+                '<td>' + stName[it.st] + '</td>' +
+                '<td>' + esc(it.dom ? it.dom.name : '') + ' · ' + it.lvl + '</td>' +
+                '<td>' + esc(it.topic) + '</td>' +
+                '<td><a href="../units/' + it.unit + '.html">' + it.unit + '</a></td></tr>';
+      });
+      html += '</tbody></table>';
+    }
+
+    html += '<p class="noprint" style="text-align:center;margin-top:2.2rem">' +
+            '<button type="button" onclick="window.print()" style="font-family:var(--sans);font-size:.84rem;cursor:pointer;padding:.55rem 1.3rem;border-radius:3px;border:1px solid var(--line);background:var(--paper-2);color:var(--ink-2)">打印 / 存为 PDF</button>' +
+            '<span style="display:block;font-family:var(--sans);font-size:.74rem;color:var(--muted);margin-top:.5rem">打印时会自动隐藏全部题面，只留这张图与清单。刷新页面即可重做。</span></p>';
+
+    var res = document.getElementById('dresult');
+    res.innerHTML = html;
+    res.classList.add('show');
+
+    var btn = document.getElementById('dgen');
+    if (btn) btn.textContent = '重新生成地形图';
+
+    try { res.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    catch (e) { res.scrollIntoView(); }
+  }
+
+  var gen = document.getElementById('dgen');
+  if (gen) gen.addEventListener('click', generate);
+})();
+</script>
+</body>
+</html>
